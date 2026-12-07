@@ -2,10 +2,10 @@
 
   dau-vao/          tệp cán bộ tải lên
   tien-do.txt       Hermes ghi bước đang làm
-  ban-nhap.docx     bản nháp mới nhất
+  ban-nhap.docx     bản nháp mới nhất (hoặc ban-nhap.xlsx khi mẫu là Excel)
   ket-qua.json      ô lệch + nguồn số liệu
   lich-su/          các bản nháp cũ (v1, v2, ...)
-  ban-duyet.docx    bản đã duyệt (chỉ có sau khi duyệt)
+  ban-duyet.docx    bản đã duyệt (cùng đuôi với bản nháp)
 """
 import json
 import os
@@ -65,8 +65,20 @@ def tien_do(viec_id: int):
         return None
 
 
+DUOI_BAN_NHAP = (".docx", ".xlsx")
+
+
+def _tim(viec_id: int, goc: str) -> str | None:
+    """Tìm <goc>.docx hoặc <goc>.xlsx trong thư mục việc."""
+    for duoi in DUOI_BAN_NHAP:
+        p = os.path.join(thu_muc(viec_id), goc + duoi)
+        if os.path.isfile(p):
+            return p
+    return None
+
+
 def co_ban_nhap(viec_id: int) -> bool:
-    return os.path.isfile(os.path.join(thu_muc(viec_id), "ban-nhap.docx"))
+    return _tim(viec_id, "ban-nhap") is not None
 
 
 def ket_qua(viec_id: int) -> dict:
@@ -81,12 +93,13 @@ def ket_qua(viec_id: int) -> dict:
 def cat_ban_cu(viec_id: int):
     d = thu_muc(viec_id)
     tao_thu_muc(d)
-    nhap = os.path.join(d, "ban-nhap.docx")
-    if os.path.isfile(nhap):
+    nhap = _tim(viec_id, "ban-nhap")
+    if nhap:
         ls = os.path.join(d, "lich-su")
         os.makedirs(ls, exist_ok=True)
         n = len(os.listdir(ls)) + 1
-        shutil.move(nhap, os.path.join(ls, f"ban-nhap-v{n}.docx"))
+        duoi = os.path.splitext(nhap)[1]
+        shutil.move(nhap, os.path.join(ls, f"ban-nhap-v{n}{duoi}"))
     for ten in ("tien-do.txt", "ket-qua.json"):
         p = os.path.join(d, ten)
         if os.path.isfile(p):
@@ -94,22 +107,69 @@ def cat_ban_cu(viec_id: int):
 
 
 def duyet(viec_id: int):
-    d = thu_muc(viec_id)
-    shutil.copy2(os.path.join(d, "ban-nhap.docx"), os.path.join(d, "ban-duyet.docx"))
+    nhap = _tim(viec_id, "ban-nhap")
+    if not nhap:
+        raise FileNotFoundError("Chưa có bản nháp")
+    duoi = os.path.splitext(nhap)[1]
+    shutil.copy2(nhap, os.path.join(thu_muc(viec_id), "ban-duyet" + duoi))
 
 
 def xem_truoc_html(viec_id: int) -> str:
-    import mammoth
-    p = os.path.join(thu_muc(viec_id), "ban-nhap.docx")
-    if not os.path.isfile(p):
+    p = _tim(viec_id, "ban-nhap")
+    if not p:
         return "<p><i>Chưa có bản nháp.</i></p>"
+    if p.endswith(".xlsx"):
+        return _bang_excel_html(p)
+    import mammoth
     with open(p, "rb") as f:
         return mammoth.convert_to_html(f).value  # mammoth tự thoát ký tự HTML
 
 
+def _gia_tri_hien(o) -> str:
+    v = o.value
+    if v is None:
+        return ""
+    fmt = o.number_format or ""
+    if isinstance(v, (int, float)) and "%" in fmt:
+        so_le = len(fmt.split(".")[1].rstrip("%")) if "." in fmt else 0
+        return f"{v * 100:.{so_le}f}%".replace(".", ",")
+    if isinstance(v, float):
+        return f"{v:g}".replace(".", ",")
+    return str(v)
+
+
+def _bang_excel_html(p: str) -> str:
+    """Hiển thị trang tính đầu tiên thành bảng HTML (đã thoát ký tự)."""
+    from html import escape
+    import openpyxl
+    wb = openpyxl.load_workbook(p)
+    ws = wb.active
+    gop = {}   # ô đầu vùng gộp -> (số hàng, số cột); các ô còn lại bị ẩn
+    an = set()
+    for vung in ws.merged_cells.ranges:
+        gop[(vung.min_row, vung.min_col)] = (vung.max_row - vung.min_row + 1, vung.max_col - vung.min_col + 1)
+        for r in range(vung.min_row, vung.max_row + 1):
+            for c in range(vung.min_col, vung.max_col + 1):
+                if (r, c) != (vung.min_row, vung.min_col):
+                    an.add((r, c))
+    dong = [f'<p><b>Trang tính: {escape(ws.title)}</b></p><div class="bang-excel"><table>']
+    for r in range(1, ws.max_row + 1):
+        o_hang = []
+        for c in range(1, ws.max_column + 1):
+            if (r, c) in an:
+                continue
+            thuoc_tinh = ""
+            if (r, c) in gop:
+                h, w = gop[(r, c)]
+                thuoc_tinh = (f' rowspan="{h}"' if h > 1 else "") + (f' colspan="{w}"' if w > 1 else "")
+            o_hang.append(f"<td{thuoc_tinh}>{escape(_gia_tri_hien(ws.cell(r, c)))}</td>")
+        dong.append("<tr>" + "".join(o_hang) + "</tr>")
+    dong.append("</table></div>")
+    return "".join(dong)
+
+
 def duong_dan_tai(viec_id: int, loai: str) -> str | None:
-    ten = {"nhap": "ban-nhap.docx", "duyet": "ban-duyet.docx"}.get(loai)
-    if not ten:
+    goc = {"nhap": "ban-nhap", "duyet": "ban-duyet"}.get(loai)
+    if not goc:
         return None
-    p = os.path.join(thu_muc(viec_id), ten)
-    return p if os.path.isfile(p) else None
+    return _tim(viec_id, goc)

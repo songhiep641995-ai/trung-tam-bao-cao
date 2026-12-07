@@ -85,3 +85,8 @@ details { margin:12px 0; } summary { cursor:pointer; font-weight:600; padding:6p
   .o-dem, .luoi-viec { grid-template-columns:repeat(2, minmax(0,1fr)); }
   main { padding:20px; } .ben { position:static; }
 }
+
+/* Bản nháp Excel: bảng cuộn ngang, ô có viền */
+.bang-excel { overflow-x: auto; }
+.bang-excel table { border-collapse: collapse; font-size: 13px; }
+.bang-excel td { border: 1px solid #c9ced6; padding: 3px 6px; text-align: center; white-space: nowrap; }
