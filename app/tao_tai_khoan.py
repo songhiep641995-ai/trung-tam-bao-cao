@@ -9,10 +9,15 @@ import getpass
 from . import db, mat_khau
 
 
+def _sua_chu(chuoi: str) -> str:
+    """Terminal không đặt UTF-8 thì chữ có dấu bị hỏng; ghép lại cho đúng."""
+    return chuoi.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+
+
 def main():
     db.khoi_tao()
-    ten = input("Tên đăng nhập: ").strip()
-    ho_ten = input("Họ và tên: ").strip()
+    ten = _sua_chu(input("Tên đăng nhập: ")).strip()
+    ho_ten = _sua_chu(input("Họ và tên: ")).strip()
     vai_tro = input("Vai trò (quan_tri / can_bo) [can_bo]: ").strip() or "can_bo"
     if vai_tro not in ("quan_tri", "can_bo"):
         raise SystemExit("Vai trò không hợp lệ")
