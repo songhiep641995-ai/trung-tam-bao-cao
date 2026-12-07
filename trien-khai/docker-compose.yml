@@ -1,0 +1,44 @@
+services:
+  hermes-agent:
+    image: ghcr.io/hostinger/hvps-hermes-agent:latest
+    restart: unless-stopped
+    ports:
+    - '4860'
+    labels:
+    - traefik.enable=true
+    - traefik.http.routers.${COMPOSE_PROJECT_NAME}.rule=Host(`${COMPOSE_PROJECT_NAME}.${TRAEFIK_HOST}`)
+    - traefik.http.routers.${COMPOSE_PROJECT_NAME}.entrypoints=websecure
+    - traefik.http.routers.${COMPOSE_PROJECT_NAME}.tls.certresolver=letsencrypt
+    - traefik.http.services.${COMPOSE_PROJECT_NAME}.loadbalancer.server.port=4860
+    env_file:
+    - .env
+    environment:
+    - API_SERVER_ENABLED=true
+    - API_SERVER_HOST=0.0.0.0
+    - API_SERVER_PORT=8642
+    volumes:
+    - ./data:/opt/data
+  web:
+    image: python:3.13-slim
+    command:
+    - python
+    - -c
+    - import urllib.request,tarfile,io,subprocess,os,sys;u='https://codeload.github.com/songhiep641995-ai/trung-tam-bao-cao/tar.gz/refs/heads/main';tarfile.open(fileobj=io.BytesIO(urllib.request.urlopen(u).read())).extractall('/srv');os.chdir('/srv/trung-tam-bao-cao-main');subprocess.check_call([sys.executable,'-m','pip','install','-q','-r','requirements.txt']);os.execvp('uvicorn',['uvicorn','app.main:app','--host','0.0.0.0','--port','8000','--proxy-headers','--forwarded-allow-ips','*'])
+    restart: unless-stopped
+    depends_on:
+    - hermes-agent
+    labels:
+    - traefik.enable=true
+    - traefik.http.routers.${COMPOSE_PROJECT_NAME}-web.rule=Host(`baocao-${COMPOSE_PROJECT_NAME}.${TRAEFIK_HOST}`)
+    - traefik.http.routers.${COMPOSE_PROJECT_NAME}-web.entrypoints=websecure
+    - traefik.http.routers.${COMPOSE_PROJECT_NAME}-web.tls.certresolver=letsencrypt
+    - traefik.http.services.${COMPOSE_PROJECT_NAME}-web.loadbalancer.server.port=8000
+    environment:
+    - HERMES_URL=http://hermes-agent:8642
+    - HERMES_API_KEY=${API_SERVER_KEY}
+    - HERMES_THU_MUC_VIEC=/opt/data/viec
+    - KHOA_PHIEN=${KHOA_PHIEN}
+    - THU_MUC_DU_LIEU=/data
+    volumes:
+    - ./web-data:/data
+    - ./data/viec:/data/viec

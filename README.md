@@ -37,3 +37,10 @@ HERMES_API_KEY=thu uvicorn --app-dir thu-nghiem hermes_gia:app --port 8642 &
 THU_MUC_DU_LIEU=/tmp/web HERMES_THU_MUC_VIEC=/tmp/web/viec HERMES_URL=http://127.0.0.1:8642 \
   HERMES_API_KEY=thu CHI_HTTPS=0 uvicorn app.main:app --port 8000
 ```
+
+## Triển khai trên VPS Hostinger (đang dùng)
+- Thư mục dự án trên VPS: `/docker/hermes-agent-4ycr/` (chung với Hermes). Tệp cấu hình: `trien-khai/docker-compose.yml`.
+- Hostinger Docker Manager **không dựng** (`build:`) được, nên dịch vụ `web` dùng ảnh `python:3.13-slim` và mỗi lần khởi động tự tải code mới nhất từ GitHub.
+- Cập nhật website sau khi sửa code: `cd /docker/hermes-agent-4ycr && docker compose restart web`.
+- Hermes đọc khóa API từ `/opt/data/.env` (tức `data/.env`); khóa này phải trùng `API_SERVER_KEY` trong `.env` của dự án.
+- Tạo tài khoản: `docker compose exec -w /srv/trung-tam-bao-cao-main web python -m app.tao_tai_khoan`
