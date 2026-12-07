@@ -26,6 +26,8 @@ Thư mục kỹ năng: `/opt/data/skills/lap-bao-cao-tu-mau/scripts/`. Python: `
 
 ## Quy tắc
 - Giữ nguyên bố cục mẫu; chỉ điền vào ô trống thuộc bảng.
+- Chỉ tạo MỘT bản nháp: `ban-nhap.xlsx` cho mẫu Excel, `ban-nhap.docx` cho mẫu Word. Bản lượt 2 để trong `lam-viec/`.
+- Phân biệt "không có số liệu" và "có nhưng bằng 0": đối tượng/môn KHÔNG có dòng nào trong số liệu thì để TRỐNG ô (môn đó không dạy ở lớp đó); chỉ ghi "–" khi có dòng nhưng tổng = 0. Ghi rõ trong ghi_chu.
 - Tỉ lệ: lưu số thập phân chính xác (VD 31/60 = 0.516666...), định dạng `0.00%`. Không làm tròn giá trị.
 - Không ghi tên học sinh, tên giáo viên. Không bịa số.
 - Script tạm đặt trong thư mục việc (`lam-viec/`), không đặt trong thư mục kỹ năng.

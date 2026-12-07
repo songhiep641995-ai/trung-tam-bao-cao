@@ -68,13 +68,30 @@ def tien_do(viec_id: int):
 DUOI_BAN_NHAP = (".docx", ".xlsx")
 
 
+def _cac_tep(viec_id: int, goc: str) -> list[str]:
+    ds = [os.path.join(thu_muc(viec_id), goc + d) for d in DUOI_BAN_NHAP]
+    return [p for p in ds if os.path.isfile(p)]
+
+
 def _tim(viec_id: int, goc: str) -> str | None:
-    """Tìm <goc>.docx hoặc <goc>.xlsx trong thư mục việc."""
-    for duoi in DUOI_BAN_NHAP:
-        p = os.path.join(thu_muc(viec_id), goc + duoi)
-        if os.path.isfile(p):
-            return p
-    return None
+    """Tìm <goc>.docx / <goc>.xlsx; có cả hai thì lấy tệp mới ghi nhất."""
+    ds = _cac_tep(viec_id, goc)
+    return max(ds, key=os.path.getmtime) if ds else None
+
+
+def loai_that(p: str) -> str:
+    """Đoán loại theo NỘI DUNG (AI đôi khi đặt nhầm đuôi): '.xlsx' hoặc '.docx'."""
+    import zipfile
+    try:
+        with zipfile.ZipFile(p) as z:
+            ten = z.namelist()
+    except (OSError, zipfile.BadZipFile):
+        return os.path.splitext(p)[1].lower()
+    if "xl/workbook.xml" in ten:
+        return ".xlsx"
+    if "word/document.xml" in ten:
+        return ".docx"
+    return os.path.splitext(p)[1].lower()
 
 
 def co_ban_nhap(viec_id: int) -> bool:
@@ -93,13 +110,14 @@ def ket_qua(viec_id: int) -> dict:
 def cat_ban_cu(viec_id: int):
     d = thu_muc(viec_id)
     tao_thu_muc(d)
-    nhap = _tim(viec_id, "ban-nhap")
-    if nhap:
+    cac = _cac_tep(viec_id, "ban-nhap")
+    if cac:
         ls = os.path.join(d, "lich-su")
         os.makedirs(ls, exist_ok=True)
-        n = len(os.listdir(ls)) + 1
-        duoi = os.path.splitext(nhap)[1]
-        shutil.move(nhap, os.path.join(ls, f"ban-nhap-v{n}{duoi}"))
+        n = len({t.split(".")[0].split("-")[2] for t in os.listdir(ls) if t.count("-") >= 2}) + 1
+        for i, nhap in enumerate(sorted(cac, key=os.path.getmtime, reverse=True)):
+            phu = "" if i == 0 else f"-phu{i}"
+            shutil.move(nhap, os.path.join(ls, f"ban-nhap-v{n}{phu}{loai_that(nhap)}"))
     for ten in ("tien-do.txt", "ket-qua.json"):
         p = os.path.join(d, ten)
         if os.path.isfile(p):
@@ -110,15 +128,16 @@ def duyet(viec_id: int):
     nhap = _tim(viec_id, "ban-nhap")
     if not nhap:
         raise FileNotFoundError("Chưa có bản nháp")
-    duoi = os.path.splitext(nhap)[1]
-    shutil.copy2(nhap, os.path.join(thu_muc(viec_id), "ban-duyet" + duoi))
+    for cu in _cac_tep(viec_id, "ban-duyet"):
+        os.remove(cu)
+    shutil.copy2(nhap, os.path.join(thu_muc(viec_id), "ban-duyet" + loai_that(nhap)))
 
 
 def xem_truoc_html(viec_id: int) -> str:
     p = _tim(viec_id, "ban-nhap")
     if not p:
         return "<p><i>Chưa có bản nháp.</i></p>"
-    if p.endswith(".xlsx"):
+    if loai_that(p) == ".xlsx":
         return _bang_excel_html(p)
     import mammoth
     with open(p, "rb") as f:

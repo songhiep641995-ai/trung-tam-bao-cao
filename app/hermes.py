@@ -24,7 +24,7 @@ Thư mục của việc này: {thu_muc}
 - Tệp đầu vào (thông tư, mẫu, số liệu đã ẩn danh) nằm trong {thu_muc}/dau-vao/
 - Mỗi khi chuyển bước, GHI ĐÈ tệp {thu_muc}/tien-do.txt một dòng dạng: "<số bước>|<tên bước>|<mô tả ngắn>".
   Bảy bước: 1 Đọc, 2 Hiểu, 3 Kế hoạch, 4 Thực thi, 5 Tự kiểm tra, 6 Chờ duyệt, 7 Ghi nhớ.
-- Bản nháp ghi ra {thu_muc}/ban-nhap.docx nếu mẫu là Word, hoặc {thu_muc}/ban-nhap.xlsx nếu mẫu là Excel
+- Bản nháp ghi ra {thu_muc}/ban-nhap.docx nếu mẫu là Word, hoặc {thu_muc}/ban-nhap.xlsx nếu mẫu là Excel. Chỉ ghi MỘT bản nháp, đúng đuôi
   (chép từ tệp mẫu rồi điền vào đúng ô, giữ nguyên bố cục; KHÔNG làm tròn số, giữ đúng như nguồn).
 - Ghi {thu_muc}/ket-qua.json gồm:
   {{"o_lech": [{{"vi_tri": "...", "luot_1": "...", "luot_2": "..."}}],

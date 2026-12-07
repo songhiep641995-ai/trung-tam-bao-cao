@@ -288,5 +288,5 @@ def tai_ve(request: Request, viec_id: int, loai: str):
     if not p:
         raise_404()
     hau_to = "da-duyet" if loai == "duyet" else "ban-nhap"
-    duoi = os.path.splitext(p)[1]
+    duoi = kho_tep.loai_that(p)
     return FileResponse(p, filename=f"viec-{viec['id']}-{hau_to}{duoi}")
