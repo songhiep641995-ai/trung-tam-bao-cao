@@ -1,0 +1,39 @@
+{% extends "nen.html" %}{% block tieu_de %}Duyệt việc {{ v.id }}{% endblock %}
+{% block day_du %}
+<div class="thanh-tren">
+  <div class="tieu-de"><div class="mo"><a href="/cho-duyet">Chờ duyệt</a> › Việc số {{ v.id }}</div>
+    <h1>{{ v.tieu_de }}</h1>
+    <div class="mo">{{ v.ky_so_lieu }} · giao bởi {{ v.ten_nguoi_tao }} · <span class="nhan {{ v.trang_thai }}">{{ TRANG_THAI[v.trang_thai] }}</span></div></div>
+  <a class="nut-vien" href="/tai/{{ v.id }}/nhap">Tải Word</a>
+  {% if v.trang_thai == 'cho_duyet' %}
+  <button form="quyet-dinh" name="hanh_dong" value="tra_lai" class="phu">Trả lại sửa</button>
+  <button form="quyet-dinh" name="hanh_dong" value="duyet" class="duyet">Duyệt</button>
+  {% endif %}
+</div>
+<div class="hai-cot">
+  <article class="giay">{{ html|safe }}</article>
+  <aside class="the ben">
+    <h2>Ô cần xem kỹ {% if kq.o_lech %}<span class="dem do">{{ kq.o_lech|length }}</span>{% endif %}</h2>
+    {% for o in kq.o_lech %}
+    <div class="o-lech">
+      <b>{{ o.vi_tri }}</b>
+      <div class="hai"><div>Lượt 1<strong>{{ o.luot_1 }}</strong></div><div>Lượt 2<strong>{{ o.luot_2 }}</strong></div></div>
+    </div>
+    {% else %}<p class="mo">Hai lượt điền khớp nhau.</p>{% endfor %}
+    {% if kq.ghi_chu %}<p><b>Hermes ghi chú:</b> {{ kq.ghi_chu }}</p>{% endif %}
+    <details open><summary>Nguồn số liệu</summary>
+      {% if kq.nguon %}<ul class="nguon">{% for n in kq.nguon %}<li><b>{{ n.muc }}</b>: {{ n.nguon }}</li>{% endfor %}</ul>
+      {% else %}<p class="mo">Hermes chưa ghi nguồn.</p>{% endif %}
+    </details>
+    <details><summary>Nhật ký</summary>
+      <ul class="nhat-ky">{% for n in nhat_ky %}<li><b>{{ n.luc|gio }}</b> · {{ n.ai }}: {{ n.noi_dung }}</li>{% endfor %}</ul>
+    </details>
+    {% if v.trang_thai == 'cho_duyet' %}
+    <form method="post" id="quyet-dinh">
+      {% if request.query_params.get('can_ghi_chu') %}<p class="loi">Trả lại thì cần ghi rõ phải sửa gì.</p>{% endif %}
+      <label>Ghi chú khi duyệt / trả lại<textarea name="ghi_chu" rows="3" placeholder="Bắt buộc khi trả lại"></textarea></label>
+    </form>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

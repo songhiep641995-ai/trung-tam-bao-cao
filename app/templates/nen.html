@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block tieu_de %}Trung tâm báo cáo{% endblock %} – TH Đống Đa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/static/kieu.css">
+</head><body>
+{% if toi %}
+{% macro muc(href, ten, dem=0, mau="") -%}
+<a href="{{ href }}" class="{% if duong_dan == href or (href != '/' and duong_dan.startswith(href)) %}dang-mo{% endif %}">{{ ten }}{% if dem %}<span class="dem {{ mau }}">{{ dem }}</span>{% endif %}</a>
+{%- endmacro %}
+<div class="khung">
+<aside class="menu">
+  <div class="ten-web">Đống Đa<small>Trung tâm báo cáo</small></div>
+  <nav>
+    {{ muc("/", "Tổng quan") }}
+    {{ muc("/giao-viec", "Giao việc") }}
+    {{ muc("/tien-do", "Tiến độ", so_can_hoi, "cam") }}
+    {{ muc("/cho-duyet", "Chờ duyệt", so_cho_duyet, "xanh") }}
+    {{ muc("/kho", "Kho hồ sơ") }}
+  </nav>
+  <form method="post" action="/dang-xuat" class="toi">
+    <div>{{ toi.ho_ten }}<small>{{ "Quản trị" if toi.vai_tro == "quan_tri" else "Cán bộ" }}</small></div>
+    <button>Đăng xuất</button>
+  </form>
+</aside>
+<div class="noi-dung">{% block day_du %}<main>{% block noi_dung %}{% endblock %}</main>{% endblock %}</div>
+</div>
+{% else %}
+<main>{{ self.noi_dung() }}</main>
+{% endif %}
+</body></html>

@@ -1,0 +1,5 @@
+<ol class="bay-buoc" id="bay-buoc">
+{% for b in BAY_BUOC %}
+  <li class="{% if loop.index < so %}xong{% elif loop.index == so %}dang{% endif %}">{{ b }}</li>
+{% endfor %}
+</ol>

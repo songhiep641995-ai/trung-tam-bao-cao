@@ -1,0 +1,14 @@
+{% extends "nen.html" %}{% block tieu_de %}Tiến độ{% endblock %}
+{% block noi_dung %}
+<h1>Tiến độ</h1>
+{% if not ds %}<p class="mo">Không có việc nào đang chạy. <a href="/giao-viec">Giao việc mới</a>.</p>{% endif %}
+<table class="bang">
+<tr><th>#</th><th>Việc</th><th>Kỳ số liệu</th><th>Trạng thái</th><th>Cập nhật</th></tr>
+{% for v in ds %}
+<tr class="{% if v.trang_thai in ('can_hoi','loi') %}noi{% endif %}">
+  <td>{{ v.id }}</td><td><a href="/tien-do/{{ v.id }}">{{ v.tieu_de }}</a></td><td>{{ v.ky_so_lieu }}</td>
+  <td><span class="nhan {{ v.trang_thai }}">{{ TRANG_THAI[v.trang_thai] }}</span></td><td>{{ v.cap_nhat_luc|gio }}</td>
+</tr>
+{% endfor %}
+</table>
+{% endblock %}

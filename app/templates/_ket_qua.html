@@ -1,0 +1,13 @@
+<div class="hop">
+  <h2>Ô cần xem kỹ {% if kq.o_lech %}<span class="dem do">{{ kq.o_lech|length }}</span>{% endif %}</h2>
+  {% if kq.o_lech %}
+  <p class="mo">Hermes điền hai lượt độc lập; các ô dưới đây hai lượt ra khác nhau.</p>
+  <table class="bang lech"><tr><th>Vị trí</th><th>Lượt 1</th><th>Lượt 2</th></tr>
+  {% for o in kq.o_lech %}<tr><td>{{ o.vi_tri }}</td><td>{{ o.luot_1 }}</td><td>{{ o.luot_2 }}</td></tr>{% endfor %}
+  </table>
+  {% else %}<p class="mo">Hai lượt điền khớp nhau.</p>{% endif %}
+  <h2>Nguồn số liệu</h2>
+  {% if kq.nguon %}<ul class="nguon">{% for n in kq.nguon %}<li><b>{{ n.muc }}</b>: {{ n.nguon }}</li>{% endfor %}</ul>
+  {% else %}<p class="mo">Hermes chưa ghi nguồn.</p>{% endif %}
+  {% if kq.ghi_chu %}<h2>Ghi chú của Hermes</h2><p>{{ kq.ghi_chu }}</p>{% endif %}
+</div>

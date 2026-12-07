@@ -1,0 +1,30 @@
+{% extends "nen.html" %}{% block tieu_de %}Tổng quan{% endblock %}
+{% block noi_dung %}
+<div class="dau-trang">
+  <div><div class="mo">{{ hom_nay }}</div><h1>Chào {{ toi.ho_ten }}</h1></div>
+  <a class="nut-lien" href="/giao-viec">+ Giao việc mới</a>
+</div>
+<div class="o-dem">
+  <a href="/tien-do" class="the"><span>Cần trả lời</span><b class="cam">{{ dem.can_hoi }}</b><span>Hermes hỏi hoặc bị lỗi</span></a>
+  <a href="/tien-do" class="the"><span>Hermes đang làm</span><b>{{ dem.dang_lam }}</b><span>Kể cả việc đang chờ lượt</span></a>
+  <a href="/cho-duyet" class="the"><span>Chờ duyệt</span><b class="xanh">{{ dem.cho_duyet }}</b><span>Bản nháp đã nộp</span></a>
+  <a href="/kho" class="the"><span>Đã duyệt</span><b class="luc">{{ dem.da_duyet }}</b><span>Trong kho hồ sơ</span></a>
+</div>
+{% for v in dang_hoi %}
+<div class="bao-hoi">
+  <div><b>Hermes hỏi ({{ v.tieu_de }}):</b> {{ v.cau_hoi }}</div>
+  <a class="nut-lien cam" href="/tien-do/{{ v.id }}">Trả lời</a>
+</div>
+{% endfor %}
+<h2>Việc gần đây</h2>
+{% if not gan_day %}<p class="mo">Chưa có việc nào. Bấm "Giao việc mới" để bắt đầu.</p>{% endif %}
+<div class="luoi-viec">
+{% for v, so in gan_day %}
+  <a class="the viec" href="{{ '/cho-duyet/' if v.trang_thai == 'cho_duyet' else ('/kho/' if v.trang_thai == 'da_duyet' else '/tien-do/') }}{{ v.id }}">
+    <div class="hang"><b>{{ v.tieu_de }}</b><span class="nhan {{ v.trang_thai }}">{{ TRANG_THAI[v.trang_thai] }}</span></div>
+    <div class="vach">{% for i in range(7) %}<i class="{% if i < so %}day{% endif %}"></i>{% endfor %}</div>
+    <span class="mo">{{ v.ky_so_lieu }} · {{ v.cap_nhat_luc|gio }}</span>
+  </a>
+{% endfor %}
+</div>
+{% endblock %}

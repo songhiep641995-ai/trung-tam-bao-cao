@@ -1,0 +1,12 @@
+{% extends "nen.html" %}{% block tieu_de %}Chờ duyệt{% endblock %}
+{% block noi_dung %}
+<h1>Chờ duyệt</h1>
+{% if not ds %}<p class="mo">Không có bản nháp nào đang chờ duyệt.</p>{% endif %}
+<table class="bang">
+<tr><th>#</th><th>Việc</th><th>Kỳ số liệu</th><th>Người giao</th><th>Nộp lúc</th></tr>
+{% for v in ds %}
+<tr><td>{{ v.id }}</td><td><a href="/cho-duyet/{{ v.id }}">{{ v.tieu_de }}</a></td><td>{{ v.ky_so_lieu }}</td>
+<td>{{ v.ten_nguoi_tao }}</td><td>{{ v.cap_nhat_luc|gio }}</td></tr>
+{% endfor %}
+</table>
+{% endblock %}

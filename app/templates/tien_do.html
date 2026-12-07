@@ -1,0 +1,38 @@
+{% extends "nen.html" %}{% block tieu_de %}Việc {{ v.id }}{% endblock %}
+{% block noi_dung %}
+<p><a href="/tien-do">← Tiến độ</a></p>
+<h1>{{ v.tieu_de }}</h1>
+<p class="mo">Việc số {{ v.id }} · {{ v.ky_so_lieu }} · giao bởi {{ v.ten_nguoi_tao }} lúc {{ v.tao_luc|gio }}</p>
+<p>Trạng thái: <span class="nhan {{ v.trang_thai }}" id="nhan">{{ TRANG_THAI[v.trang_thai] }}</span></p>
+{% set so = buoc[0] %}{% include "_buoc.html" %}
+<p class="mo" id="mo-ta">{{ buoc[2] }}</p>
+
+{% if v.trang_thai in ('can_hoi', 'loi') %}
+<div class="hop hoi">
+  <h2>{% if v.trang_thai == 'loi' %}Có lỗi{% else %}Hermes hỏi{% endif %}</h2>
+  <p class="cau-hoi">{{ v.cau_hoi }}</p>
+  <form method="post" action="/tien-do/{{ v.id }}/tra-loi">
+    <textarea name="noi_dung" rows="4" required placeholder="Trả lời cho Hermes…"></textarea>
+    <button class="chinh">{% if v.trang_thai == 'loi' %}Cho chạy lại{% else %}Gửi trả lời{% endif %}</button>
+  </form>
+</div>
+{% endif %}
+
+<h2>Nhật ký</h2>
+<ul class="nhat-ky">{% for n in nhat_ky %}<li><b>{{ n.luc|gio }}</b> · {{ n.ai }}: {{ n.noi_dung }}</li>{% endfor %}</ul>
+
+{% if v.trang_thai in ('cho_chay', 'dang_chay', 'tra_lai') %}
+<script>
+// Hỏi lại máy chủ mỗi 5 giây; khi trạng thái đổi thì tải lại trang
+const dau = "{{ v.trang_thai }}";
+setInterval(async () => {
+  const r = await fetch("/tien-do/{{ v.id }}/trang-thai"); const d = await r.json();
+  if (d.trang_thai !== dau) { location.reload(); return; }
+  document.querySelectorAll("#bay-buoc li").forEach((li, i) => {
+    li.className = (i + 1 < d.buoc) ? "xong" : (i + 1 === d.buoc ? "dang" : "");
+  });
+  document.getElementById("mo-ta").textContent = d.mo_ta || "";
+}, 5000);
+</script>
+{% endif %}
+{% endblock %}
