@@ -81,5 +81,6 @@ def doc_ket_luan(tra_loi: str) -> dict:
         except ValueError:
             continue
     # Hermes quên khối JSON: coi như cần người xem lại
-    return {"trang_thai": "can_hoi", "cau_hoi": "Hermes chưa báo rõ kết quả. Anh/chị xem lời nhắn và trả lời giúp.",
+    return {"trang_thai": "can_hoi",
+            "cau_hoi": "Hermes chưa báo rõ kết quả. Lời nhắn cuối của Hermes:\n\n" + (tra_loi.strip()[-1500:] or "(trống)"),
             "tom_tat": tra_loi[-500:]}
