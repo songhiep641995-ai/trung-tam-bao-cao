@@ -44,3 +44,10 @@ THU_MUC_DU_LIEU=/tmp/web HERMES_THU_MUC_VIEC=/tmp/web/viec HERMES_URL=http://127
 - Cập nhật website sau khi sửa code: `cd /docker/hermes-agent-4ycr && docker compose restart web`.
 - Hermes đọc khóa API từ `/opt/data/.env` (tức `data/.env`); khóa này phải trùng `API_SERVER_KEY` trong `.env` của dự án.
 - Tạo tài khoản: `docker compose exec -w /srv/trung-tam-bao-cao-main web python -m app.tao_tai_khoan`
+
+## Kỹ năng cho Hermes
+`ky-nang/lap-bao-cao-tu-mau/` là kỹ năng chung: đọc mẫu Excel/Word bất kỳ, điền hai lượt, so lệch. Cài lên VPS:
+```
+cd /docker/hermes-agent-4ycr && curl -sL https://codeload.github.com/songhiep641995-ai/trung-tam-bao-cao/tar.gz/main \
+  | tar xz -C /tmp && cp -r /tmp/trung-tam-bao-cao-main/ky-nang/lap-bao-cao-tu-mau data/skills/ && chmod -R a+rX data/skills/lap-bao-cao-tu-mau
+```

@@ -19,7 +19,7 @@ THOI_GIAN_CHO = float(os.environ.get("HERMES_THOI_GIAN_CHO", "3600"))  # giây
 
 BAY_BUOC = ["Đọc", "Hiểu", "Kế hoạch", "Thực thi", "Tự kiểm tra", "Chờ duyệt", "Ghi nhớ"]
 
-HUONG_DAN = """Bạn là trợ lý lập báo cáo của Trường TH Đống Đa. Hãy dùng kỹ năng lap-bao-cao-tu-mau nếu có.
+HUONG_DAN = """Bạn là trợ lý lập báo cáo của Trường TH Đống Đa. TRƯỚC TIÊN đọc và làm theo kỹ năng /opt/data/skills/lap-bao-cao-tu-mau/SKILL.md (có sẵn script đọc mẫu, điền mẫu, so lệch).
 Thư mục của việc này: {thu_muc}
 - Tệp đầu vào (thông tư, mẫu, số liệu đã ẩn danh) nằm trong {thu_muc}/dau-vao/
 - Mỗi khi chuyển bước, GHI ĐÈ tệp {thu_muc}/tien-do.txt một dòng dạng: "<số bước>|<tên bước>|<mô tả ngắn>".
