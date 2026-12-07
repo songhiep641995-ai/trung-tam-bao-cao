@@ -23,6 +23,12 @@ def thu_muc(viec_id: int) -> str:
     return os.path.join(THU_MUC_DU_LIEU, "viec", str(int(viec_id)))
 
 
+def tao_thu_muc(duong_dan: str):
+    """Tạo thư mục mà cả website lẫn Hermes (chạy bằng người dùng khác) đều ghi được."""
+    os.makedirs(duong_dan, exist_ok=True)
+    os.chmod(duong_dan, 0o777)
+
+
 def thu_muc_hermes(viec_id: int) -> str:
     return f"{hermes.HERMES_THU_MUC_VIEC}/{int(viec_id)}"
 
@@ -39,8 +45,9 @@ def luu_dau_vao(viec_id: int, ten: str, du_lieu: bytes) -> str:
         raise ValueError(f"Không nhận loại tệp này: {ten}")
     if len(du_lieu) > CO_TOI_DA:
         raise ValueError(f"Tệp quá lớn (tối đa 30 MB): {ten}")
+    tao_thu_muc(thu_muc(viec_id))
     d = os.path.join(thu_muc(viec_id), "dau-vao")
-    os.makedirs(d, exist_ok=True)
+    tao_thu_muc(d)
     with open(os.path.join(d, ten), "wb") as f:
         f.write(du_lieu)
     return ten
@@ -73,7 +80,7 @@ def ket_qua(viec_id: int) -> dict:
 
 def cat_ban_cu(viec_id: int):
     d = thu_muc(viec_id)
-    os.makedirs(d, exist_ok=True)
+    tao_thu_muc(d)
     nhap = os.path.join(d, "ban-nhap.docx")
     if os.path.isfile(nhap):
         ls = os.path.join(d, "lich-su")
