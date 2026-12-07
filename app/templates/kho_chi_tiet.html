@@ -4,7 +4,7 @@
 <h1>{{ v.tieu_de }}</h1>
 <p class="mo">Việc số {{ v.id }} · {{ v.ky_so_lieu }} · giao bởi {{ v.ten_nguoi_tao }}
 {% if v.ten_nguoi_duyet %} · duyệt bởi {{ v.ten_nguoi_duyet }} lúc {{ v.duyet_luc|gio }}{% endif %}</p>
-<p><a class="nut-lien" href="/tai/{{ v.id }}/duyet">Tải bản đã duyệt (Word)</a></p>
+<p><a class="nut-lien" href="/tai/{{ v.id }}/duyet">Tải bản đã duyệt</a></p>
 {% if v.ghi_chu_duyet %}<p>Ghi chú khi duyệt: {{ v.ghi_chu_duyet }}</p>{% endif %}
 {% include "_ket_qua.html" %}
 <h2>Nhật ký đầy đủ</h2>

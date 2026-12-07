@@ -4,7 +4,7 @@
   <div class="tieu-de"><div class="mo"><a href="/cho-duyet">Chờ duyệt</a> › Việc số {{ v.id }}</div>
     <h1>{{ v.tieu_de }}</h1>
     <div class="mo">{{ v.ky_so_lieu }} · giao bởi {{ v.ten_nguoi_tao }} · <span class="nhan {{ v.trang_thai }}">{{ TRANG_THAI[v.trang_thai] }}</span></div></div>
-  <a class="nut-vien" href="/tai/{{ v.id }}/nhap">Tải Word</a>
+  <a class="nut-vien" href="/tai/{{ v.id }}/nhap">Tải về</a>
   {% if v.trang_thai == 'cho_duyet' %}
   <button form="quyet-dinh" name="hanh_dong" value="tra_lai" class="phu">Trả lại sửa</button>
   <button form="quyet-dinh" name="hanh_dong" value="duyet" class="duyet">Duyệt</button>

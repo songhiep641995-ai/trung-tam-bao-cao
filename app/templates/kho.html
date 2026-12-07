@@ -7,7 +7,7 @@
 <tr><th>#</th><th>Việc</th><th>Kỳ số liệu</th><th>Duyệt lúc</th><th></th></tr>
 {% for v in ds %}
 <tr><td>{{ v.id }}</td><td><a href="/kho/{{ v.id }}">{{ v.tieu_de }}</a></td><td>{{ v.ky_so_lieu }}</td>
-<td>{{ v.duyet_luc|gio }}</td><td><a href="/tai/{{ v.id }}/duyet">Tải Word</a></td></tr>
+<td>{{ v.duyet_luc|gio }}</td><td><a href="/tai/{{ v.id }}/duyet">Tải về</a></td></tr>
 {% endfor %}
 </table>
 {% endblock %}
