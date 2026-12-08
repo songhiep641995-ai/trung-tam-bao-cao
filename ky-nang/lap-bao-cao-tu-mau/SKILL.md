@@ -6,6 +6,20 @@ description: Lập báo cáo từ một tệp mẫu (Excel hoặc Word) bất k�
 
 Dùng cho MỌI mẫu báo cáo (thống kê LMS, TT57, báo cáo tháng...). Không đoán số. Không làm tròn.
 
+## BƯỚC ĐẦU TIÊN, BẮT BUỘC: chạy quy trình cố định (một lệnh)
+```
+/opt/hermes/.venv/bin/python /opt/data/skills/lap-bao-cao-tu-mau/scripts/lap_bao_cao.py <thư mục việc>
+```
+Chương trình tự đọc mẫu, dùng lại công thức đã duyệt hoặc tự gọi AI (Gemma 4) vài lần để lập công thức, tự điền,
+tự kiểm tra, ghi `ban-nhap.xlsx`, `ket-qua.json`, `tien-do.txt`, `cong-thuc-de-xuat.json`. Lệnh có thể chạy vài phút: chờ nó xong.
+Đọc dòng cuối `KET_LUAN {...}`:
+- `"trang_thai": "cho_duyet"` → XONG. Không mở, không sửa tệp nào nữa. Trả lời ngắn và khối JSON kết luận với
+  `"trang_thai": "cho_duyet"`, `tom_tat` lấy từ KET_LUAN (số ô, công thức, số lần gọi AI).
+- `"can_hoi"` → trả khối JSON `"trang_thai": "can_hoi"` với `cau_hoi` lấy từ KET_LUAN.
+- `"khong_ap_dung"` (mẫu Word, nhiều tệp...) → mới làm thủ công theo các mục dưới đây.
+Khi người duyệt trả lại để sửa: chỉ sửa đúng chỗ được nêu trong `lam-viec/doi-chieu.json`, rồi chạy
+`dien_bang_cheo.py <mẫu> <csv> lam-viec/doi-chieu.json ban-nhap.xlsx` và báo lại.
+
 ## Công cụ có sẵn (chạy bằng terminal)
 Thư mục kỹ năng: `/opt/data/skills/lap-bao-cao-tu-mau/scripts/`. Python: `/opt/hermes/.venv/bin/python`.
 

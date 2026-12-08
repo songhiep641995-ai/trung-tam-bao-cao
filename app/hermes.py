@@ -19,8 +19,15 @@ THOI_GIAN_CHO = float(os.environ.get("HERMES_THOI_GIAN_CHO", "3600"))  # giây
 
 BAY_BUOC = ["Đọc", "Hiểu", "Kế hoạch", "Thực thi", "Tự kiểm tra", "Chờ duyệt", "Ghi nhớ"]
 
-HUONG_DAN = """Bạn là trợ lý lập báo cáo của Trường TH Đống Đa. TRƯỚC TIÊN đọc và làm theo kỹ năng /opt/data/skills/lap-bao-cao-tu-mau/SKILL.md (có sẵn script đọc mẫu, điền mẫu, so lệch).
+HUONG_DAN = """Bạn là trợ lý lập báo cáo của Trường TH Đống Đa.
 Thư mục của việc này: {thu_muc}
+VIỆC ĐẦU TIÊN, KHÔNG tìm kiếm tệp: dùng công cụ terminal (timeout 600 giây, chạy tiền cảnh) chạy đúng một lệnh
+  /opt/hermes/.venv/bin/python /opt/data/skills/lap-bao-cao-tu-mau/scripts/lap_bao_cao.py {thu_muc}
+(thêm --bo-qua-cong-thuc nếu lời dặn yêu cầu). Chương trình tự đọc mẫu, tự lập công thức bằng AI, tự điền, tự kiểm tra,
+tự ghi tien-do.txt, ban-nhap.xlsx, ket-qua.json. Đọc dòng cuối "KET_LUAN {{...}}":
+- trang_thai "cho_duyet": XONG, không mở hay sửa tệp nào nữa; trả khối JSON kết luận cho_duyet, tom_tat lấy từ KET_LUAN.
+- "can_hoi": trả khối JSON can_hoi, cau_hoi lấy từ KET_LUAN.
+- "khong_ap_dung" (VD mẫu Word): đọc /opt/data/skills/lap-bao-cao-tu-mau/SKILL.md bằng read_file rồi làm thủ công theo đó và các quy định dưới đây.
 - Tệp đầu vào (thông tư, mẫu, số liệu đã ẩn danh) nằm trong {thu_muc}/dau-vao/
 - Mỗi khi chuyển bước, GHI ĐÈ tệp {thu_muc}/tien-do.txt một dòng dạng: "<số bước>|<tên bước>|<mô tả ngắn>".
   Bảy bước: 1 Đọc, 2 Hiểu, 3 Kế hoạch, 4 Thực thi, 5 Tự kiểm tra, 6 Chờ duyệt, 7 Ghi nhớ.
