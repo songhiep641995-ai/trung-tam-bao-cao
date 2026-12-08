@@ -131,29 +131,44 @@ def tong_quan(request: Request):
 def giao_viec_form(request: Request):
     if not nguoi_dung(request):
         return ve_dang_nhap()
-    return trang(request, "giao_viec.html", loi=None)
+    return trang(request, "giao_viec.html", loi=None, so_lieu=ds_so_lieu())
+
+
+def ds_so_lieu():
+    ra = []
+    for khoa, vid in kho_tep.so_lieu_co_san():
+        v = db.lay_viec(int(vid))
+        ra.append((khoa, f"{khoa.split('/', 1)[1]} (từ việc {vid}: {v['tieu_de'] if v else ''})"))
+    return ra
 
 
 @app.post("/giao-viec")
 async def giao_viec(request: Request, tieu_de: str = Form(...), ky_so_lieu: str = Form(""),
-                    loi_dan: str = Form(""), xac_nhan_an_danh: str = Form(""),
+                    loi_dan: str = Form(""), xac_nhan_an_danh: str = Form(""), so_lieu_co_san: str = Form(""),
                     tep: list[UploadFile] = File(default=[])):
     toi = nguoi_dung(request)
     if not toi:
         return ve_dang_nhap()
     tep = [t for t in tep if t.filename]
-    if not tep:
-        return trang(request, "giao_viec.html", loi="Cần tải lên ít nhất một tệp (thông tư hoặc mẫu báo cáo).")
-    if xac_nhan_an_danh != "co":
-        return trang(request, "giao_viec.html", loi="Cần xác nhận tệp đã ẩn danh (không có tên học sinh, giáo viên).")
+    loi = None
+    if not tep and not so_lieu_co_san:
+        loi = "Cần tải lên ít nhất một tệp, hoặc chọn số liệu có sẵn."
+    elif not tep and not loi_dan.strip():
+        loi = "Không có mẫu thì ghi rõ yêu cầu ở ô Lời dặn (ví dụ: lập danh sách các lớp có tỉ lệ trên 50%)."
+    elif xac_nhan_an_danh != "co":
+        loi = "Cần xác nhận tệp đã ẩn danh (không có tên học sinh, giáo viên)."
+    if loi:
+        return trang(request, "giao_viec.html", loi=loi, so_lieu=ds_so_lieu())
     viec_id = db.tao_viec(tieu_de.strip()[:200], ky_so_lieu.strip()[:100], loi_dan.strip()[:4000], [], toi["id"])
     ten_tep = []
     try:
         for t in tep:
             ten_tep.append(kho_tep.luu_dau_vao(viec_id, t.filename, await t.read()))
+        if so_lieu_co_san:
+            ten_tep.append(kho_tep.chep_so_lieu(viec_id, so_lieu_co_san))
     except ValueError as e:
         db.cap_nhat_viec(viec_id, trang_thai="loi", cau_hoi=str(e))
-        return trang(request, "giao_viec.html", loi=str(e))
+        return trang(request, "giao_viec.html", loi=str(e), so_lieu=ds_so_lieu())
     kho_tep.luu_yeu_cau(viec_id, tieu_de.strip(), loi_dan.strip())
     db.cap_nhat_viec(viec_id, tep_dau_vao=json.dumps(ten_tep, ensure_ascii=False))
     db.ghi_nhat_ky(viec_id, toi["ho_ten"], f"Giao việc, {len(ten_tep)} tệp: {', '.join(ten_tep)}")

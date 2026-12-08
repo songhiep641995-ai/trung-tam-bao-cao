@@ -53,6 +53,40 @@ def luu_dau_vao(viec_id: int, ten: str, du_lieu: bytes) -> str:
     return ten
 
 
+def so_lieu_co_san() -> list[tuple[str, str]]:
+    """Các tệp số liệu .csv đã có trong những việc trước (bỏ trùng nội dung), để giao việc mới không cần tải lại."""
+    import hashlib
+    goc = os.path.join(THU_MUC_DU_LIEU, "viec")
+    da_co, ra = set(), []
+    if not os.path.isdir(goc):
+        return ra
+    for vid in sorted((d for d in os.listdir(goc) if d.isdigit()), key=int):
+        dv = os.path.join(goc, vid, "dau-vao")
+        if not os.path.isdir(dv):
+            continue
+        for ten in sorted(os.listdir(dv)):
+            if not ten.lower().endswith(".csv"):
+                continue
+            with open(os.path.join(dv, ten), "rb") as f:
+                h = hashlib.sha1(f.read()).hexdigest()
+            if h not in da_co:
+                da_co.add(h)
+                ra.append((f"{vid}/{ten}", vid))
+    return ra
+
+
+def chep_so_lieu(viec_id: int, khoa: str) -> str:
+    """Chép một tệp số liệu có sẵn (khóa dạng '<việc>/<tên tệp>') vào dau-vao/ của việc mới."""
+    vid, _, ten = khoa.partition("/")
+    if not vid.isdigit() or ten != ten_an_toan(ten) or not ten.lower().endswith(".csv"):
+        raise ValueError("Số liệu có sẵn không hợp lệ")
+    nguon = os.path.join(thu_muc(int(vid)), "dau-vao", ten)
+    if not os.path.isfile(nguon):
+        raise ValueError("Không tìm thấy số liệu có sẵn đã chọn")
+    with open(nguon, "rb") as f:
+        return luu_dau_vao(viec_id, ten, f.read())
+
+
 def luu_yeu_cau(viec_id: int, tieu_de: str, loi_dan: str):
     """Ghi lời yêu cầu ra tệp để chương trình lap_bao_cao.py đọc (báo cáo lọc/trích không có mẫu)."""
     p = os.path.join(thu_muc(viec_id), "yeu-cau.txt")
