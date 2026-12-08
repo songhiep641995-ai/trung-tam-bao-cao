@@ -213,6 +213,7 @@ def tra_loi(request: Request, viec_id: int, noi_dung: str = Form(...)):
         hoi_thoai.append({"role": "user", "content": f"{toi['ho_ten']} trả lời: {noi_dung.strip()[:4000]}"})
     db.cap_nhat_viec(viec_id, trang_thai="cho_chay", cau_hoi=None,
                      hoi_thoai=json.dumps(hoi_thoai, ensure_ascii=False))
+    kho_tep.them_tra_loi(viec_id, noi_dung.strip()[:4000])
     db.ghi_nhat_ky(viec_id, toi["ho_ten"], "Trả lời: " + noi_dung.strip()[:500])
     return RedirectResponse(f"/tien-do/{viec_id}", status_code=303)
 
