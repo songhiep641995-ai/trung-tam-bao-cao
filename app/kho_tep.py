@@ -53,6 +53,14 @@ def luu_dau_vao(viec_id: int, ten: str, du_lieu: bytes) -> str:
     return ten
 
 
+def luu_yeu_cau(viec_id: int, tieu_de: str, loi_dan: str):
+    """Ghi lời yêu cầu ra tệp để chương trình lap_bao_cao.py đọc (báo cáo lọc/trích không có mẫu)."""
+    p = os.path.join(thu_muc(viec_id), "yeu-cau.txt")
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(f"{tieu_de}\n{loi_dan}\n".strip() + "\n")
+    os.chmod(p, 0o666)
+
+
 def tien_do(viec_id: int):
     """Trả về (số bước, tên bước, mô tả) Hermes vừa ghi, hoặc None."""
     p = os.path.join(thu_muc(viec_id), "tien-do.txt")

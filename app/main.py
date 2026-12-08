@@ -154,6 +154,7 @@ async def giao_viec(request: Request, tieu_de: str = Form(...), ky_so_lieu: str 
     except ValueError as e:
         db.cap_nhat_viec(viec_id, trang_thai="loi", cau_hoi=str(e))
         return trang(request, "giao_viec.html", loi=str(e))
+    kho_tep.luu_yeu_cau(viec_id, tieu_de.strip(), loi_dan.strip())
     db.cap_nhat_viec(viec_id, tep_dau_vao=json.dumps(ten_tep, ensure_ascii=False))
     db.ghi_nhat_ky(viec_id, toi["ho_ten"], f"Giao việc, {len(ten_tep)} tệp: {', '.join(ten_tep)}")
     return RedirectResponse(f"/tien-do/{viec_id}", status_code=303)
