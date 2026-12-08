@@ -27,6 +27,7 @@ VIỆC ĐẦU TIÊN, KHÔNG tìm kiếm tệp: dùng công cụ terminal (timeou
 tự ghi tien-do.txt, ban-nhap.xlsx, ket-qua.json. Đọc dòng cuối "KET_LUAN {{...}}":
 - trang_thai "cho_duyet": XONG, không mở hay sửa tệp nào nữa; trả khối JSON kết luận cho_duyet, tom_tat lấy từ KET_LUAN.
 - "can_hoi": trả khối JSON can_hoi, cau_hoi lấy từ KET_LUAN.
+- Khi cán bộ trả lời câu hỏi: câu trả lời đã được ghi thêm vào yeu-cau.txt, chỉ cần chạy lại đúng lệnh trên.
 - "khong_ap_dung" (VD mẫu Word): đọc /opt/data/skills/lap-bao-cao-tu-mau/SKILL.md bằng read_file rồi làm thủ công theo đó và các quy định dưới đây.
 - Tệp đầu vào (thông tư, mẫu, số liệu đã ẩn danh) nằm trong {thu_muc}/dau-vao/
 - Mỗi khi chuyển bước, GHI ĐÈ tệp {thu_muc}/tien-do.txt một dòng dạng: "<số bước>|<tên bước>|<mô tả ngắn>".

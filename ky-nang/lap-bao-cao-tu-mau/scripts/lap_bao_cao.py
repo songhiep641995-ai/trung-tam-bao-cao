@@ -27,6 +27,7 @@ import unicodedata
 import urllib.error
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
 
@@ -67,6 +68,10 @@ def tim_dau_vao(thu_muc):
     dv = os.path.join(thu_muc, "dau-vao")
     xlsx = sorted(glob.glob(os.path.join(dv, "*.xlsx")))
     csvs = sorted(glob.glob(os.path.join(dv, "*.csv")))
+    yeu_cau = os.path.join(thu_muc, "yeu-cau.txt")
+    if not xlsx and len(csvs) == 1 and os.path.exists(yeu_cau) and open(yeu_cau, encoding="utf-8").read().strip():
+        import trich_loc   # không có mẫu: báo cáo lọc/trích theo lời yêu cầu, xuất Word
+        trich_loc.main(thu_muc, csvs[0], yeu_cau)
     if len(xlsx) != 1 or len(csvs) != 1:
         ket_luan(trang_thai="khong_ap_dung",
                  ly_do=f"Cần đúng 1 mẫu .xlsx và 1 số liệu .csv trong dau-vao/ (đang có {len(xlsx)} xlsx, {len(csvs)} csv).")
