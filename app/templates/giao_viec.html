@@ -1,14 +1,19 @@
 {% extends "nen.html" %}{% block tieu_de %}Giao việc{% endblock %}
 {% block noi_dung %}
 <h1>Giao việc cho Hermes</h1>
-<p class="mo">Tải lên thông tư hoặc mẫu báo cáo, kèm số liệu đã ẩn danh. Hermes sẽ đọc, hỏi lại nếu thiếu, rồi nộp bản nháp để anh/chị duyệt.</p>
+<p class="mo">Có mẫu: tải lên mẫu báo cáo kèm số liệu đã ẩn danh. Không có mẫu: chỉ cần chọn số liệu và gõ yêu cầu ở ô Lời dặn
+(ví dụ "lập danh sách các lớp có tỉ lệ hoàn thành bài giảng trên 50%"), Hermes sẽ xuất bản Word. Hermes hỏi lại nếu chưa rõ, rồi nộp bản nháp để anh/chị duyệt.</p>
 {% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
 <form method="post" enctype="multipart/form-data" class="hop">
   <label>Tên việc<input name="tieu_de" required maxlength="200" placeholder="Ví dụ: Báo cáo tự đánh giá TT57 năm học 2026-2027"></label>
   <label>Kỳ số liệu<input name="ky_so_lieu" maxlength="100" placeholder="Ví dụ: Học kỳ I 2026-2027, hoặc Tháng 12/2026"></label>
-  <label>Tệp (thông tư, mẫu, số liệu). Nhận Word, Excel, PDF, ảnh, tối đa 30 MB mỗi tệp
-    <input type="file" name="tep" multiple required accept=".docx,.doc,.xlsx,.xls,.pdf,.csv,.txt,.md,.png,.jpg,.jpeg"></label>
-  <label>Lời dặn cho Hermes<textarea name="loi_dan" rows="5" placeholder="Ví dụ: Điền Phần I theo số liệu CSDL ngành. Mục nào thiếu số thì hỏi tôi, không tự đoán."></textarea></label>
+  {% if so_lieu %}<label>Số liệu có sẵn (không cần tải lại)
+    <select name="so_lieu_co_san"><option value="">(không dùng)</option>
+      {% for khoa, nhan in so_lieu %}<option value="{{ khoa }}">{{ nhan }}</option>{% endfor %}
+    </select></label>{% endif %}
+  <label>Tệp (mẫu, thông tư, số liệu), không bắt buộc nếu đã chọn số liệu có sẵn. Nhận Word, Excel, PDF, ảnh, tối đa 30 MB mỗi tệp
+    <input type="file" name="tep" multiple accept=".docx,.doc,.xlsx,.xls,.pdf,.csv,.txt,.md,.png,.jpg,.jpeg"></label>
+  <label>Lời dặn cho Hermes<textarea name="loi_dan" rows="5" placeholder="Ví dụ: Lập danh sách các lớp có tỉ lệ hoàn thành bài giảng môn Toán trên 50%. Hoặc: điền mẫu theo số liệu, thiếu số thì hỏi tôi."></textarea></label>
   <label class="dong"><input type="checkbox" name="xac_nhan_an_danh" value="co" required>
     Tôi xác nhận các tệp đã ẩn danh: không có tên học sinh, tên giáo viên.</label>
   <button class="chinh">Giao việc</button>
