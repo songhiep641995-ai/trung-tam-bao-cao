@@ -119,9 +119,17 @@ fieldset.pham-vi label { margin:6px 0; }
 pre.mo-dau { white-space:pre-wrap; background:#fff; border:1px solid var(--vien); border-radius:14px; padding:14px 18px; font:inherit; font-size:14px; }
 button:disabled { opacity:.6; cursor:wait; }
 /* GĐ3: quản lý kho */
-.bo-loc { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:0 14px; align-items:end; }
-.bo-loc .rong { grid-column:1 / -1; }
-.bo-loc label { margin:8px 0; }
+.bo-loc { padding:14px 16px; }
+.bo-loc .hang-tim { display:flex; gap:8px; align-items:center; }
+.bo-loc .hang-tim input { flex:1; margin:0; }
+.bo-loc .hang-tim button, .bo-loc .hang-tim a { white-space:nowrap; }
+.bo-loc .hang-loc { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px; margin-top:10px; }
+.bo-loc .hang-loc select { margin:0; }
+.bo-loc .loc-them { margin-top:8px; }
+.bo-loc .loc-them summary { cursor:pointer; color:var(--mo, #6b7280); font-size:.9em; }
+.bo-loc .loc-them .hang-loc { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+.ten-tep a { word-break:break-word; }
+@media (max-width: 760px) { .bo-loc .hang-loc, .bo-loc .loc-them .hang-loc { grid-template-columns:1fr 1fr; } }
 .thanh-hl { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:12px 0; }
 .thanh-hl select { width:auto; margin:0; }
 .phan-trang { justify-content:center; align-items:center; margin-top:16px; }

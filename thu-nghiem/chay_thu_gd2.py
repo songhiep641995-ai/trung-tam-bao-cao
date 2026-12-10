@@ -74,7 +74,7 @@ for m in mong_doi:
 kt("Chờ đọc ảnh (OCR)" in trang, "Ảnh scan chờ GĐ6 (OCR)")
 kt("Định dạng cũ .doc" in trang, "Tệp .doc cũ: giữ bản gốc, báo chưa đọc được nội dung")
 
-id_cua = lambda ten, t: int(re.search(r'href="/ho-so/(\d+)">' + re.escape(ten), t).group(1))
+id_cua = lambda ten, t: int(re.search(r'href="/ho-so/(\d+)" title="' + re.escape(ten), t).group(1))
 kh = id_cua(mong_doi[0], trang)
 ct = a.get(f"/ho-so/{kh}").text
 kt("460-KH-ĐĐ Ke-hoach-to-chuc-Ngay-hoi-doc-sach-nam-hoc-2026-2027.docx" in ct, "Tên lưu trong kho đúng kiểu 460-KH-ĐĐ Ke-hoach-...")

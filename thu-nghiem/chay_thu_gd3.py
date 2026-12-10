@@ -71,7 +71,7 @@ kt(f"sơ kết thư viện thử {DUOI}" in r.text and "dạy học tổ 1" not 
 r = bgh.get("/quan-ly-kho", params={"tim": f"{DUOI}", "loai": "KH"})
 kt("dạy học tổ 1" in r.text and "sơ kết thư viện thử" not in r.text, "Lọc theo loại văn bản")
 
-ids = {m.group(2): int(m.group(1)) for m in re.finditer(r'href="/ho-so/(\d+)">[^<]*?(dạy học tổ 1|sơ kết thư viện|chuyên đề tổ 2)',
+ids = {m.group(2): int(m.group(1)) for m in re.finditer(r'href="/ho-so/(\d+)" title="[^"]*?(dạy học tổ 1|sơ kết thư viện|chuyên đề tổ 2)',
                                                         bgh.get("/quan-ly-kho", params={"tim": f"thu {DUOI}"}).text)}
 kt(len(ids) == 3, "Lấy được số của 3 hồ sơ thử")
 bc = ids["sơ kết thư viện"]
