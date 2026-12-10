@@ -104,6 +104,10 @@ CREATE TABLE IF NOT EXISTS hoi_ai (
     ket_qua TEXT NOT NULL,            -- JSON: ket_luan, dung, gan, nhan_xet
     mo_hinh TEXT, token_vao INTEGER, token_ra INTEGER, ms INTEGER
 );
+-- GĐ9: tệp Drive đã lấy về (để lần sau chỉ tải tệp mới hoặc đã sửa)
+CREATE TABLE IF NOT EXISTS drive_tep (
+    id TEXT PRIMARY KEY, ten TEXT, duong TEXT, phien_ban TEXT, ho_so_id INTEGER, luc REAL
+);
 """
 
 
@@ -171,6 +175,12 @@ def cua_nguoi(tk_id: int):
 def lay_viec_cho_nap():
     with ket_noi() as c:
         return c.execute("SELECT id FROM ho_so WHERE trang_thai='cho_nap' ORDER BY id LIMIT 1").fetchone()
+
+
+def lay_viec_cho_ocr():
+    """GĐ6: hồ sơ ảnh nộp trước khi có OCR, giờ đọc lại."""
+    with ket_noi() as c:
+        return c.execute("SELECT id FROM ho_so WHERE trang_thai='cho_ocr' ORDER BY id LIMIT 1").fetchone()
 
 
 def dat_lai_dang_nap():

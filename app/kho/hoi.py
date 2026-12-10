@@ -12,7 +12,7 @@ import json
 import re
 import time
 
-from . import ai, csdl, tim
+from . import ai, che_ten, csdl, tim
 from .chu import bo_dau
 
 LOI_NHAC = """Bạn là cán bộ văn thư của một trường tiểu học, giúp tìm hồ sơ trong kho.
@@ -42,7 +42,7 @@ def _dong(i, h):
     phan.append(f"năm học: {h['nam_hoc'] or 'chưa rõ'}")
     if h["ngay"]:
         phan.append(f"ngày: {h['ngay']}")
-    return " | ".join(phan)
+    return che_ten.che(" | ".join(phan))   # GĐ7: tên học sinh thành HS-xxxx trước khi gửi AI
 
 
 def _khoa(cau, ids):
@@ -90,7 +90,7 @@ def xac_nhan(cau: str, toi, xem_toan_kho: bool, nk_id: int | None = None) -> dic
     else:
         if not ai.co_ai():
             return {"trang_thai": "tat", "ly_do": "Chưa bật AI trên máy chủ."}
-        loi_nhac = LOI_NHAC.format(cau=cau[:300], ds="\n".join(_dong(i, u["h"]) for i, u in enumerate(ds, 1)))
+        loi_nhac = LOI_NHAC.format(cau=che_ten.che(cau[:300]), ds="\n".join(_dong(i, u["h"]) for i, u in enumerate(ds, 1)))
         try:
             van_ban, tt = ai.goi(loi_nhac)
             tho = ai.lay_json(van_ban)
@@ -110,7 +110,7 @@ def xac_nhan(cau: str, toi, xem_toan_kho: bool, nk_id: int | None = None) -> dic
     ms = round((time.perf_counter() - t0) * 1000)
     _ghi_nhat_ky(nk_id, toi, ket_luan, ms, None if tu_bo_nho else mo_hinh)
     return {"trang_thai": "xong", "ket_luan": ket_luan, "dung": dung, "gan": gan,
-            "nhan_xet": tho["nhan_xet"], "tu_bo_nho": tu_bo_nho, "mo_hinh": mo_hinh,
+            "nhan_xet": che_ten.mo(tho["nhan_xet"]), "tu_bo_nho": tu_bo_nho, "mo_hinh": mo_hinh,
             "ms": ms, "khac_chuong_trinh": bool(dung) and dung[0]["thu_tu"] != 1}
 
 

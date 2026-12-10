@@ -7,13 +7,13 @@ import threading
 import time
 import traceback
 
-from .kho import csdl, nap
+from .kho import csdl, nap, ocr
 
 
 def vong_lap():
     while True:
         try:
-            hang = csdl.lay_viec_cho_nap()
+            hang = csdl.lay_viec_cho_nap() or (ocr.co_ocr() and csdl.lay_viec_cho_ocr())
             if not hang:
                 time.sleep(2)
                 continue

@@ -71,7 +71,9 @@ mong_doi = [
 ]
 for m in mong_doi:
     kt(m in trang, f"Đặt tên đúng: {m}")
-kt("Chờ đọc ảnh (OCR)" in trang, "Ảnh scan chờ GĐ6 (OCR)")
+import shutil
+kt(("Chờ đọc ảnh (OCR)" in trang) != bool(shutil.which("tesseract")),
+   "Ảnh scan: có Tesseract thì đọc ngay (GĐ6), chưa có thì chờ OCR")
 kt("Định dạng cũ .doc" in trang, "Tệp .doc cũ: giữ bản gốc, báo chưa đọc được nội dung")
 
 id_cua = lambda ten, t: int(re.search(r'href="/ho-so/(\d+)" title="' + re.escape(ten), t).group(1))
