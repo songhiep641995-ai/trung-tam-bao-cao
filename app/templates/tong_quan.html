@@ -8,7 +8,14 @@
   <a href="/tien-do" class="the"><span>Cần trả lời</span><b class="cam">{{ dem.can_hoi }}</b><span>Hermes hỏi hoặc bị lỗi</span></a>
   <a href="/tien-do" class="the"><span>Hermes đang làm</span><b>{{ dem.dang_lam }}</b><span>Kể cả việc đang chờ lượt</span></a>
   <a href="/cho-duyet" class="the"><span>Chờ duyệt</span><b class="xanh">{{ dem.cho_duyet }}</b><span>Bản nháp đã nộp</span></a>
-  <a href="/kho" class="the"><span>Đã duyệt</span><b class="luc">{{ dem.da_duyet }}</b><span>Trong kho hồ sơ</span></a>
+  <a href="/kho" class="the"><span>Đã duyệt</span><b class="luc">{{ dem.da_duyet }}</b><span>Báo cáo trong kho</span></a>
+</div>
+<h2>Kho hồ sơ</h2>
+<div class="o-dem">
+  <a href="/quan-ly-kho" class="the"><span>Tổng số hồ sơ</span><b>{{ dem_kho.tong }}</b><span>Toàn trường</span></a>
+  <a href="/quan-ly-kho" class="the"><span>Mới 7 ngày qua</span><b class="xanh">{{ dem_kho.moi_tuan }}</b><span>Giáo viên vừa nộp</span></a>
+  <a href="/quan-ly-kho?trang_thai=cho_ocr" class="the"><span>Đang chờ xử lý</span><b>{{ dem_kho.dang_cho }}</b><span>Đang nạp hoặc chờ đọc ảnh</span></a>
+  <a href="/quan-ly-kho?trang_thai=loi" class="the"><span>Bị lỗi</span><b class="cam">{{ dem_kho.loi }}</b><span>Cần xem lại</span></a>
 </div>
 {% for v in dang_hoi %}
 <div class="bao-hoi">

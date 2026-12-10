@@ -218,3 +218,100 @@ def ghi_thao_tac(tk, hanh_dong: str, ho_so_id: int | None = None, chi_tiet: str 
 def nhat_ky_cua(ho_so_id: int):
     with ket_noi() as c:
         return c.execute("SELECT * FROM nhat_ky_thao_tac WHERE ho_so_id=? ORDER BY luc", (ho_so_id,)).fetchall()
+
+
+# ---------- quản lý kho (GĐ3) ----------
+
+TRANG_MOT_LAN = 50
+
+
+def _cau_tim(tim: str) -> str | None:
+    """'sơ kết thư viện' -> '"so"* "ket"* "thu"* "vien"*' (mỗi từ phải có, cho phép gõ dở)."""
+    import re
+    tu = re.findall(r"[a-z0-9]+", bo_dau(tim))
+    return " ".join(f'"{t}"*' for t in tu[:12]) or None
+
+
+def danh_sach(loc: dict, trang: int = 1):
+    """Danh sách hồ sơ toàn trường theo bộ lọc. Trả về (các dòng, tổng số)."""
+    dk, ts = ["1=1"], []
+    cau = _cau_tim(loc.get("tim", ""))
+    if cau:
+        dk.append("h.id IN (SELECT rowid FROM ho_so_tim WHERE ho_so_tim MATCH ?)")
+        ts.append(cau)
+    for khoa, cot in (("nguoi_nop", "h.nguoi_nop"), ("to", "h.to_chuyen_mon"), ("nam_hoc", "h.nam_hoc"),
+                      ("loai", "h.loai"), ("trang_thai", "h.trang_thai"), ("pham_vi", "h.pham_vi")):
+        v = loc.get(khoa)
+        if v == "__trong__":
+            dk.append(f"({cot} IS NULL OR {cot}='')")
+        elif v:
+            dk.append(f"{cot}=?")
+            ts.append(v)
+    if loc.get("an") in ("0", "1"):
+        dk.append("h.an=?")
+        ts.append(int(loc["an"]))
+    where = " AND ".join(dk)
+    with ket_noi() as c:
+        tong = c.execute(f"SELECT COUNT(*) FROM ho_so h WHERE {where}", ts).fetchone()[0]
+        dong = c.execute(f"SELECT h.* FROM ho_so h WHERE {where} ORDER BY h.nap_luc DESC, h.id DESC LIMIT ? OFFSET ?",
+                         (*ts, TRANG_MOT_LAN, (max(trang, 1) - 1) * TRANG_MOT_LAN)).fetchall()
+    return dong, tong
+
+
+def gia_tri_loc():
+    """Các giá trị có trong kho, để làm danh sách chọn ở bộ lọc."""
+    with ket_noi() as c:
+        lay_cot = lambda cot: [r[0] for r in c.execute(
+            f"SELECT DISTINCT {cot} FROM ho_so WHERE {cot} IS NOT NULL AND {cot}!='' ORDER BY {cot}")]
+        return {"nam_hoc": lay_cot("nam_hoc")[::-1], "loai": lay_cot("loai"), "to": lay_cot("to_chuyen_mon"),
+                "nguoi": c.execute("SELECT DISTINCT nguoi_nop, ten_nguoi_nop FROM ho_so ORDER BY ten_nguoi_nop").fetchall()}
+
+
+def dem_tong_quan():
+    tuan_truoc = time.time() - 7 * 86400
+    with ket_noi() as c:
+        r = c.execute("SELECT COUNT(*), SUM(nap_luc>=?), SUM(trang_thai IN ('cho_nap','dang_nap','cho_ocr')),"
+                      " SUM(trang_thai='loi'), SUM(an) FROM ho_so", (tuan_truoc,)).fetchone()
+    return {"tong": r[0] or 0, "moi_tuan": r[1] or 0, "dang_cho": r[2] or 0, "loi": r[3] or 0, "an": r[4] or 0}
+
+
+def xoa(ho_so_id: int) -> str | None:
+    """Xóa hồ sơ khỏi kho: bỏ chỉ mục, chuyển tệp gốc vào /data/kho/thung-rac/ (quản trị còn lấy lại được)."""
+    import shutil
+    h = lay(ho_so_id)
+    if not h:
+        return None
+    thung_rac = os.path.join(THU_MUC_KHO, "thung-rac")
+    os.makedirs(thung_rac, exist_ok=True)
+    nguon = duong_dan_that(h["duong_dan"])
+    dich = os.path.join(thung_rac, f"{ho_so_id}-{os.path.basename(nguon)}")
+    if os.path.isfile(nguon):
+        shutil.move(nguon, dich)
+    with ket_noi() as c:
+        cu = [r[0] for r in c.execute("SELECT id FROM doan WHERE ho_so_id=?", (ho_so_id,))]
+        c.executemany("DELETE FROM doan_tim WHERE rowid=?", [(i,) for i in cu])
+        c.execute("DELETE FROM doan WHERE ho_so_id=?", (ho_so_id,))
+        c.execute("DELETE FROM o_bang WHERE ho_so_id=?", (ho_so_id,))
+        c.execute("DELETE FROM ho_so_tim WHERE rowid=?", (ho_so_id,))
+        c.execute("DELETE FROM ho_so WHERE id=?", (ho_so_id,))
+    return h["ten_hien_thi"] or h["ten_goc"]
+
+
+def so_nop_theo_nguoi(tu: float, den: float, loai: str = "") -> dict:
+    """{id người nộp: (số hồ sơ, lần nộp gần nhất)} trong khoảng thời gian (năm học)."""
+    sql = "SELECT nguoi_nop, COUNT(*), MAX(nap_luc) FROM ho_so WHERE nap_luc>=? AND nap_luc<?"
+    ts = [tu, den]
+    if loai:
+        sql += " AND loai=?"
+        ts.append(loai)
+    with ket_noi() as c:
+        return {r[0]: (r[1], r[2]) for r in c.execute(sql + " GROUP BY nguoi_nop", ts)}
+
+
+def nhat_ky_gan_day(n: int = 200, hanh_dong: str = ""):
+    sql, ts = "SELECT * FROM nhat_ky_thao_tac", []
+    if hanh_dong:
+        sql += " WHERE hanh_dong=?"
+        ts.append(hanh_dong)
+    with ket_noi() as c:
+        return c.execute(sql + " ORDER BY luc DESC LIMIT ?", (*ts, n)).fetchall()

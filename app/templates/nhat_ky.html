@@ -1,0 +1,20 @@
+{% extends "nen.html" %}{% block tieu_de %}Nhật ký{% endblock %}
+{% block noi_dung %}
+<h1>Nhật ký thao tác kho hồ sơ</h1>
+<p class="mo">300 thao tác gần nhất: ai nộp, sửa, tải, ẩn, xóa hồ sơ nào, lúc nào.</p>
+<form method="get" class="hop bo-loc">
+  <label>Thao tác<select name="hanh_dong"><option value="">Tất cả</option>
+    {% for ma, ten in TEN_THAO_TAC.items() %}<option value="{{ ma }}" {% if hanh_dong == ma %}selected{% endif %}>{{ ten }}</option>{% endfor %}</select></label>
+  <div class="nut"><button class="chinh">Lọc</button></div>
+</form>
+{% if not ds %}<p class="mo">Chưa có thao tác nào.</p>{% else %}
+<div class="cuon"><table class="bang">
+<tr><th>Lúc</th><th>Ai</th><th>Thao tác</th><th>Hồ sơ</th><th>Chi tiết</th></tr>
+{% for n in ds %}
+<tr><td>{{ n.luc|gio }}</td><td>{{ n.ten }}</td><td>{{ TEN_THAO_TAC.get(n.hanh_dong, n.hanh_dong) }}</td>
+  <td>{% if n.ho_so_id and n.hanh_dong != 'xoa' %}<a href="/ho-so/{{ n.ho_so_id }}">#{{ n.ho_so_id }}</a>{% elif n.ho_so_id %}#{{ n.ho_so_id }}{% endif %}</td>
+  <td>{{ n.chi_tiet or "" }}</td></tr>
+{% endfor %}
+</table></div>
+{% endif %}
+{% endblock %}

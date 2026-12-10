@@ -1,7 +1,8 @@
 {% extends "nen.html" %}{% block tieu_de %}{{ h.ten_hien_thi or h.ten_goc }}{% endblock %}
 {% block noi_dung %}
 {% if h.trang_thai in ("cho_nap", "dang_nap") %}<meta http-equiv="refresh" content="3">{% endif %}
-<p><a href="/ho-so-cua-toi">← Hồ sơ của tôi</a></p>
+{% if co_quyen(toi, "quan_ly_kho") %}<p><a href="/quan-ly-kho">← Quản lý kho</a></p>
+{% else %}<p><a href="/ho-so-cua-toi">← Hồ sơ của tôi</a></p>{% endif %}
 <h1>{{ h.ten_hien_thi or h.ten_goc }}</h1>
 <p><span class="nhan tt-{{ h.trang_thai }}">{{ TT_HO_SO[h.trang_thai] }}</span>
   {% if h.an %}<span class="nhan loi">Đang ẩn</span>{% endif %}</p>
@@ -9,7 +10,21 @@
 {% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
 {% if h.loi %}<p class="loi">{{ h.loi }}</p>{% endif %}
 {% if h.ghi_chu %}<p class="bao-hoi" style="display:block">{{ h.ghi_chu }}</p>{% endif %}
-<p><a class="nut-lien" href="/ho-so/{{ h.id }}/tai">Tải bản gốc</a></p>
+<div class="nut" style="align-items:center">
+  <a class="nut-lien" href="/ho-so/{{ h.id }}/tai">Tải bản gốc</a>
+  {% if co_quyen(toi, "quan_ly_kho") %}
+  <form method="post" action="/quan-ly-kho/hang-loat">
+    <input type="hidden" name="ids" value="{{ h.id }}"><input type="hidden" name="quay_lai" value="/ho-so/{{ h.id }}">
+    <input type="hidden" name="hanh_dong" value="{{ 'hien' if h.an else 'an' }}">
+    <button>{{ "Hiện lại" if h.an else "Ẩn hồ sơ" }}</button></form>
+  <form method="post" action="/quan-ly-kho/hang-loat" class="dong-form">
+    <input type="hidden" name="ids" value="{{ h.id }}"><input type="hidden" name="quay_lai" value="/ho-so/{{ h.id }}">
+    <input type="hidden" name="hanh_dong" value="xoa">
+    <label class="dong" style="margin:0"><input type="checkbox" name="xac_nhan" value="co" required> Chắc chắn xóa</label>
+    <button class="phu">Xóa khỏi kho</button></form>
+  {% endif %}
+</div>
+{% if request.query_params.get("bao") %}<p class="tot">{{ request.query_params.get("bao") }}</p>{% endif %}
 
 <div class="hai-cot">
 <table class="bang thong-tin">
