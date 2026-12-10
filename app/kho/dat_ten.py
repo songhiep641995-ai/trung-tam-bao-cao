@@ -97,6 +97,18 @@ def doc(chu: str, ten_goc: str, goi_y: str = "") -> dict:
     return kq
 
 
+def _la_hoa(d: str) -> bool:
+    """Dòng toàn chữ HOA (có ít nhất một chữ cái)."""
+    return d.upper() == d and any(c.isalpha() for c in d)
+
+
+def _ha_chu(d: str) -> str:
+    """Hạ chữ thường một dòng HOA, nhưng giữ số La Mã sau "học kỳ", "phần"... (HỌC KỲ I → học kỳ I)."""
+    d = d.lower()
+    return re.sub(r"\b(kỳ|kì|phần|chương|đợt|giai đoạn|khóa|khoá) (i{1,3}|iv|v|vi{1,3}|ix|x)\b",
+                  lambda m: f"{m.group(1)} {m.group(2).upper()}", d)
+
+
 def _tim_tieu_de(chu: str) -> tuple[str | None, str | None]:
     dong = [chuan(d) for d in chu.splitlines()[:80]]
     for i, d in enumerate(dong):
@@ -115,11 +127,17 @@ def _tim_tieu_de(chu: str) -> tuple[str | None, str | None]:
         for d2 in dong[i + 1:i + 4]:
             if not d2 or BO_QUA_SAU_TIEU_DE.match(d2) or d2.startswith("(") or len(d2) > 200:
                 break
+            # Trích yếu viết HOA thì chỉ nối các dòng HOA tiếp theo; gặp dòng chữ thường là đã sang thân bài.
+            if tiep and _la_hoa(tiep[0]) and not _la_hoa(d2):
+                break
             tiep.append(d2)
-        trich_yeu = " ".join(([phan_sau_loai] if phan_sau_loai else []) + tiep).strip()
-        if not trich_yeu:
+        phan = ([phan_sau_loai] if phan_sau_loai else []) + tiep
+        if not phan:
             return _cau(loai), loai
-        trich_yeu = trich_yeu.lower() if trich_yeu.upper() == trich_yeu else trich_yeu[:1].lower() + trich_yeu[1:]
+        # Dòng viết HOA → chữ thường; dòng thường chỉ hạ chữ cái đầu ("Về việc" → "về việc").
+        phan = [_ha_chu(p) if _la_hoa(p) else p for p in phan]
+        trich_yeu = " ".join(phan).strip()
+        trich_yeu = trich_yeu[:1].lower() + trich_yeu[1:]
         return f"{_cau(loai)} {trich_yeu}", loai
     return None, None
 
