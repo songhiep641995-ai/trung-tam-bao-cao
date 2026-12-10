@@ -133,3 +133,22 @@ button:disabled { opacity:.6; cursor:wait; }
 .thanh-hl { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:12px 0; }
 .thanh-hl select { width:auto; margin:0; }
 .phan-trang { justify-content:center; align-items:center; margin-top:16px; }
+
+/* Hỏi kho (GĐ4) */
+.an-chu { position:absolute; left:-9999px; }
+.o-hoi { display:flex; gap:10px; margin:16px 0; }
+.o-hoi input { flex:1; margin:0 !important; font-size:16px; padding:12px 14px !important; }
+.goi-y { margin:8px 0 0; padding-left:20px; }
+.goi-y li { margin:4px 0; }
+.ket-luan { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:8px 0; }
+.ket-luan .thoi-gian { margin-left:auto; font-size:13px; }
+.ket-qua-chinh h2 { margin:0 0 4px; font-size:20px; }
+.ket-qua-chinh h2 a { color:var(--chu); text-decoration:none; }
+.ket-qua-chinh h2 a:hover { color:var(--xanh); }
+.ket-qua-chinh p { margin:6px 0; }
+.mo-dau, .cho-khop { background:#f9fafb; border-radius:10px; padding:10px 14px; }
+mark { background:#fef08a; color:inherit; padding:0 1px; border-radius:3px; }
+.lech { color:var(--cam); }
+.ds-khac { margin:8px 0 0; padding-left:20px; }
+.ds-khac li { margin:6px 0; }
+@media (max-width:760px) { .o-hoi { flex-direction:column; } .ket-luan .thoi-gian { margin-left:0; } }

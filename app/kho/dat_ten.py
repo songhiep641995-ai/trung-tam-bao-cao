@@ -130,6 +130,9 @@ def _tim_tieu_de(chu: str) -> tuple[str | None, str | None]:
             # Trích yếu viết HOA thì chỉ nối các dòng HOA tiếp theo; gặp dòng chữ thường là đã sang thân bài.
             if tiep and _la_hoa(tiep[0]) and not _la_hoa(d2):
                 break
+            # Trích yếu không có dấu chấm cuối; dòng kết thúc bằng dấu chấm là câu của thân bài.
+            if not _la_hoa(d2) and d2.rstrip().endswith((".", ";", ":")):
+                break
             tiep.append(d2)
         phan = ([phan_sau_loai] if phan_sau_loai else []) + tiep
         if not phan:

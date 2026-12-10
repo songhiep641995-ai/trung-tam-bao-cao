@@ -1,0 +1,67 @@
+{% extends "nen.html" %}{% block tieu_de %}Hỏi kho{% endblock %}
+{% macro chu_to(phan) %}{% for t, to in phan %}{% if to %}<mark>{{ t }}</mark>{% else %}{{ t }}{% endif %}{% endfor %}{% endmacro %}
+{% block noi_dung %}
+<h1>Hỏi kho</h1>
+<p class="mo">Gõ tên, số hiệu hoặc vài chữ trong hồ sơ, có dấu hay không dấu đều được.
+{% if not toi.vai_tro in ('bgh', 'quan_tri') %}Kho chỉ tìm trong hồ sơ của bạn và hồ sơ Chung.{% endif %}</p>
+
+<form method="get" class="o-hoi">
+  <label for="q" class="an-chu">Câu hỏi</label>
+  <input id="q" name="q" value="{{ q }}" placeholder="Ví dụ: Báo cáo sơ kết thư viện 2025-2026, hoặc 460/KH-ĐĐ" autocomplete="off" {% if not q %}autofocus{% endif %}>
+  <button class="chinh">Hỏi</button>
+</form>
+
+{% if not kq %}
+<div class="hop">
+  <b>Cách hỏi</b>
+  <ul class="goi-y">
+    <li><a href="?q=B%C3%A1o%20c%C3%A1o%20s%C6%A1%20k%E1%BA%BFt%20th%C6%B0%20vi%E1%BB%87n%202025-2026">Báo cáo sơ kết thư viện 2025-2026</a>: tên hồ sơ, kèm năm học nếu cần</li>
+    <li><a href="?q=460%2FKH-%C4%90%C4%90">460/KH-ĐĐ</a>: số hiệu văn bản</li>
+    <li><a href="?q=ke%20hoach%20ngay%20sach">ke hoach ngay sach</a>: gõ không dấu cũng được</li>
+  </ul>
+</div>
+{% else %}
+{% set ds = kq.ung_vien %}
+<div class="ket-luan {{ kq.ket_luan }}">
+  {% if kq.ket_luan == 'co' %}
+    <span class="nhan da_duyet">Có trong kho</span>
+    <span>{% if kq.so_chac > 1 %}{{ kq.so_chac }} hồ sơ khớp{% else %}Tìm thấy hồ sơ khớp{% endif %}</span>
+  {% elif kq.ket_luan == 'gan_giong' %}
+    <span class="nhan dang_chay">Chưa chắc</span>
+    <span>Không có hồ sơ khớp hẳn, dưới đây là các hồ sơ gần giống nhất</span>
+  {% else %}
+    <span class="nhan loi">Không có trong kho</span>
+    <span>Kho chưa có hồ sơ nào khớp “{{ kq.cau }}”. Thử từ khóa khác, bỏ bớt chữ, hoặc <a href="/nop-ho-so">nộp hồ sơ</a>.</span>
+  {% endif %}
+  <span class="mo thoi-gian">{% if kq.ms < 10 %}trả lời trong chưa tới 0,01 giây{% else %}trả lời trong {{ '%.2f'|format(kq.ms / 1000)|replace('.', ',') }} giây{% endif %}</span>
+</div>
+
+{% if ds %}
+{% set d = ds[0] %}{% set h = d.h %}
+<section class="hop ket-qua-chinh">
+  <h2><a href="/ho-so/{{ h.id }}">{{ chu_to(d.ten_to) }}</a></h2>
+  <p class="mo">{{ ten_loai.get(h.loai, 'Chưa rõ loại') }} · Năm học {{ h.nam_hoc or 'chưa rõ' }} · Người nộp: {{ h.ten_nguoi_nop }} · {{ 'Chung' if h.pham_vi == 'chung' else 'Riêng' }}{% if d.ly_do %} · <span class="lech">{{ d.ly_do|join(', ') }}</span>{% endif %}</p>
+  {% if d.mo_dau %}<p class="mo-dau"><b>Mở đầu:</b> {{ d.mo_dau }}</p>{% endif %}
+  {% if d.khop %}<p class="cho-khop"><b>Chỗ khớp{% if d.khop_trang %} (trang {{ d.khop_trang }}){% endif %}:</b> {{ chu_to(d.khop) }}</p>{% endif %}
+  {% if h.trang_thai != 'xong' %}<p class="mo">Hồ sơ đang ở trạng thái “{{ TT_HO_SO.get(h.trang_thai, h.trang_thai) }}”, nội dung có thể chưa đọc hết.</p>{% endif %}
+  <div class="nut">
+    <a class="nut-lien" href="/ho-so/{{ h.id }}/tai">Tải bản gốc</a>
+    <a class="nut-vien" href="/ho-so/{{ h.id }}">Xem chi tiết</a>
+  </div>
+</section>
+
+{% if ds|length > 1 %}
+<section class="hop">
+  <b>{{ 'Các hồ sơ khớp khác' if kq.ket_luan == 'co' and kq.so_chac > 1 else 'Hồ sơ gần giống' }}</b>
+  <ul class="ds-khac">
+  {% for d in ds[1:] %}{% set h = d.h %}
+    <li><a href="/ho-so/{{ h.id }}">{{ chu_to(d.ten_to) }}</a>
+      <span class="mo"> · {{ ten_loai.get(h.loai, 'chưa rõ loại') }} · {{ h.nam_hoc or 'chưa rõ năm học' }}{% if d.ly_do %} · <span class="lech">{{ d.ly_do|join(', ') }}</span>{% endif %}</span>
+      · <a href="/ho-so/{{ h.id }}/tai">tải</a></li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}

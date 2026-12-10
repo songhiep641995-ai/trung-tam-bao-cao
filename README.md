@@ -19,11 +19,16 @@ Website không tự viết báo cáo: nó đưa việc cho **Hermes Agent** (qua
 - `app/tho_nap.py` – thợ nạp chạy ngầm, lần lượt nạp từng hồ sơ
 - `thu-nghiem/tao_ho_so_mau.py`, `thu-nghiem/chay_thu_gd2.py` – bộ hồ sơ mẫu và kiểm tra nộp hồ sơ (31 bước)
 - `thu-nghiem/chay_thu_gd3.py` – kiểm tra Quản lý kho, Nhật ký
+- `app/kho/tim.py`, `thu-nghiem/chay_thu_gd4.py` – Hỏi kho bằng lời (chưa dùng AI) và bộ kiểm tra (21 bước)
 
 Kho hồ sơ lưu ở `/data/kho/` (`kho.db`, `moi/` tệp chờ nạp, `goc/<năm học>/<loại>/` bản gốc đã đặt tên, `thung-rac/` tệp đã xóa).
 
 Trang cho BGH: **Quản lý kho** (tìm không dấu, lọc theo người nộp, tổ, năm học, loại, trạng thái; ẩn/hiện, đổi Chung/Riêng, xóa hàng loạt) và
 **Nhật ký** (ai làm gì với hồ sơ nào). Xóa thì tệp chuyển vào `thung-rac/`, không mất hẳn.
+
+**Hỏi kho** (mọi người): gõ tên, số hiệu hoặc vài chữ, có dấu hay không dấu. Chương trình tách số hiệu, năm học, loại văn bản,
+tìm bằng chỉ mục FTS5 trong các hồ sơ người hỏi được xem, xếp hạng (từ hiếm nặng ký hơn, sai năm học/loại bị trừ điểm) rồi trả lời
+Có / Chưa chắc / Không có kèm đoạn mở đầu và nút tải bản gốc. Mỗi câu hỏi ghi vào bảng `nhat_ky_hoi` (xem ở Nhật ký → Câu hỏi kho).
 
 ## Biến môi trường
 | Biến | Ý nghĩa |

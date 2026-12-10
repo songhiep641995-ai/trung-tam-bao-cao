@@ -2,9 +2,13 @@
 {% block noi_dung %}
 <h1>Chào {{ toi.ho_ten }}</h1>
 <p class="mo">{{ ten_vai_tro(toi.vai_tro) }}{% if toi.to_chuyen_mon %} · {{ toi.to_chuyen_mon }}{% endif %}</p>
+<form method="get" action="/hoi-kho" class="o-hoi">
+  <label for="q-tq" class="an-chu">Hỏi kho</label>
+  <input id="q-tq" name="q" placeholder="Hỏi kho, ví dụ: Báo cáo sơ kết thư viện 2025-2026" autocomplete="off">
+  <button class="chinh">Hỏi</button>
+</form>
 <div class="luoi-viec">
   <a class="the viec" href="/nop-ho-so"><b>Nộp hồ sơ</b><span class="mo">Kéo thả tệp Word, Excel, PowerPoint, PDF, ảnh, hoặc dán đường link. Kho tự đọc số hiệu và đặt tên.</span></a>
   <a class="the viec" href="/ho-so-cua-toi"><b>Hồ sơ của tôi</b><span class="mo">Xem các hồ sơ đã nộp, sửa tên khi kho đọc sai, tải bản gốc.</span></a>
 </div>
-<p class="mo" style="margin-top:20px">Sắp có: hỏi kho bằng lời, ví dụ "Báo cáo sơ kết thư viện 2025-2026".</p>
 {% endblock %}
