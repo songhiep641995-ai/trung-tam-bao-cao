@@ -26,13 +26,6 @@
     {% if co_quyen(toi, "xem_nhat_ky") %}
     {{ muc("/nhat-ky", "Nhật ký") }}
     {% endif %}
-    {% if co_quyen(toi, "bao_cao") %}
-    <span class="nhom-menu">Lập báo cáo</span>
-    {{ muc("/giao-viec", "Giao việc") }}
-    {{ muc("/tien-do", "Tiến độ", so_can_hoi, "cam") }}
-    {{ muc("/cho-duyet", "Chờ duyệt", so_cho_duyet, "xanh") }}
-    {{ muc("/kho", "Báo cáo đã duyệt") }}
-    {% endif %}
     {% if co_quyen(toi, "quan_ly_tai_khoan") %}
     <span class="nhom-menu">Hệ thống</span>
     {{ muc("/tai-khoan", "Tài khoản") }}
