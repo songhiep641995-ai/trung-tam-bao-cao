@@ -485,42 +485,80 @@ def nop_ho_so_form(request: Request):
     return trang(request, "nop_ho_so.html", ket_qua=None, nhan=nhan_tep.NHAN_CHO_NGUOI_DUNG)
 
 
+def _nhan_mot(toi, ten, ham) -> dict:
+    """Chạy một lần nhận tệp/link, trả về một dòng kết quả cho trang Nộp hồ sơ."""
+    try:
+        ho_so_id, moi = ham()
+        if moi:
+            kho_db.ghi_thao_tac(toi, "nop", ho_so_id, ten)
+            return {"ten": ten, "loai": "moi", "id": ho_so_id, "noi": "Đã nhận, đang nạp vào kho"}
+        h = kho_db.lay(ho_so_id)
+        xem = duoc_xem(toi, h)
+        return {"ten": ten, "loai": "trung", "id": ho_so_id if xem else None,
+                "noi": "Trùng với hồ sơ đã có trong kho" + (f": {h['ten_hien_thi'] or h['ten_goc']}" if xem else
+                                                         " (do người khác nộp)") + ". Không lưu lần hai."}
+    except nhan_tep.TuChoi as e:
+        return {"ten": ten, "loai": "tu_choi", "noi": str(e)}
+    except Exception as e:
+        return {"ten": ten, "loai": "tu_choi", "noi": f"Không tải được: {type(e).__name__}"}
+
+
 @app.post("/nop-ho-so")
 async def nop_ho_so(request: Request, tep: list[UploadFile] = File(default=[]), link: str = Form(""),
                     pham_vi: str = Form("rieng")):
     toi = yeu_cau(request, "nop_ho_so")
-    ket_qua = []
-
-    def ghi(ten, ham):
-        try:
-            ho_so_id, moi = ham()
-            if moi:
-                kho_db.ghi_thao_tac(toi, "nop", ho_so_id, ten)
-                ket_qua.append({"ten": ten, "loai": "moi", "id": ho_so_id, "noi": "Đã nhận, đang nạp vào kho"})
-            else:
-                h = kho_db.lay(ho_so_id)
-                xem = duoc_xem(toi, h)
-                ket_qua.append({"ten": ten, "loai": "trung", "id": ho_so_id if xem else None,
-                                "noi": "Trùng với hồ sơ đã có trong kho" + (f": {h['ten_hien_thi'] or h['ten_goc']}" if xem else
-                                                                         " (do người khác nộp)") + ". Không lưu lần hai."})
-        except nhan_tep.TuChoi as e:
-            ket_qua.append({"ten": ten, "loai": "tu_choi", "noi": str(e)})
-        except Exception as e:
-            ket_qua.append({"ten": ten, "loai": "tu_choi", "noi": f"Không tải được: {type(e).__name__}"})
-
+    # Kết quả các tệp vừa tải lên từng mảnh (xem /nop-ho-so/manh), trình duyệt nộp xong mới gửi form này.
+    ket_qua = request.session.pop("ket_qua_manh", [])
     for t in tep:
         if not t.filename:
             continue
         du_lieu = await t.read(nhan_tep.CO_TOI_DA + 1)
-        ghi(t.filename, lambda: nhan_tep.luu(t.filename, du_lieu, toi, pham_vi))
+        ket_qua.append(_nhan_mot(toi, t.filename, lambda: nhan_tep.luu(t.filename, du_lieu, toi, pham_vi)))
     for url in [d.strip() for d in link.splitlines() if d.strip()][:20]:
         def tu_link(url=url):
             ten, du_lieu = nhan_tep.tai_link(url)
             return nhan_tep.luu(ten, du_lieu, toi, pham_vi, nguon="link", link=url[:1000])
-        ghi(url, tu_link)
+        ket_qua.append(_nhan_mot(toi, url, tu_link))
     if not ket_qua:
         ket_qua.append({"ten": "", "loai": "tu_choi", "noi": "Chưa chọn tệp hoặc dán đường link nào."})
     return trang(request, "nop_ho_so.html", ket_qua=ket_qua, nhan=nhan_tep.NHAN_CHO_NGUOI_DUNG)
+
+
+MANH_TOI_DA = 4 * 1024 * 1024   # mỗi mảnh 4 MB: mạng chậm vẫn gửi xong trong 60 giây (giới hạn của cổng Traefik)
+
+
+@app.post("/nop-ho-so/manh")
+async def nop_ho_so_manh(request: Request, manh: UploadFile = File(...), ma: str = Form(...), stt: int = Form(...),
+                         tong: int = Form(...), ten: str = Form(...), pham_vi: str = Form("rieng")):
+    """Nhận tệp lớn theo từng mảnh. Mảnh cuối thì ghép lại và nộp như tệp thường."""
+    import re as _re
+    import shutil
+    toi = yeu_cau(request, "nop_ho_so")
+    if not _re.fullmatch(r"[A-Za-z0-9-]{8,40}", ma) or not (1 <= tong <= nhan_tep.CO_TOI_DA // MANH_TOI_DA + 2) \
+            or not (0 <= stt < tong):
+        return JSONResponse({"loi": "Mảnh tệp không hợp lệ."}, status_code=400)
+    thu_muc = os.path.join(kho_db.THU_MUC_KHO, "dang-tai", f"{toi['id']}-{ma}")
+    os.makedirs(thu_muc, exist_ok=True)
+    du_lieu = await manh.read(MANH_TOI_DA + 1)
+    if len(du_lieu) > MANH_TOI_DA:
+        return JSONResponse({"loi": "Mảnh tệp quá lớn."}, status_code=400)
+    with open(os.path.join(thu_muc, f"{stt:04d}"), "wb") as f:
+        f.write(du_lieu)
+    if stt < tong - 1:
+        return JSONResponse({"xong": False})
+    try:
+        phan = [os.path.join(thu_muc, f"{i:04d}") for i in range(tong)]
+        if not all(os.path.isfile(x) for x in phan):
+            return JSONResponse({"loi": "Thiếu mảnh tệp, hãy nộp lại."}, status_code=400)
+        if sum(os.path.getsize(x) for x in phan) > nhan_tep.CO_TOI_DA:
+            kq = {"ten": ten, "loai": "tu_choi", "noi": "Tệp quá lớn (tối đa 50 MB)."}
+        else:
+            toan_bo = b"".join(open(x, "rb").read() for x in phan)
+            kq = _nhan_mot(toi, ten, lambda: nhan_tep.luu(ten, toan_bo, toi, pham_vi))
+    finally:
+        shutil.rmtree(thu_muc, ignore_errors=True)
+    request.session["ket_qua_manh"] = (request.session.get("ket_qua_manh", []) + [kq])[-20:]
+    return JSONResponse({"xong": True, "ket_qua": kq})
 
 
 @app.get("/ho-so-cua-toi", response_class=HTMLResponse)

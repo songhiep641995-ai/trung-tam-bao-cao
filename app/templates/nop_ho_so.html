@@ -40,9 +40,39 @@ theo kiểu <b>460-KH-ĐĐ Ke-hoach-…</b>. Tệp đã có trong kho (dù tên 
   ['dragenter', 'dragover'].forEach(e => vung.addEventListener(e, ev => { ev.preventDefault(); vung.classList.add('dang-tha'); }));
   ['dragleave', 'drop'].forEach(e => vung.addEventListener(e, ev => { ev.preventDefault(); vung.classList.remove('dang-tha'); }));
   vung.addEventListener('drop', ev => { o.files = ev.dataTransfer.files; hien(); });
-  document.getElementById('form-nop').addEventListener('submit', ev => {
-    const lon = [...o.files].filter(f => f.size > 50 * 1024 * 1024);
-    if (lon.length) { ev.preventDefault(); ds.textContent = 'Tệp quá lớn (tối đa 50 MB): ' + lon.map(f => f.name + ' (' + (f.size / 1048576).toFixed(1).replace('.', ',') + ' MB)').join(', ') + '. Hãy nén ảnh trong tệp hoặc chia nhỏ rồi nộp lại.'; ds.className = 'loi'; return; } const b = document.getElementById('nut-nop'); b.disabled = true; b.textContent = 'Đang tải lên…'; });
+  // Tệp gửi từng mảnh 4 MB: cổng vào VPS cắt mọi lần tải lên dài quá 60 giây.
+  const MANH = 4 * 1024 * 1024, form = document.getElementById('form-nop'), b = document.getElementById('nut-nop');
+  let dang_gui = false;
+  async function gui_tep(f, pham_vi) {
+    const ma = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)).replace(/[^A-Za-z0-9-]/g, '');
+    const tong = Math.max(1, Math.ceil(f.size / MANH));
+    for (let i = 0; i < tong; i++) {
+      const fd = new FormData();
+      fd.append('manh', f.slice(i * MANH, (i + 1) * MANH), 'manh');
+      fd.append('ma', ma); fd.append('stt', i); fd.append('tong', tong); fd.append('ten', f.name); fd.append('pham_vi', pham_vi);
+      let tl = null;
+      for (let lan = 0; lan < 3 && !tl; lan++) {
+        try { const r = await fetch('/nop-ho-so/manh', {method: 'POST', body: fd}); tl = await r.json(); if (!r.ok) throw new Error(tl.loi || r.status); }
+        catch (e) { if (lan == 2) throw e; tl = null; await new Promise(x => setTimeout(x, 2000)); }
+      }
+      ds.textContent = 'Đang tải lên ' + f.name + ': ' + Math.round((i + 1) * 100 / tong) + '%';
+    }
+  }
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    if (dang_gui) return;
+    const tep = [...o.files];
+    const lon = tep.filter(f => f.size > 50 * 1024 * 1024);
+    if (lon.length) { ds.textContent = 'Tệp quá lớn (tối đa 50 MB): ' + lon.map(f => f.name + ' (' + (f.size / 1048576).toFixed(1).replace('.', ',') + ' MB)').join(', ') + '. Hãy nén ảnh trong tệp hoặc chia nhỏ rồi nộp lại.'; ds.className = 'loi'; return; }
+    dang_gui = true; b.disabled = true; b.textContent = 'Đang tải lên…'; ds.className = 'mo';
+    const pham_vi = form.querySelector('input[name=pham_vi]:checked').value;
+    for (const f of tep) {
+      try { await gui_tep(f, pham_vi); }
+      catch (e) { ds.textContent = 'Lỗi khi tải ' + f.name + ': ' + e.message + '. Hãy kiểm tra mạng rồi nộp lại.'; ds.className = 'loi'; dang_gui = false; b.disabled = false; b.textContent = 'Nộp hồ sơ'; return; }
+    }
+    o.value = '';   // tệp đã gửi xong, form chỉ còn link + báo kết quả
+    form.submit();
+  });
 }
 </script>
 {% endblock %}
