@@ -1,4 +1,4 @@
-# Các phiên bản đã chạy thử ngày 07/12/2026
+# Các phiên bản đã chạy thử (07/12/2026; thư viện đọc tệp thêm 10/12/2026)
 fastapi==0.165.2
 uvicorn[standard]==0.55.0
 jinja2==3.1.6
@@ -7,3 +7,6 @@ itsdangerous==2.2.0
 httpx==0.29.0
 mammoth==1.13.1
 openpyxl==3.1.5
+python-docx==1.2.0
+python-pptx==1.0.2
+pypdf==7.3.1

@@ -1,0 +1,6 @@
+{% extends "nen.html" %}{% block tieu_de %}Không đủ quyền{% endblock %}
+{% block noi_dung %}
+<h1>Trang này không dành cho tài khoản của anh/chị</h1>
+<p class="mo">Tài khoản {{ toi.ho_ten }} có vai trò <b>{{ ten_vai_tro(toi.vai_tro) }}</b>. Nếu cần quyền này, hãy nhờ quản trị đổi vai trò.</p>
+<p><a class="nut-lien" href="/">Về trang chính</a></p>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "nen.html" %}{% block tieu_de %}Nộp hồ sơ{% endblock %}
+{% block noi_dung %}
+<h1>Nộp hồ sơ</h1>
+<p class="mo">Kho nhận {{ nhan }}, tối đa 50 MB mỗi tệp. Kho tự đọc số hiệu, ngày, năm học, tiêu đề và đặt tên tệp
+theo kiểu <b>460-KH-ĐĐ Ke-hoach-…</b>. Tệp đã có trong kho (dù tên khác) sẽ không lưu lần hai.</p>
+
+{% if ket_qua %}
+<div class="hop">
+  <b>Kết quả lần nộp này</b>
+  <ul class="ket-qua-nop">
+  {% for k in ket_qua %}
+    <li class="{{ k.loai }}"><span class="nhan {{ 'da_duyet' if k.loai == 'moi' else ('cho_duyet' if k.loai == 'trung' else 'loi') }}">{{ {'moi': 'Đã nhận', 'trung': 'Trùng', 'tu_choi': 'Không nhận'}[k.loai] }}</span>
+      <b>{{ k.ten }}</b>: {{ k.noi }}{% if k.id %} · <a href="/ho-so/{{ k.id }}">xem</a>{% endif %}</li>
+  {% endfor %}
+  </ul>
+  <a class="nut-lien" href="/ho-so-cua-toi">Xem Hồ sơ của tôi</a>
+</div>
+{% endif %}
+
+<form method="post" enctype="multipart/form-data" class="hop" id="form-nop">
+  <label class="vung-tha" id="vung-tha">
+    <span><b>Kéo thả tệp vào đây</b> hoặc bấm để chọn (chọn được nhiều tệp)</span>
+    <input type="file" name="tep" multiple id="o-tep"
+      accept=".docx,.xlsx,.pptx,.pdf,.doc,.xls,.ppt,.jpg,.jpeg,.png,.tif,.tiff,.txt,.md,.csv,.html,.htm">
+    <span class="mo" id="ds-chon">Chưa chọn tệp nào</span>
+  </label>
+  <label>Hoặc dán đường link (mỗi dòng một link, tối đa 20)
+    <textarea name="link" rows="3" placeholder="https://..."></textarea></label>
+  <fieldset class="pham-vi"><legend>Ai được xem</legend>
+    <label class="dong"><input type="radio" name="pham_vi" value="rieng" checked> Riêng: chỉ tôi và Ban giám hiệu</label>
+    <label class="dong"><input type="radio" name="pham_vi" value="chung"> Chung: mọi giáo viên trong trường</label>
+  </fieldset>
+  <button class="chinh" id="nut-nop">Nộp hồ sơ</button>
+</form>
+<script>
+{
+  const o = document.getElementById('o-tep'), ds = document.getElementById('ds-chon'), vung = document.getElementById('vung-tha');
+  const hien = () => { const n = o.files.length; ds.textContent = n ? n + ' tệp: ' + [...o.files].map(f => f.name).join(', ') : 'Chưa chọn tệp nào'; };
+  o.addEventListener('change', hien);
+  ['dragenter', 'dragover'].forEach(e => vung.addEventListener(e, ev => { ev.preventDefault(); vung.classList.add('dang-tha'); }));
+  ['dragleave', 'drop'].forEach(e => vung.addEventListener(e, ev => { ev.preventDefault(); vung.classList.remove('dang-tha'); }));
+  vung.addEventListener('drop', ev => { o.files = ev.dataTransfer.files; hien(); });
+  document.getElementById('form-nop').addEventListener('submit', () => { const b = document.getElementById('nut-nop'); b.disabled = true; b.textContent = 'Đang tải lên…'; });
+}
+</script>
+{% endblock %}

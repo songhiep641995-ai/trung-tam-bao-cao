@@ -1,6 +1,6 @@
-{% extends "nen.html" %}{% block tieu_de %}Kho hồ sơ{% endblock %}
+{% extends "nen.html" %}{% block tieu_de %}Báo cáo đã duyệt{% endblock %}
 {% block noi_dung %}
-<h1>Kho hồ sơ đã duyệt</h1>
+<h1>Báo cáo đã duyệt</h1>
 <form method="get" class="tim"><input name="tim" value="{{ tim }}" placeholder="Tìm theo tên việc hoặc kỳ số liệu"><button>Tìm</button></form>
 {% if not ds %}<p class="mo">Chưa có hồ sơ nào{% if tim %} khớp với "{{ tim }}"{% endif %}.</p>{% endif %}
 <table class="bang">

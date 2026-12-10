@@ -29,7 +29,9 @@ CREATE TABLE IF NOT EXISTS tai_khoan (
     ten_dang_nhap TEXT UNIQUE NOT NULL,
     ho_ten TEXT NOT NULL,
     mat_khau_bam TEXT NOT NULL,
-    vai_tro TEXT NOT NULL DEFAULT 'can_bo'   -- 'quan_tri' hoặc 'can_bo'
+    vai_tro TEXT NOT NULL DEFAULT 'giao_vien',  -- 'giao_vien', 'bgh' hoặc 'quan_tri' (xem phan_quyen.py)
+    to_chuyen_mon TEXT NOT NULL DEFAULT '',
+    hoat_dong INTEGER NOT NULL DEFAULT 1       -- 0 = đã khóa, không đăng nhập được
 );
 CREATE TABLE IF NOT EXISTS viec (
     id INTEGER PRIMARY KEY,
@@ -73,6 +75,13 @@ def ket_noi():
 def khoi_tao():
     with ket_noi() as c:
         c.executescript(SCHEMA)
+        # Nâng cấp cơ sở dữ liệu cũ (trước GĐ1 chỉ có 'quan_tri' và 'can_bo')
+        cot = {r["name"] for r in c.execute("PRAGMA table_info(tai_khoan)")}
+        if "to_chuyen_mon" not in cot:
+            c.execute("ALTER TABLE tai_khoan ADD COLUMN to_chuyen_mon TEXT NOT NULL DEFAULT ''")
+        if "hoat_dong" not in cot:
+            c.execute("ALTER TABLE tai_khoan ADD COLUMN hoat_dong INTEGER NOT NULL DEFAULT 1")
+        c.execute("UPDATE tai_khoan SET vai_tro='bgh' WHERE vai_tro='can_bo'")  # cán bộ quản lý = BGH
 
 
 def ghi_nhat_ky(viec_id: int, ai: str, noi_dung: str):
@@ -142,12 +151,39 @@ def lay_tai_khoan(tk_id: int):
         return c.execute("SELECT * FROM tai_khoan WHERE id=?", (tk_id,)).fetchone()
 
 
-def luu_tai_khoan(ten_dang_nhap, ho_ten, mat_khau_bam, vai_tro="can_bo"):
+def danh_sach_tai_khoan():
+    with ket_noi() as c:
+        return c.execute("SELECT * FROM tai_khoan ORDER BY hoat_dong DESC, vai_tro, ho_ten").fetchall()
+
+
+def so_quan_tri_hoat_dong() -> int:
+    with ket_noi() as c:
+        return c.execute("SELECT COUNT(*) FROM tai_khoan WHERE vai_tro='quan_tri' AND hoat_dong=1").fetchone()[0]
+
+
+def tao_tai_khoan(ten_dang_nhap, ho_ten, mat_khau_bam, vai_tro, to_chuyen_mon="") -> bool:
+    """Thêm tài khoản mới. Trả về False nếu tên đăng nhập đã có (không ghi đè)."""
+    with ket_noi() as c:
+        try:
+            c.execute("INSERT INTO tai_khoan (ten_dang_nhap, ho_ten, mat_khau_bam, vai_tro, to_chuyen_mon)"
+                      " VALUES (?,?,?,?,?)", (ten_dang_nhap, ho_ten, mat_khau_bam, vai_tro, to_chuyen_mon))
+            return True
+        except sqlite3.IntegrityError:
+            return False
+
+
+def sua_tai_khoan(tk_id: int, **truong):
+    cot = ", ".join(f"{k}=?" for k in truong)
+    with ket_noi() as c:
+        c.execute(f"UPDATE tai_khoan SET {cot} WHERE id=?", (*truong.values(), tk_id))
+
+
+def luu_tai_khoan(ten_dang_nhap, ho_ten, mat_khau_bam, vai_tro="giao_vien"):
     with ket_noi() as c:
         c.execute(
             "INSERT INTO tai_khoan (ten_dang_nhap, ho_ten, mat_khau_bam, vai_tro) VALUES (?,?,?,?)"
             " ON CONFLICT(ten_dang_nhap) DO UPDATE SET ho_ten=excluded.ho_ten,"
-            " mat_khau_bam=excluded.mat_khau_bam, vai_tro=excluded.vai_tro",
+            " mat_khau_bam=excluded.mat_khau_bam, vai_tro=excluded.vai_tro, hoat_dong=1",
             (ten_dang_nhap, ho_ten, mat_khau_bam, vai_tro),
         )
 
