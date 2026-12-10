@@ -11,7 +11,7 @@
 {% if hanh_dong == 'hoi' %}
 {% if not ds_hoi %}<p class="mo">Chưa ai hỏi kho.</p>{% else %}
 <div class="cuon"><table class="bang">
-<tr><th>Lúc</th><th>Ai</th><th>Câu hỏi</th><th>Kết luận</th><th>Gemma</th><th>Thời gian</th></tr>
+<tr><th>Lúc</th><th>Ai</th><th>Câu hỏi</th><th>Kết luận</th><th>AI xác nhận <small class="mo">({{ TEN_MO_HINH }})</small></th><th>Thời gian</th></tr>
 {% for n in ds_hoi %}
 <tr><td>{{ n.luc|gio }}</td><td>{{ n.ten }}</td><td><a href="/hoi-kho?q={{ n.cau|urlencode }}">{{ n.cau }}</a></td>
   <td>{{ {'co': 'Có', 'gan_giong': 'Gần giống', 'khong': 'Không có'}[n.ket_luan] }}{% if n.ho_so_dau %} · <a href="/ho-so/{{ n.ho_so_dau }}">#{{ n.ho_so_dau }}</a>{% endif %}</td>

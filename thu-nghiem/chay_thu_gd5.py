@@ -64,7 +64,7 @@ time.sleep(4)
 
 q = f"Thống kê LMS {MA} tháng 10"
 r = bgh.get("/hoi-kho", params={"q": q})
-kt('id="gemma"' in r.text and "Gemma đang xem lại" in r.text, "Trang hiện kết quả ngay, ô Gemma chờ ở phía sau")
+kt('id="gemma"' in r.text and "Đang kiểm tra lại" in r.text, "Trang hiện kết quả ngay, ô Gemma chờ ở phía sau")
 n = int(r.text.split('data-n="')[1].split('"')[0] or 0)
 d0 = dem()
 t = ai(bgh, q, n)
@@ -94,9 +94,23 @@ kt(t.get("trang_thai") == "loi" and "bận" in t.get("ly_do", ""), "Google bận
 kt("Có trong kho" in r.text or "Chưa chắc" in r.text, "Kết quả chương trình vẫn hiện khi AI bận")
 
 nk = qt.get("/nhat-ky", params={"hanh_dong": "hoi"}).text
-kt("<th>Gemma</th>" in nk and ">Đúng<" in nk and ">Bận<" in nk, "Nhật ký Câu hỏi kho có cột Gemma (Đúng / Bận)")
+kt("AI xác nhận" in nk and ">Đúng<" in nk and ">Bận<" in nk, "Nhật ký Câu hỏi kho có cột Gemma (Đúng / Bận)")
 kt(httpx.get(GOC + "/hoi-kho/ai", params={"q": q}, follow_redirects=False).status_code in (302, 303, 307, 401),
    "Chưa đăng nhập thì không gọi được AI")
+
+# Bong bóng Trợ lý số
+tq = bgh.get("/").text
+kt('id="tro-ly"' in tq and 'data-ten="Trợ lý số"' in tq and 'class="o-hoi"' not in tq, "Tổng quan: có bong bóng Trợ lý số, bỏ ô hỏi cũ")
+kt('id="tro-ly"' in a.get("/ho-so-cua-toi").text, "Giáo viên thấy bong bóng ở trang khác")
+kt('id="tro-ly"' not in bgh.get("/hoi-kho").text, "Trang Hỏi kho không hiện thêm bong bóng")
+j = bgh.get("/tro-ly/hoi", params={"q": f"Thống kê LMS {MA} tháng 10"}).json()
+kt(j["ket_luan"] == "co" and j["chinh"] and f"5{S}/BC-ĐĐ" in j["chinh"][0]["ten"] and j["nk_id"], "Bong bóng: hỏi tên hồ sơ trả về thẻ hồ sơ đúng")
+j = bgh.get("/tro-ly/hoi", params={"q": f"Thống kê LMS {MA} tháng 11"}).json()
+kt(j["ket_luan"] == "gan_giong", "Bong bóng: hỏi tháng 11 trả lời chưa khớp hẳn")
+kt(bgh.get("/tro-ly/hoi", params={"q": f"Biên bản họp phụ huynh {MA}"}).json()["ket_luan"] == "khong", "Bong bóng: không có thì báo không có")
+j = b.get("/tro-ly/hoi", params={"q": f"Bồi dưỡng riêng {MA}"}).json()
+kt(j["ket_luan"] == "khong" and "Riêng" not in str(j), "Bong bóng: giáo viên khác không thấy hồ sơ Riêng")
+kt(httpx.get(GOC + "/tro-ly/hoi", params={"q": "abc"}, follow_redirects=False).status_code in (302, 303, 307, 401), "Bong bóng: chưa đăng nhập thì không hỏi được")
 
 print("TẤT CẢ ĐẠT" if not loi else f"{loi} BƯỚC TRƯỢT")
 sys.exit(1 if loi else 0)

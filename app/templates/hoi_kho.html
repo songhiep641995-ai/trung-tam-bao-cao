@@ -37,8 +37,8 @@
 </div>
 
 {% if kq.ket_luan != 'khong' %}
-<div id="gemma" class="gemma cho" data-q="{{ kq.cau }}" data-n="{{ kq.nk_id or '' }}" aria-live="polite">
-  <span class="xoay" aria-hidden="true"></span> <span class="mo">Gemma đang xem lại kết quả…</span>
+<div id="gemma" class="gemma cho" data-ten="{{ TEN_TRO_LY }}" data-q="{{ kq.cau }}" data-n="{{ kq.nk_id or '' }}" aria-live="polite">
+  <span class="xoay" aria-hidden="true"></span> <span class="mo">Đang kiểm tra lại…</span>
 </div>
 {% endif %}
 
@@ -72,5 +72,5 @@
 {% endif %}
 {% endblock %}
 {% block cuoi_trang %}
-<script src="/static/hoi_kho.js?v=5"></script>
+<script src="/static/hoi_kho.js?v=6"></script>
 {% endblock %}
