@@ -1,0 +1,73 @@
+{% extends "nen.html" %}{% block tieu_de %}Quản lý kho{% endblock %}
+{% block noi_dung %}
+<div class="dau-trang">
+  <div><h1>Quản lý kho hồ sơ</h1>
+  <span class="mo">{{ dem.tong }} hồ sơ toàn trường · {{ dem.moi_tuan }} mới trong 7 ngày · {{ dem.an }} đang ẩn{% if dem.loi %} · <a href="/quan-ly-kho?trang_thai=loi">{{ dem.loi }} bị lỗi</a>{% endif %}</span></div>
+  <div class="nut"><a class="nut-vien" href="/ai-chua-nop">Ai chưa nộp</a><a class="nut-lien" href="/nop-ho-so">+ Nộp hồ sơ</a></div>
+</div>
+{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
+
+<form method="get" class="hop bo-loc">
+  <label class="rong">Tìm theo tên, số hiệu (gõ không dấu cũng được)<input name="tim" value="{{ loc.tim }}" placeholder="vd: so ket thu vien, 460/KH"></label>
+  <label>Người nộp<select name="nguoi_nop"><option value="">Tất cả</option>
+    {% for n in gtl.nguoi %}<option value="{{ n[0] }}" {% if loc.nguoi_nop == n[0]|string %}selected{% endif %}>{{ n[1] }}</option>{% endfor %}</select></label>
+  <label>Tổ<select name="to"><option value="">Tất cả</option>
+    {% for t in gtl.to %}<option {% if loc.to == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+  <label>Năm học<select name="nam_hoc"><option value="">Tất cả</option>
+    {% for t in gtl.nam_hoc %}<option {% if loc.nam_hoc == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+    <option value="__trong__" {% if loc.nam_hoc == '__trong__' %}selected{% endif %}>(chưa rõ năm học)</option></select></label>
+  <label>Loại<select name="loai"><option value="">Tất cả</option>
+    {% for t in gtl.loai %}<option {% if loc.loai == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+  <label>Trạng thái<select name="trang_thai"><option value="">Tất cả</option>
+    {% for ma, ten in TT_HO_SO.items() %}<option value="{{ ma }}" {% if loc.trang_thai == ma %}selected{% endif %}>{{ ten }}</option>{% endfor %}</select></label>
+  <label>Ai xem<select name="pham_vi"><option value="">Tất cả</option>
+    {% for ma, ten in PHAM_VI.items() %}<option value="{{ ma }}" {% if loc.pham_vi == ma %}selected{% endif %}>{{ ten }}</option>{% endfor %}</select></label>
+  <label>Ẩn / hiện<select name="an"><option value="">Tất cả</option>
+    <option value="0" {% if loc.an == '0' %}selected{% endif %}>Đang hiện</option><option value="1" {% if loc.an == '1' %}selected{% endif %}>Đang ẩn</option></select></label>
+  <div class="nut"><button class="chinh">Lọc</button><a class="nut-vien" href="/quan-ly-kho">Bỏ lọc</a></div>
+</form>
+
+<form method="post" action="/quan-ly-kho/hang-loat" id="form-hl">
+<input type="hidden" name="quay_lai" value="/quan-ly-kho{% if chuoi_loc %}?{{ chuoi_loc }}{% endif %}">
+<div class="thanh-hl">
+  <b>{{ tong }} hồ sơ khớp</b>
+  <span class="mo" id="so-chon">· chưa chọn hồ sơ nào</span>
+  <select name="hanh_dong" aria-label="Thao tác với hồ sơ đã chọn" style="width:auto">
+    {% for ma, ten in hanh_dong.items() %}<option value="{{ ma }}">{{ ten }}</option>{% endfor %}</select>
+  <label class="dong" style="margin:0"><input type="checkbox" name="xac_nhan" value="co"> Xác nhận nếu xóa</label>
+  <button>Áp dụng cho hồ sơ đã chọn</button>
+</div>
+{% if not ds %}<p class="mo">Không có hồ sơ nào khớp bộ lọc.</p>{% else %}
+<div class="cuon"><table class="bang">
+<tr><th><input type="checkbox" id="chon-het" aria-label="Chọn tất cả"></th><th>Tên trong kho</th><th>Năm học</th><th>Người nộp</th><th>Nộp lúc</th><th>Ai xem</th><th>Trạng thái</th></tr>
+{% for h in ds %}
+<tr class="{% if h.an %}da-khoa{% endif %}">
+  <td><input type="checkbox" name="ids" value="{{ h.id }}" class="chon" aria-label="Chọn hồ sơ {{ h.id }}"></td>
+  <td><a href="/ho-so/{{ h.id }}">{{ h.ten_hien_thi or h.ten_goc }}</a>{% if h.an %} <span class="nhan loi">Ẩn</span>{% endif %}
+    <br><small class="mo">{{ h.ten_goc }} · {{ h.co_byte|co }}</small></td>
+  <td>{{ h.nam_hoc or "" }}</td>
+  <td>{{ h.ten_nguoi_nop }}{% if h.to_chuyen_mon %}<br><small class="mo">{{ h.to_chuyen_mon }}</small>{% endif %}</td>
+  <td>{{ h.nap_luc|gio }}</td>
+  <td>{{ "Chung" if h.pham_vi == "chung" else "Riêng" }}</td>
+  <td><span class="nhan tt-{{ h.trang_thai }}">{{ TT_HO_SO[h.trang_thai] }}</span></td>
+</tr>
+{% endfor %}
+</table></div>
+{% endif %}
+</form>
+{% if so_trang > 1 %}
+<div class="nut phan-trang">
+  {% if trang_so > 1 %}<a class="nut-vien" href="?{{ chuoi_loc }}&trang_so={{ trang_so - 1 }}">← Trang trước</a>{% endif %}
+  <span class="mo">Trang {{ trang_so }} / {{ so_trang }}</span>
+  {% if trang_so < so_trang %}<a class="nut-vien" href="?{{ chuoi_loc }}&trang_so={{ trang_so + 1 }}">Trang sau →</a>{% endif %}
+</div>
+{% endif %}
+<script>
+{
+  const hop = [...document.querySelectorAll('.chon')], dem = document.getElementById('so-chon'), het = document.getElementById('chon-het');
+  const cap = () => { const n = hop.filter(x => x.checked).length; dem.textContent = n ? '· đã chọn ' + n + ' hồ sơ' : '· chưa chọn hồ sơ nào'; };
+  hop.forEach(x => x.addEventListener('change', cap));
+  if (het) het.addEventListener('change', () => { hop.forEach(x => x.checked = het.checked); cap(); });
+}
+</script>
+{% endblock %}

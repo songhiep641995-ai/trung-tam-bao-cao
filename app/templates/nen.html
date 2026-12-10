@@ -20,6 +20,13 @@
     {{ muc("/nop-ho-so", "Nộp hồ sơ") }}
     {{ muc("/ho-so-cua-toi", "Hồ sơ của tôi") }}
     {% endif %}
+    {% if co_quyen(toi, "quan_ly_kho") %}
+    {{ muc("/quan-ly-kho", "Quản lý kho") }}
+    {{ muc("/ai-chua-nop", "Ai chưa nộp") }}
+    {% endif %}
+    {% if co_quyen(toi, "xem_nhat_ky") %}
+    {{ muc("/nhat-ky", "Nhật ký") }}
+    {% endif %}
     {% if co_quyen(toi, "bao_cao") %}
     <span class="nhom-menu">Lập báo cáo</span>
     {{ muc("/giao-viec", "Giao việc") }}

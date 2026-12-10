@@ -8,6 +8,7 @@
   /tai-khoan   Quản trị: thêm tài khoản, đặt vai trò, khóa, đặt lại mật khẩu
   /doi-mat-khau  Mọi người tự đổi mật khẩu
   /nop-ho-so, /ho-so-cua-toi, /ho-so/<số>   Kho hồ sơ: nộp tệp hoặc link, xem, sửa tên, tải bản gốc
+  /quan-ly-kho, /ai-chua-nop, /nhat-ky        BGH: quản lý toàn kho, xem ai chưa nộp, nhật ký thao tác
 
 Ai được vào trang nào: xem phan_quyen.py.
 
@@ -51,6 +52,9 @@ mau.env.globals["ten_vai_tro"] = phan_quyen.ten_vai_tro
 mau.env.globals["VAI_TRO"] = phan_quyen.VAI_TRO
 mau.env.globals["TT_HO_SO"] = kho_db.TRANG_THAI
 mau.env.globals["PHAM_VI"] = kho_db.PHAM_VI
+mau.env.globals["TEN_THAO_TAC"] = {"nop": "nộp", "sua": "sửa thông tin", "tai": "tải về", "nap_loi": "lỗi khi nạp",
+                                  "an": "ẩn", "hien": "hiện lại", "chung": "chuyển sang Chung",
+                                  "rieng": "chuyển sang Riêng", "xoa": "xóa khỏi kho"}
 mau.env.filters["co"] = lambda n: (f"{n / 1048576:.1f} MB" if n >= 1048576 else f"{max(1, round(n / 1024))} KB").replace(".", ",")
 mau.env.filters["ngay_vn"] = lambda d: f"{d[8:10]}/{d[5:7]}/{d[:4]}" if d else ""
 
@@ -174,7 +178,7 @@ def tong_quan(request: Request):
     dang_hoi = [v for v in tat_ca if v["trang_thai"] == "can_hoi"][:3]
     thu = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"]
     bay_gio = datetime.now(GIO_VN)
-    return trang(request, "tong_quan.html", dem=dem, gan_day=gan_day, dang_hoi=dang_hoi,
+    return trang(request, "tong_quan.html", dem=dem, gan_day=gan_day, dang_hoi=dang_hoi, dem_kho=kho_db.dem_tong_quan(),
                  hom_nay=f"{thu[bay_gio.weekday()]}, {bay_gio:%d/%m/%Y}")
 
 
@@ -449,7 +453,9 @@ def doi_mat_khau(request: Request, mk_cu: str = Form(...), mk: str = Form(...), 
 def duoc_xem(toi, h) -> bool:
     if phan_quyen.co_quyen(toi, "xem_toan_kho"):
         return True
-    return not h["an"] and (h["nguoi_nop"] == toi["id"] or h["pham_vi"] == "chung")
+    if h["nguoi_nop"] == toi["id"]:
+        return True                 # người nộp luôn thấy hồ sơ của mình, kể cả khi BGH đã ẩn
+    return not h["an"] and h["pham_vi"] == "chung"
 
 
 def duoc_sua(toi, h) -> bool:
@@ -559,3 +565,87 @@ def ho_so_tai(request: Request, ho_so_id: int):
         raise HTTPException(404, "Không thấy tệp gốc")
     kho_db.ghi_thao_tac(toi, "tai", ho_so_id)
     return FileResponse(p, filename=(h["ten_luu"] or os.path.splitext(h["ten_goc"])[0]) + h["duoi"])
+
+
+# ---------- Quản lý kho: chỉ BGH và quản trị (GĐ3) ----------
+
+LOC = ("tim", "nguoi_nop", "to", "nam_hoc", "loai", "trang_thai", "pham_vi", "an")
+HANH_DONG_HANG_LOAT = {"an": "Ẩn", "hien": "Hiện lại", "chung": "Chuyển sang Chung", "rieng": "Chuyển sang Riêng",
+                       "xoa": "Xóa khỏi kho"}
+
+
+@app.get("/quan-ly-kho", response_class=HTMLResponse)
+def quan_ly_kho(request: Request, trang_so: int = 1, bao: str = ""):
+    yeu_cau(request, "quan_ly_kho")
+    loc = {k: request.query_params.get(k, "").strip() for k in LOC}
+    ds, tong = kho_db.danh_sach(loc, trang_so)
+    from urllib.parse import urlencode
+    chuoi_loc = urlencode({k: v for k, v in loc.items() if v})
+    return trang(request, "quan_ly_kho.html", ds=ds, tong=tong, loc=loc, gtl=kho_db.gia_tri_loc(),
+                 dem=kho_db.dem_tong_quan(), trang_so=max(trang_so, 1), so_trang=max(1, -(-tong // kho_db.TRANG_MOT_LAN)),
+                 chuoi_loc=chuoi_loc, hanh_dong=HANH_DONG_HANG_LOAT, bao=bao[:200] or None)
+
+
+@app.post("/quan-ly-kho/hang-loat")
+def quan_ly_hang_loat(request: Request, ids: list[int] = Form(default=[]), hanh_dong: str = Form(...),
+                      xac_nhan: str = Form(""), quay_lai: str = Form("/quan-ly-kho")):
+    from urllib.parse import quote
+    toi = yeu_cau(request, "quan_ly_kho")
+    if not quay_lai.startswith("/quan-ly-kho") and not quay_lai.startswith("/ho-so/"):
+        quay_lai = "/quan-ly-kho"
+    noi = "&" if "?" in quay_lai else "?"
+    if hanh_dong not in HANH_DONG_HANG_LOAT or not ids:
+        return RedirectResponse(f"{quay_lai}{noi}bao={quote('Chưa chọn hồ sơ hoặc thao tác.')}", status_code=303)
+    if hanh_dong == "xoa" and xac_nhan != "co":
+        return RedirectResponse(f"{quay_lai}{noi}bao={quote('Muốn xóa, hãy đánh dấu ô xác nhận xóa.')}", status_code=303)
+    so = 0
+    for i in ids[:500]:
+        h = kho_db.lay(i)
+        if not h:
+            continue
+        if hanh_dong == "xoa":
+            ten = kho_db.xoa(i)
+            kho_db.ghi_thao_tac(toi, "xoa", i, ten or "")
+            quay_lai = "/quan-ly-kho" if quay_lai.startswith("/ho-so/") else quay_lai
+        else:
+            truong = {"an": {"an": 1}, "hien": {"an": 0}, "chung": {"pham_vi": "chung"}, "rieng": {"pham_vi": "rieng"}}[hanh_dong]
+            kho_db.cap_nhat(i, **truong)
+            kho_db.ghi_thao_tac(toi, hanh_dong, i)
+        so += 1
+    noi = "&" if "?" in quay_lai else "?"
+    return RedirectResponse(f"{quay_lai}{noi}bao={quote(f'{HANH_DONG_HANG_LOAT[hanh_dong]}: {so} hồ sơ.')}", status_code=303)
+
+
+def _khoang_nam_hoc(nam_hoc: str) -> tuple[float, float]:
+    """Năm học 2026-2027 tính từ 01/08/2026 đến hết 31/07/2027 (giờ Việt Nam)."""
+    n = int(nam_hoc[:4])
+    return (datetime(n, 8, 1, tzinfo=GIO_VN).timestamp(), datetime(n + 1, 8, 1, tzinfo=GIO_VN).timestamp())
+
+
+def nam_hoc_hien_tai() -> str:
+    d = datetime.now(GIO_VN)
+    return f"{d.year}-{d.year + 1}" if d.month >= 8 else f"{d.year - 1}-{d.year}"
+
+
+@app.get("/ai-chua-nop", response_class=HTMLResponse)
+def ai_chua_nop(request: Request, nam_hoc: str = "", loai: str = ""):
+    import re as _re
+    yeu_cau(request, "quan_ly_kho")
+    if not _re.fullmatch(r"\d{4}-\d{4}", nam_hoc or ""):
+        nam_hoc = nam_hoc_hien_tai()
+    tu, den = _khoang_nam_hoc(nam_hoc)
+    so = kho_db.so_nop_theo_nguoi(tu, den, loai.strip())
+    nguoi = [t for t in db.danh_sach_tai_khoan() if t["hoat_dong"] and t["vai_tro"] in ("giao_vien", "bgh")]
+    hang = sorted(({"tk": t, "so": so.get(t["id"], (0, None))[0], "gan_nhat": so.get(t["id"], (0, None))[1]} for t in nguoi),
+                  key=lambda x: (x["so"] > 0, x["tk"]["to_chuyen_mon"], x["tk"]["ho_ten"]))
+    n = int(nam_hoc[:4])
+    cac_nam = [f"{y}-{y + 1}" for y in range(int(nam_hoc_hien_tai()[:4]), 2019, -1)]
+    return trang(request, "ai_chua_nop.html", hang=hang, nam_hoc=nam_hoc, loai=loai, cac_nam=cac_nam,
+                 cac_loai=kho_db.gia_tri_loc()["loai"], chua=sum(1 for x in hang if not x["so"]),
+                 tu=f"01/08/{n}", den=f"31/07/{n + 1}")
+
+
+@app.get("/nhat-ky", response_class=HTMLResponse)
+def nhat_ky(request: Request, hanh_dong: str = ""):
+    yeu_cau(request, "xem_nhat_ky")
+    return trang(request, "nhat_ky.html", ds=kho_db.nhat_ky_gan_day(300, hanh_dong.strip()), hanh_dong=hanh_dong)

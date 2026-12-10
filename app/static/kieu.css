@@ -118,3 +118,10 @@ fieldset.pham-vi label { margin:6px 0; }
 .thong-tin th { width:38%; }
 pre.mo-dau { white-space:pre-wrap; background:#fff; border:1px solid var(--vien); border-radius:14px; padding:14px 18px; font:inherit; font-size:14px; }
 button:disabled { opacity:.6; cursor:wait; }
+/* GĐ3: quản lý kho */
+.bo-loc { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:0 14px; align-items:end; }
+.bo-loc .rong { grid-column:1 / -1; }
+.bo-loc label { margin:8px 0; }
+.thanh-hl { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:12px 0; }
+.thanh-hl select { width:auto; margin:0; }
+.phan-trang { justify-content:center; align-items:center; margin-top:16px; }
