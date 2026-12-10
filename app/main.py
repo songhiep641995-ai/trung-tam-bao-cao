@@ -176,17 +176,11 @@ def dang_xuat(request: Request):
 def tong_quan(request: Request):
     """Trang chính. BGH, quản trị: các ô đếm, câu Hermes đang hỏi, việc gần đây. Giáo viên: trang chào."""
     toi = yeu_cau(request)
-    if not phan_quyen.co_quyen(toi, "bao_cao"):
+    if not phan_quyen.co_quyen(toi, "quan_ly_kho"):
         return trang(request, "tong_quan_gv.html")
-    tat_ca = db.danh_sach_viec()
-    dem = {k: sum(1 for v in tat_ca if v["trang_thai"] in nhom) for k, nhom in {
-        "can_hoi": ("can_hoi", "loi"), "dang_lam": ("cho_chay", "dang_chay", "tra_lai"),
-        "cho_duyet": ("cho_duyet",), "da_duyet": ("da_duyet",)}.items()}
-    gan_day = [(v, _buoc(v)[0]) for v in tat_ca[:6]]
-    dang_hoi = [v for v in tat_ca if v["trang_thai"] == "can_hoi"][:3]
     thu = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"]
     bay_gio = datetime.now(GIO_VN)
-    return trang(request, "tong_quan.html", dem=dem, gan_day=gan_day, dang_hoi=dang_hoi, dem_kho=kho_db.dem_tong_quan(),
+    return trang(request, "tong_quan.html", dem_kho=kho_db.dem_tong_quan(),
                  hom_nay=f"{thu[bay_gio.weekday()]}, {bay_gio:%d/%m/%Y}")
 
 

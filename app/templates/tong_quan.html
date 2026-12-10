@@ -2,36 +2,12 @@
 {% block noi_dung %}
 <div class="dau-trang">
   <div><div class="mo">{{ hom_nay }}</div><h1>Chào {{ toi.ho_ten }}</h1></div>
-  <a class="nut-lien" href="/giao-viec">+ Giao việc mới</a>
+  <a class="nut-lien" href="/nop-ho-so">+ Nộp hồ sơ</a>
 </div>
-<div class="o-dem">
-  <a href="/tien-do" class="the"><span>Cần trả lời</span><b class="cam">{{ dem.can_hoi }}</b><span>Hermes hỏi hoặc bị lỗi</span></a>
-  <a href="/tien-do" class="the"><span>Hermes đang làm</span><b>{{ dem.dang_lam }}</b><span>Kể cả việc đang chờ lượt</span></a>
-  <a href="/cho-duyet" class="the"><span>Chờ duyệt</span><b class="xanh">{{ dem.cho_duyet }}</b><span>Bản nháp đã nộp</span></a>
-  <a href="/kho" class="the"><span>Đã duyệt</span><b class="luc">{{ dem.da_duyet }}</b><span>Báo cáo trong kho</span></a>
-</div>
-<h2>Kho hồ sơ</h2>
 <div class="o-dem">
   <a href="/quan-ly-kho" class="the"><span>Tổng số hồ sơ</span><b>{{ dem_kho.tong }}</b><span>Toàn trường</span></a>
   <a href="/quan-ly-kho" class="the"><span>Mới 7 ngày qua</span><b class="xanh">{{ dem_kho.moi_tuan }}</b><span>Giáo viên vừa nộp</span></a>
   <a href="/quan-ly-kho?trang_thai=cho_ocr" class="the"><span>Đang chờ xử lý</span><b>{{ dem_kho.dang_cho }}</b><span>Đang nạp hoặc chờ đọc ảnh</span></a>
   <a href="/quan-ly-kho?trang_thai=loi" class="the"><span>Bị lỗi</span><b class="cam">{{ dem_kho.loi }}</b><span>Cần xem lại</span></a>
-</div>
-{% for v in dang_hoi %}
-<div class="bao-hoi">
-  <div><b>Hermes hỏi ({{ v.tieu_de }}):</b> {{ v.cau_hoi }}</div>
-  <a class="nut-lien cam" href="/tien-do/{{ v.id }}">Trả lời</a>
-</div>
-{% endfor %}
-<h2>Việc gần đây</h2>
-{% if not gan_day %}<p class="mo">Chưa có việc nào. Bấm "Giao việc mới" để bắt đầu.</p>{% endif %}
-<div class="luoi-viec">
-{% for v, so in gan_day %}
-  <a class="the viec" href="{{ '/cho-duyet/' if v.trang_thai == 'cho_duyet' else ('/kho/' if v.trang_thai == 'da_duyet' else '/tien-do/') }}{{ v.id }}">
-    <div class="hang"><b>{{ v.tieu_de }}</b><span class="nhan {{ v.trang_thai }}">{{ TRANG_THAI[v.trang_thai] }}</span></div>
-    <div class="vach">{% for i in range(7) %}<i class="{% if i < so %}day{% endif %}"></i>{% endfor %}</div>
-    <span class="mo">{{ v.ky_so_lieu }} · {{ v.cap_nhat_luc|gio }}</span>
-  </a>
-{% endfor %}
 </div>
 {% endblock %}
