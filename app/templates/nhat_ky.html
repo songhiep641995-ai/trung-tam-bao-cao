@@ -4,10 +4,22 @@
 <p class="mo">300 thao tác gần nhất: ai nộp, sửa, tải, ẩn, xóa hồ sơ nào, lúc nào.</p>
 <form method="get" class="hop bo-loc">
   <label>Thao tác<select name="hanh_dong"><option value="">Tất cả</option>
-    {% for ma, ten in TEN_THAO_TAC.items() %}<option value="{{ ma }}" {% if hanh_dong == ma %}selected{% endif %}>{{ ten }}</option>{% endfor %}</select></label>
+    {% for ma, ten in TEN_THAO_TAC.items() %}<option value="{{ ma }}" {% if hanh_dong == ma %}selected{% endif %}>{{ ten }}</option>{% endfor %}
+    <option value="hoi" {% if hanh_dong == 'hoi' %}selected{% endif %}>Câu hỏi kho</option></select></label>
   <div class="nut"><button class="chinh">Lọc</button></div>
 </form>
-{% if not ds %}<p class="mo">Chưa có thao tác nào.</p>{% else %}
+{% if hanh_dong == 'hoi' %}
+{% if not ds_hoi %}<p class="mo">Chưa ai hỏi kho.</p>{% else %}
+<div class="cuon"><table class="bang">
+<tr><th>Lúc</th><th>Ai</th><th>Câu hỏi</th><th>Kết luận</th><th>Thời gian</th></tr>
+{% for n in ds_hoi %}
+<tr><td>{{ n.luc|gio }}</td><td>{{ n.ten }}</td><td><a href="/hoi-kho?q={{ n.cau|urlencode }}">{{ n.cau }}</a></td>
+  <td>{{ {'co': 'Có', 'gan_giong': 'Gần giống', 'khong': 'Không có'}[n.ket_luan] }}{% if n.ho_so_dau %} · <a href="/ho-so/{{ n.ho_so_dau }}">#{{ n.ho_so_dau }}</a>{% endif %}</td>
+  <td>{{ n.ms }} ms</td></tr>
+{% endfor %}
+</table></div>
+{% endif %}
+{% elif not ds %}<p class="mo">Chưa có thao tác nào.</p>{% else %}
 <div class="cuon"><table class="bang">
 <tr><th>Lúc</th><th>Ai</th><th>Thao tác</th><th>Hồ sơ</th><th>Chi tiết</th></tr>
 {% for n in ds %}

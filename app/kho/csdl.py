@@ -7,6 +7,7 @@ Bảng:
   ho_so_tim         chỉ mục FTS5 của tên hồ sơ (số hiệu, tiêu đề, năm học, tên tệp gốc)
   o_bang            từng ô số trong Excel, giữ nguyên giá trị gốc (để "Lấy số liệu" về sau)
   nhat_ky_thao_tac  ai nộp, sửa, tải hồ sơ nào, lúc nào
+  nhat_ky_hoi       ai hỏi kho câu gì, kết luận, mất bao lâu (để đo và cải thiện)
 Tệp: /data/kho/moi/ (vừa nhận, chờ nạp) và /data/kho/goc/<năm học>/<loại>/ (bản gốc đã đặt tên).
 """
 import os
@@ -84,6 +85,15 @@ CREATE TABLE IF NOT EXISTS nhat_ky_thao_tac (
     hanh_dong TEXT NOT NULL,          -- nop, trung, sua, tai, nap_loi ...
     ho_so_id INTEGER,
     chi_tiet TEXT
+);
+CREATE TABLE IF NOT EXISTS nhat_ky_hoi (
+    id INTEGER PRIMARY KEY,
+    luc REAL NOT NULL,
+    tk_id INTEGER, ten TEXT,
+    cau TEXT NOT NULL,                -- câu người dùng gõ
+    ket_luan TEXT NOT NULL,           -- co | gan_giong | khong
+    so_ung_vien INTEGER, ho_so_dau INTEGER,
+    ms INTEGER                        -- thời gian trả lời (mili giây)
 );
 """
 

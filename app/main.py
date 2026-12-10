@@ -32,6 +32,7 @@ from . import db, kho_tep, mat_khau, phan_quyen, tho_lam, tho_nap
 from .kho import csdl as kho_db
 from .kho import nap as kho_nap, nhan_tep
 from .kho import chu as kho_chu
+from .kho import tim as kho_tim
 from .hermes import BAY_BUOC
 
 THU_MUC = os.path.dirname(__file__)
@@ -611,6 +612,16 @@ def ho_so_tai(request: Request, ho_so_id: int):
                         f"attachment; filename=\"{khong_dau}\"; filename*=utf-8''{quote(ten)}"})
 
 
+# ---------- Hỏi kho bằng lời, chưa dùng AI (GĐ4) ----------
+
+@app.get("/hoi-kho", response_class=HTMLResponse)
+def hoi_kho(request: Request, q: str = ""):
+    toi = yeu_cau(request, "hoi_kho")
+    q = q.strip()[:300]
+    kq = kho_tim.hoi(q, toi, phan_quyen.co_quyen(toi, "xem_toan_kho")) if q else None
+    return trang(request, "hoi_kho.html", q=q, kq=kq, ten_loai=kho_tim.TEN_LOAI)
+
+
 # ---------- Quản lý kho: chỉ BGH và quản trị (GĐ3) ----------
 
 LOC = ("tim", "nguoi_nop", "to", "nam_hoc", "loai", "trang_thai", "pham_vi", "an")
@@ -663,4 +674,6 @@ def quan_ly_hang_loat(request: Request, ids: list[int] = Form(default=[]), hanh_
 @app.get("/nhat-ky", response_class=HTMLResponse)
 def nhat_ky(request: Request, hanh_dong: str = ""):
     yeu_cau(request, "xem_nhat_ky")
+    if hanh_dong == "hoi":
+        return trang(request, "nhat_ky.html", ds=[], ds_hoi=kho_tim.nhat_ky_hoi(300), hanh_dong=hanh_dong)
     return trang(request, "nhat_ky.html", ds=kho_db.nhat_ky_gan_day(300, hanh_dong.strip()), hanh_dong=hanh_dong)
