@@ -1,0 +1,47 @@
+{% extends "nen.html" %}{% block tieu_de %}Tài khoản{% endblock %}
+{% block noi_dung %}
+<h1>Tài khoản</h1>
+<p class="mo">Giáo viên: nộp hồ sơ, xem hồ sơ mình nộp và hồ sơ chung. Ban giám hiệu: quản lý toàn kho, lập báo cáo.
+Quản trị: thêm quyền quản lý tài khoản. Khóa tài khoản thay cho xóa, để giữ lại hồ sơ người đó đã nộp.</p>
+{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
+{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+
+<h2>Thêm tài khoản</h2>
+<form method="post" action="/tai-khoan" class="hop luoi-form">
+  <label>Tên đăng nhập<input name="ten" required maxlength="40" placeholder="vd: linh.nt" autocomplete="off"></label>
+  <label>Họ và tên<input name="ho_ten" required maxlength="100" placeholder="vd: Nguyễn Thùy Linh"></label>
+  <label>Vai trò<select name="vai_tro">{% for ma, ten in VAI_TRO.items() %}<option value="{{ ma }}">{{ ten }}</option>{% endfor %}</select></label>
+  <label>Tổ chuyên môn<input name="to_chuyen_mon" maxlength="60" list="ds-to" placeholder="vd: Tổ 3, Tổ Văn phòng"></label>
+  <label>Mật khẩu (ít nhất 10 ký tự)<input type="password" name="mk" required minlength="10" autocomplete="new-password"></label>
+  <label>Gõ lại mật khẩu<input type="password" name="mk2" required minlength="10" autocomplete="new-password"></label>
+  <div><button class="chinh">Thêm tài khoản</button></div>
+</form>
+<datalist id="ds-to">{% for t in cac_to %}<option value="{{ t }}">{% endfor %}</datalist>
+
+<h2>Danh sách ({{ ds|length }})</h2>
+<div class="cuon"><table class="bang">
+<tr><th>Tên đăng nhập</th><th>Họ tên, vai trò, tổ</th><th>Trạng thái</th><th>Đặt lại mật khẩu</th></tr>
+{% for t in ds %}
+<tr data-tk="{{ t.id }}" class="{% if not t.hoat_dong %}da-khoa{% endif %}">
+  <td><b>{{ t.ten_dang_nhap }}</b>{% if t.id == toi.id %}<br><small class="mo">(anh/chị)</small>{% endif %}</td>
+  <td><form method="post" action="/tai-khoan/{{ t.id }}" class="dong-form">
+    <input type="hidden" name="hanh_dong" value="sua">
+    <input name="ho_ten" value="{{ t.ho_ten }}" required maxlength="100" aria-label="Họ tên">
+    <select name="vai_tro" aria-label="Vai trò">{% for ma, ten in VAI_TRO.items() %}<option value="{{ ma }}" {% if ma == t.vai_tro %}selected{% endif %}>{{ ten }}</option>{% endfor %}</select>
+    <input name="to_chuyen_mon" value="{{ t.to_chuyen_mon }}" maxlength="60" list="ds-to" placeholder="Tổ" aria-label="Tổ chuyên môn">
+    <button>Lưu</button></form></td>
+  <td><form method="post" action="/tai-khoan/{{ t.id }}">
+    {% if t.hoat_dong %}<span class="nhan da_duyet">Đang dùng</span>
+      {% if t.id != toi.id %}<input type="hidden" name="hanh_dong" value="khoa"><button class="phu">Khóa</button>{% endif %}
+    {% else %}<span class="nhan loi">Đã khóa</span>
+      <input type="hidden" name="hanh_dong" value="mo_khoa"><button>Mở khóa</button>{% endif %}
+  </form></td>
+  <td><form method="post" action="/tai-khoan/{{ t.id }}" class="dong-form">
+    <input type="hidden" name="hanh_dong" value="dat_mat_khau">
+    <input type="password" name="mk" minlength="10" required placeholder="Mật khẩu mới" autocomplete="new-password" aria-label="Mật khẩu mới">
+    <input type="password" name="mk2" minlength="10" required placeholder="Gõ lại" autocomplete="new-password" aria-label="Gõ lại">
+    <button>Đặt</button></form></td>
+</tr>
+{% endfor %}
+</table></div>
+{% endblock %}

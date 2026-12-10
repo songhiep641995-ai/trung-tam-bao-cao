@@ -90,3 +90,16 @@ details { margin:12px 0; } summary { cursor:pointer; font-weight:600; padding:6p
 .bang-excel { overflow-x: auto; }
 .bang-excel table { border-collapse: collapse; font-size: 13px; }
 .bang-excel td { border: 1px solid #c9ced6; padding: 3px 6px; text-align: center; white-space: nowrap; }
+/* GĐ1: tài khoản và phân quyền */
+.nhom-menu { font-size:12px; color:#6b7280; padding:14px 12px 4px; }
+.toi { flex-wrap:wrap; }
+.toi a.nho { display:block; font-size:13px; color:#93c5fd; margin-top:4px; }
+select { display:block; width:100%; margin-top:4px; padding:10px 12px; border:1px solid #d1d5db; border-radius:10px; font:inherit; background:#fff; min-height:44px; }
+.tot { color:var(--luc); background:#ecfdf5; border:1px solid #a7f3d0; padding:8px 12px; border-radius:10px; }
+.luoi-form { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0 16px; align-items:end; }
+.hep-ngang { max-width:440px; }
+.cuon { overflow-x:auto; }
+.dong-form { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.dong-form input, .dong-form select { width:auto; flex:1 1 90px; margin:0; min-width:0; }
+.bang form { margin:0; }
+tr.da-khoa td { color:#9ca3af; }

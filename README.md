@@ -12,6 +12,8 @@ Website không tự viết báo cáo: nó đưa việc cho **Hermes Agent** (qua
 - `app/templates/`, `app/static/` – giao diện (phương án B · Bảng điều khiển)
 - `thu-nghiem/hermes_gia.py` – Hermes giả để chạy thử không tốn lượt AI
 - `thu-nghiem/chay_thu.py` – kịch bản kiểm tra đủ 5 màn hình (20 bước)
+- `thu-nghiem/chay_thu_gd1.py` – kiểm tra tài khoản và phân quyền (30 bước)
+- `app/phan_quyen.py` – vai trò nào được làm việc gì
 
 ## Biến môi trường
 | Biến | Ý nghĩa |
@@ -24,11 +26,17 @@ Website không tự viết báo cáo: nó đưa việc cho **Hermes Agent** (qua
 
 Ổ đĩa `/data` của website phải là cùng một ổ với `/opt/data/viec` bên Hermes.
 
-## Tạo tài khoản
+## Tài khoản và phân quyền
+Ba vai trò (bảng quyền ở `app/phan_quyen.py`):
+- **Giáo viên**: nộp hồ sơ, xem hồ sơ mình nộp và hồ sơ chung, hỏi kho.
+- **Ban giám hiệu**: quản lý toàn kho, lập báo cáo (Giao việc, Tiến độ, Chờ duyệt, Báo cáo đã duyệt).
+- **Quản trị**: như BGH, cộng trang **Tài khoản** (thêm, đổi vai trò, khóa, đặt lại mật khẩu).
+
+Tài khoản "cán bộ" cũ tự chuyển thành Ban giám hiệu khi website khởi động.
+Tài khoản quản trị đầu tiên (hoặc khi quản trị quên mật khẩu) tạo bằng lệnh, mật khẩu gõ ẩn:
 ```
 docker exec -it <container-web> python -m app.tao_tai_khoan
 ```
-Mật khẩu gõ ẩn, chỉ lưu dạng đã băm.
 
 ## Chạy thử trên máy
 ```

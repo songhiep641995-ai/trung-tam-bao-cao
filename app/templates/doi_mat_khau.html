@@ -1,0 +1,12 @@
+{% extends "nen.html" %}{% block tieu_de %}Đổi mật khẩu{% endblock %}
+{% block noi_dung %}
+<h1>Đổi mật khẩu</h1>
+{% if xong %}<p class="tot">Đã đổi mật khẩu. Lần đăng nhập sau dùng mật khẩu mới.</p>{% endif %}
+{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+<form method="post" class="hop hep-ngang">
+  <label>Mật khẩu hiện tại<input type="password" name="mk_cu" required autocomplete="current-password"></label>
+  <label>Mật khẩu mới (ít nhất 10 ký tự)<input type="password" name="mk" required minlength="10" autocomplete="new-password"></label>
+  <label>Gõ lại mật khẩu mới<input type="password" name="mk2" required minlength="10" autocomplete="new-password"></label>
+  <button class="chinh">Đổi mật khẩu</button>
+</form>
+{% endblock %}

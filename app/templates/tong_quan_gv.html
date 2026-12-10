@@ -1,0 +1,10 @@
+{% extends "nen.html" %}{% block tieu_de %}Trang chính{% endblock %}
+{% block noi_dung %}
+<h1>Chào {{ toi.ho_ten }}</h1>
+<p class="mo">{{ ten_vai_tro(toi.vai_tro) }}{% if toi.to_chuyen_mon %} · {{ toi.to_chuyen_mon }}{% endif %}</p>
+<div class="hop">
+  <p><b>Kho hồ sơ của trường đang được xây dựng.</b></p>
+  <p>Sắp tới, ở đây anh/chị sẽ nộp hồ sơ (Word, Excel, PDF, ảnh), xem lại các hồ sơ mình đã nộp, và hỏi kho bằng lời,
+  ví dụ "Báo cáo sơ kết thư viện 2025-2026".</p>
+</div>
+{% endblock %}

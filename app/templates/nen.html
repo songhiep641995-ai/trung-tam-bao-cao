@@ -15,15 +15,23 @@
   <div class="ten-web">Đống Đa<small>Trung tâm báo cáo</small></div>
   <nav>
     {{ muc("/", "Tổng quan") }}
+    {% if co_quyen(toi, "bao_cao") %}
+    <span class="nhom-menu">Lập báo cáo</span>
     {{ muc("/giao-viec", "Giao việc") }}
     {{ muc("/tien-do", "Tiến độ", so_can_hoi, "cam") }}
     {{ muc("/cho-duyet", "Chờ duyệt", so_cho_duyet, "xanh") }}
-    {{ muc("/kho", "Kho hồ sơ") }}
+    {{ muc("/kho", "Báo cáo đã duyệt") }}
+    {% endif %}
+    {% if co_quyen(toi, "quan_ly_tai_khoan") %}
+    <span class="nhom-menu">Hệ thống</span>
+    {{ muc("/tai-khoan", "Tài khoản") }}
+    {% endif %}
   </nav>
-  <form method="post" action="/dang-xuat" class="toi">
-    <div>{{ toi.ho_ten }}<small>{{ "Quản trị" if toi.vai_tro == "quan_tri" else "Cán bộ" }}</small></div>
-    <button>Đăng xuất</button>
-  </form>
+  <div class="toi">
+    <div>{{ toi.ho_ten }}<small>{{ ten_vai_tro(toi.vai_tro) }}{% if toi.to_chuyen_mon %} · {{ toi.to_chuyen_mon }}{% endif %}</small>
+      <a href="/doi-mat-khau" class="nho">Đổi mật khẩu</a></div>
+    <form method="post" action="/dang-xuat"><button>Đăng xuất</button></form>
+  </div>
 </aside>
 <div class="noi-dung">{% block day_du %}<main>{% block noi_dung %}{% endblock %}</main>{% endblock %}</div>
 </div>
