@@ -3,7 +3,7 @@
   python thu-nghiem/gemma_gia.py 8766
 Rồi chạy website với KHO_AI_GOOGLE_URL=http://127.0.0.1:8766/v1beta GOOGLE_API_KEY=gia
 Luật giả: hồ sơ nào có ĐỦ các chữ (bỏ dấu, dài > 2 hoặc là số) của câu hỏi thì "đúng", còn lại "gần giống".
-Câu hỏi có chữ "quatai" thì trả lỗi 503 (Google bận). GET /dem cho biết đã bị gọi bao nhiêu lần.
+Câu hỏi có chữ "quatai" thì trả lỗi 503 (Google bận); có chữ "gemmaban" thì chỉ Gemma báo 503 (mô hình phụ vẫn trả lời). GET /dem cho biết đã bị gọi bao nhiêu lần.
 """
 import json
 import re
@@ -33,7 +33,7 @@ class May(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         loi_nhac = body["contents"][0]["parts"][0]["text"]
         cau = re.search(r"«(.*?)»", loi_nhac).group(1)
-        if "quatai" in bo_dau(cau):
+        if "quatai" in bo_dau(cau) or ("gemmaban" in bo_dau(cau) and "/models/gemma" in self.path):
             return self._gui(503, {"error": {"code": 503, "message": "overloaded"}})
         tu = [t for t in re.findall(r"\w+", bo_dau(cau)) if (len(t) > 2 or t.isdigit()) and t not in THUA]
         dung, gan = [], []

@@ -34,9 +34,10 @@ Chỉ trả về MỘT khối JSON, không giải thích thêm:
 
 
 def _dong(i, h):
-    phan = [f"{i}. {h['ten_hien_thi'] or h['ten_goc']}"]
+    ngan = lambda t: t if len(t) <= 120 else t[:120].rsplit(" ", 1)[0] + "…"   # tên dài làm AI chậm
+    phan = [f"{i}. {ngan(h['ten_hien_thi'] or h['ten_goc'])}"]
     if h["ten_hien_thi"] and h["ten_goc"] != h["ten_hien_thi"]:
-        phan.append(f"tệp gốc: {h['ten_goc']}")
+        phan.append(f"tệp gốc: {ngan(h['ten_goc'])}")
     phan.append(f"loại: {tim.TEN_LOAI.get(h['loai'], 'chưa rõ')}")
     phan.append(f"năm học: {h['nam_hoc'] or 'chưa rõ'}")
     if h["ngay"]:
@@ -94,7 +95,7 @@ def xac_nhan(cau: str, toi, xem_toan_kho: bool, nk_id: int | None = None) -> dic
             van_ban, tt = ai.goi(loi_nhac)
             tho = ai.lay_json(van_ban)
         except ai.LoiAI as e:
-            _ghi_nhat_ky(nk_id, toi, "loi", None)
+            _ghi_nhat_ky(nk_id, toi, "loi", None, None)
             return {"trang_thai": "loi", "ly_do": str(e)}
         tho = {"dung": tho.get("dung", []), "gan": tho.get("gan", []), "nhan_xet": str(tho.get("nhan_xet", ""))[:300]}
         tu_bo_nho, mo_hinh, ms_ai = False, tt["mo_hinh"], tt["ms"]
@@ -107,14 +108,15 @@ def xac_nhan(cau: str, toi, xem_toan_kho: bool, nk_id: int | None = None) -> dic
     gan = [g for g in gan if g["id"] not in {d["id"] for d in dung}]
     ket_luan = "co" if dung else ("gan_giong" if gan else "khong")
     ms = round((time.perf_counter() - t0) * 1000)
-    _ghi_nhat_ky(nk_id, toi, ket_luan, ms)
+    _ghi_nhat_ky(nk_id, toi, ket_luan, ms, None if tu_bo_nho else mo_hinh)
     return {"trang_thai": "xong", "ket_luan": ket_luan, "dung": dung, "gan": gan,
             "nhan_xet": tho["nhan_xet"], "tu_bo_nho": tu_bo_nho, "mo_hinh": mo_hinh,
             "ms": ms, "khac_chuong_trinh": bool(dung) and dung[0]["thu_tu"] != 1}
 
 
-def _ghi_nhat_ky(nk_id, toi, ket_luan, ms):
+def _ghi_nhat_ky(nk_id, toi, ket_luan, ms, mo_hinh):
     if not nk_id:
         return
     with csdl.ket_noi() as c:
-        c.execute("UPDATE nhat_ky_hoi SET ai=?, ai_ms=? WHERE id=? AND tk_id=?", (ket_luan, ms, nk_id, toi["id"]))
+        c.execute("UPDATE nhat_ky_hoi SET ai=?, ai_ms=?, ai_mo_hinh=? WHERE id=? AND tk_id=?",
+                  (ket_luan, ms, mo_hinh, nk_id, toi["id"]))

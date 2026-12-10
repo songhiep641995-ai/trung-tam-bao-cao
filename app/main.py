@@ -55,7 +55,6 @@ mau.env.globals["BAY_BUOC"] = BAY_BUOC
 mau.env.globals["co_quyen"] = phan_quyen.co_quyen
 # Tên trợ lý hiện trên giao diện; bộ não AI bên trong (Gemma...) đổi được mà không phải sửa giao diện
 mau.env.globals["TEN_TRO_LY"] = os.environ.get("TEN_TRO_LY", "Trợ lý số")
-mau.env.globals["TEN_MO_HINH"] = os.environ.get("KHO_MO_HINH", "gemma-4-31b-it")   # chỉ hiện ở Nhật ký
 mau.env.globals["DONG_PHU_TRO_LY"] = os.environ.get("DONG_PHU_TRO_LY", "Truy vấn dữ liệu tức thời")
 mau.env.globals["ten_vai_tro"] = phan_quyen.ten_vai_tro
 mau.env.globals["VAI_TRO"] = phan_quyen.VAI_TRO

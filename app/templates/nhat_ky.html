@@ -11,11 +11,11 @@
 {% if hanh_dong == 'hoi' %}
 {% if not ds_hoi %}<p class="mo">Chưa ai hỏi kho.</p>{% else %}
 <div class="cuon"><table class="bang">
-<tr><th>Lúc</th><th>Ai</th><th>Câu hỏi</th><th>Kết luận</th><th>AI xác nhận <small class="mo">({{ TEN_MO_HINH }})</small></th><th>Thời gian</th></tr>
+<tr><th>Lúc</th><th>Ai</th><th>Câu hỏi</th><th>Kết luận</th><th>AI xác nhận</th><th>Thời gian</th></tr>
 {% for n in ds_hoi %}
 <tr><td>{{ n.luc|gio }}</td><td>{{ n.ten }}</td><td><a href="/hoi-kho?q={{ n.cau|urlencode }}">{{ n.cau }}</a></td>
   <td>{{ {'co': 'Có', 'gan_giong': 'Gần giống', 'khong': 'Không có'}[n.ket_luan] }}{% if n.ho_so_dau %} · <a href="/ho-so/{{ n.ho_so_dau }}">#{{ n.ho_so_dau }}</a>{% endif %}</td>
-  <td>{{ {'co': 'Đúng', 'gan_giong': 'Gần giống', 'khong': 'Không có', 'loi': 'Bận'}.get(n.ai, '') }}</td>
+  <td>{{ {'co': 'Đúng', 'gan_giong': 'Gần giống', 'khong': 'Không có', 'loi': 'Bận'}.get(n.ai, '') }}{% if n.ai_mo_hinh %}<br><small class="mo">{{ n.ai_mo_hinh }}</small>{% endif %}</td>
   <td>{{ n.ms }} ms{% if n.ai_ms %} + {{ '%.1f'|format(n.ai_ms / 1000)|replace('.', ',') }} s{% endif %}</td></tr>
 {% endfor %}
 </table></div>

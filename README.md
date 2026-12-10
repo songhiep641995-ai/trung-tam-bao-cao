@@ -36,7 +36,7 @@ Có / Chưa chắc / Không có kèm đoạn mở đầu và nút tải bản g�
 **AI xác nhận** (GĐ5): trang hiện kết quả của chương trình ngay, rồi hỏi Gemma ở phía sau (`/hoi-kho/ai`). Không có ứng viên
 hoặc số hiệu khớp đúng thì không gọi AI; câu đã hỏi (cùng danh sách ứng viên) dùng lại câu trả lời trong bảng `hoi_ai`.
 Còn lại 1 lần gọi Gemma (~1.000 token), Gemma chỉ thấy TÊN hồ sơ, chưa thấy nội dung (đến GĐ7 che tên học sinh mới gửi nội dung).
-Google bận thì thử lại 1 lần, rồi sang OpenRouter nếu có khóa; vẫn không được thì báo "Gemma đang bận", kết quả chương trình vẫn còn.
+Gemma bận/quá giờ thì sang mô hình phụ của Google (`KHO_MO_HINH_PHU`, mặc định Gemini Flash-Lite) và 5 phút sau mới thử lại Gemma, rồi OpenRouter nếu có khóa; vẫn không được thì báo "Gemma đang bận", kết quả chương trình vẫn còn.
 
 ## Biến môi trường
 | Biến | Ý nghĩa |
