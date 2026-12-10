@@ -40,7 +40,9 @@ theo kiểu <b>460-KH-ĐĐ Ke-hoach-…</b>. Tệp đã có trong kho (dù tên 
   ['dragenter', 'dragover'].forEach(e => vung.addEventListener(e, ev => { ev.preventDefault(); vung.classList.add('dang-tha'); }));
   ['dragleave', 'drop'].forEach(e => vung.addEventListener(e, ev => { ev.preventDefault(); vung.classList.remove('dang-tha'); }));
   vung.addEventListener('drop', ev => { o.files = ev.dataTransfer.files; hien(); });
-  document.getElementById('form-nop').addEventListener('submit', () => { const b = document.getElementById('nut-nop'); b.disabled = true; b.textContent = 'Đang tải lên…'; });
+  document.getElementById('form-nop').addEventListener('submit', ev => {
+    const lon = [...o.files].filter(f => f.size > 50 * 1024 * 1024);
+    if (lon.length) { ev.preventDefault(); ds.textContent = 'Tệp quá lớn (tối đa 50 MB): ' + lon.map(f => f.name + ' (' + (f.size / 1048576).toFixed(1).replace('.', ',') + ' MB)').join(', ') + '. Hãy nén ảnh trong tệp hoặc chia nhỏ rồi nộp lại.'; ds.className = 'loi'; return; } const b = document.getElementById('nut-nop'); b.disabled = true; b.textContent = 'Đang tải lên…'; });
 }
 </script>
 {% endblock %}

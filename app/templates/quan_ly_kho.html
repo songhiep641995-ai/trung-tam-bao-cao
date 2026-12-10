@@ -8,24 +8,35 @@
 {% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
 
 <form method="get" class="hop bo-loc">
-  <label class="rong">Tìm theo tên, số hiệu (gõ không dấu cũng được)<input name="tim" value="{{ loc.tim }}" placeholder="vd: so ket thu vien, 460/KH"></label>
-  <label>Người nộp<select name="nguoi_nop"><option value="">Tất cả</option>
-    {% for n in gtl.nguoi %}<option value="{{ n[0] }}" {% if loc.nguoi_nop == n[0]|string %}selected{% endif %}>{{ n[1] }}</option>{% endfor %}</select></label>
-  <label>Tổ<select name="to"><option value="">Tất cả</option>
-    {% for t in gtl.to %}<option {% if loc.to == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
-  <label>Năm học<select name="nam_hoc"><option value="">Tất cả</option>
-    {% for t in gtl.nam_hoc %}<option {% if loc.nam_hoc == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
-    <option value="__trong__" {% if loc.nam_hoc == '__trong__' %}selected{% endif %}>(chưa rõ năm học)</option></select></label>
-  <label>Loại<select name="loai"><option value="">Tất cả</option>
-    {% for t in gtl.loai %}<option value="{{ t }}" {% if loc.loai == t %}selected{% endif %}>{{ t|ten_loai }}</option>{% endfor %}</select></label>
-  <label>Trạng thái<select name="trang_thai"><option value="">Tất cả</option>
-    {% for ma, ten in TT_HO_SO.items() %}<option value="{{ ma }}" {% if loc.trang_thai == ma %}selected{% endif %}>{{ ten }}</option>{% endfor %}</select></label>
-  <label>Ai xem<select name="pham_vi"><option value="">Tất cả</option>
-    {% for ma, ten in PHAM_VI.items() %}<option value="{{ ma }}" {% if loc.pham_vi == ma %}selected{% endif %}>{{ ten }}</option>{% endfor %}</select></label>
-  <label>Ẩn / hiện<select name="an"><option value="">Tất cả</option>
-    <option value="0" {% if loc.an == '0' %}selected{% endif %}>Đang hiện</option><option value="1" {% if loc.an == '1' %}selected{% endif %}>Đang ẩn</option></select></label>
-  <div class="nut"><button class="chinh">Lọc</button><a class="nut-vien" href="/quan-ly-kho">Bỏ lọc</a></div>
+  <div class="hang-tim">
+    <input name="tim" value="{{ loc.tim }}" aria-label="Tìm hồ sơ" placeholder="Tìm theo tên hoặc số hiệu, gõ không dấu được (vd: so ket thu vien, 460/KH)">
+    <button class="chinh">Tìm</button>
+    {% if chuoi_loc %}<a class="nut-vien" href="/quan-ly-kho">Bỏ lọc</a>{% endif %}
+  </div>
+  <div class="hang-loc">
+    <select name="nguoi_nop" aria-label="Người nộp"><option value="">Mọi người nộp</option>
+      {% for n in gtl.nguoi %}<option value="{{ n[0] }}" {% if loc.nguoi_nop == n[0]|string %}selected{% endif %}>{{ n[1] }}</option>{% endfor %}</select>
+    <select name="to" aria-label="Tổ"><option value="">Mọi tổ</option>
+      {% for t in gtl.to %}<option {% if loc.to == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    <select name="nam_hoc" aria-label="Năm học"><option value="">Mọi năm học</option>
+      {% for t in gtl.nam_hoc %}<option {% if loc.nam_hoc == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+      <option value="__trong__" {% if loc.nam_hoc == '__trong__' %}selected{% endif %}>(chưa rõ năm học)</option></select>
+    <select name="loai" aria-label="Loại văn bản"><option value="">Mọi loại văn bản</option>
+      {% for t in gtl.loai %}<option value="{{ t }}" {% if loc.loai == t %}selected{% endif %}>{{ t|ten_loai }}</option>{% endfor %}</select>
+  </div>
+  <details class="loc-them" {% if loc.trang_thai or loc.pham_vi or loc.an %}open{% endif %}>
+    <summary>Lọc thêm: trạng thái, ai xem, ẩn/hiện</summary>
+    <div class="hang-loc">
+      <select name="trang_thai" aria-label="Trạng thái"><option value="">Mọi trạng thái</option>
+        {% for ma, ten in TT_HO_SO.items() %}<option value="{{ ma }}" {% if loc.trang_thai == ma %}selected{% endif %}>{{ ten }}</option>{% endfor %}</select>
+      <select name="pham_vi" aria-label="Ai xem"><option value="">Chung và Riêng</option>
+        {% for ma, ten in PHAM_VI.items() %}<option value="{{ ma }}" {% if loc.pham_vi == ma %}selected{% endif %}>{{ ten }}</option>{% endfor %}</select>
+      <select name="an" aria-label="Ẩn / hiện"><option value="">Cả ẩn và hiện</option>
+        <option value="0" {% if loc.an == '0' %}selected{% endif %}>Đang hiện</option><option value="1" {% if loc.an == '1' %}selected{% endif %}>Đang ẩn</option></select>
+    </div>
+  </details>
 </form>
+<script>document.querySelectorAll('.bo-loc select').forEach(s => s.addEventListener('change', () => s.form.submit()));</script>
 
 <form method="post" action="/quan-ly-kho/hang-loat" id="form-hl">
 <input type="hidden" name="quay_lai" value="/quan-ly-kho{% if chuoi_loc %}?{{ chuoi_loc }}{% endif %}">
@@ -39,12 +50,12 @@
 </div>
 {% if not ds %}<p class="mo">Không có hồ sơ nào khớp bộ lọc.</p>{% else %}
 <div class="cuon"><table class="bang">
-<tr><th><input type="checkbox" id="chon-het" aria-label="Chọn tất cả"></th><th>Tên trong kho</th><th>Năm học</th><th>Người nộp</th><th>Nộp lúc</th><th>Ai xem</th><th>Trạng thái</th></tr>
+<tr><th><input type="checkbox" id="chon-het" aria-label="Chọn tất cả"></th><th>Tệp</th><th>Năm học</th><th>Người nộp</th><th>Nộp lúc</th><th>Ai xem</th><th>Trạng thái</th></tr>
 {% for h in ds %}
 <tr class="{% if h.an %}da-khoa{% endif %}">
   <td><input type="checkbox" name="ids" value="{{ h.id }}" class="chon" aria-label="Chọn hồ sơ {{ h.id }}"></td>
-  <td><a href="/ho-so/{{ h.id }}">{{ h.ten_hien_thi or h.ten_goc }}</a>{% if h.an %} <span class="nhan loi">Ẩn</span>{% endif %}
-    <br><small class="mo">{{ h.ten_goc }} · {{ h.co_byte|co }}</small></td>
+  <td class="ten-tep"><a href="/ho-so/{{ h.id }}" title="{{ h.ten_hien_thi or h.ten_goc }}">{{ h.ten_goc }}</a>{% if h.an %} <span class="nhan loi">Ẩn</span>{% endif %}
+    <small class="mo">{{ h.co_byte|co }}</small></td>
   <td>{{ h.nam_hoc or "" }}</td>
   <td>{{ h.ten_nguoi_nop }}{% if h.to_chuyen_mon %}<br><small class="mo">{{ h.to_chuyen_mon }}</small>{% endif %}</td>
   <td>{{ h.nap_luc|gio }}</td>
