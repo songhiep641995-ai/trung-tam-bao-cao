@@ -57,7 +57,7 @@ b.post("/nop-ho-so", data={"pham_vi": "rieng"}, files=[("tep", ("kh2.docx", van_
 time.sleep(4)
 
 r = a.get("/quan-ly-kho"); kt(r.status_code == 403, "Giáo viên bị chặn ở Quản lý kho")
-kt(a.get("/ai-chua-nop").status_code == 403 and a.get("/nhat-ky").status_code == 403, "Giáo viên bị chặn ở Ai chưa nộp, Nhật ký")
+kt(a.get("/nhat-ky").status_code == 403, "Giáo viên bị chặn ở Nhật ký")
 r = bgh.get("/"); kt("Quản lý kho" in r.text and "Tổng số hồ sơ" in r.text, "BGH thấy menu Quản lý kho và ô đếm kho trên Tổng quan")
 
 r = bgh.get("/quan-ly-kho", params={"tim": f"thu {DUOI}"})
@@ -96,14 +96,6 @@ kt(bgh.get(f"/ho-so/{kh2}").status_code == 404, "Hồ sơ đã xóa không còn 
 kt(f"chuyên đề tổ 2 thử {DUOI}" not in bgh.get("/quan-ly-kho", params={"tim": f"chuyen de to 2 thu {DUOI}"}).text, "Hồ sơ đã xóa không còn trong tìm kiếm")
 kt(a.post("/quan-ly-kho/hang-loat", data={"ids": [kh1], "hanh_dong": "xoa", "xac_nhan": "co"}).status_code == 403,
    "Giáo viên gửi thẳng lệnh xóa: bị chặn")
-
-r = bgh.get("/ai-chua-nop", params={"nam_hoc": "2026-2027"})
-hang = lambda ten: re.search(rf"<b>{re.escape(ten)}</b>.*?</tr>", r.text, re.S).group(0)
-kt("Chưa nộp" in hang(f"Thầy C {DUOI}"), "Ai chưa nộp: Thầy C (chưa nộp gì) hiện Chưa nộp")
-kt("Chưa nộp" not in hang(f"Cô A {DUOI}") and ">2<" in hang(f"Cô A {DUOI}"), "Ai chưa nộp: Cô A đã nộp 2 hồ sơ")
-kt("Chưa nộp" in hang(f"Cô B {DUOI}"), "Hồ sơ đã xóa không còn được tính là đã nộp")
-r = bgh.get("/ai-chua-nop", params={"nam_hoc": "2026-2027", "loai": "BC"})
-kt(">1<" in hang(f"Cô A {DUOI}"), "Ai chưa nộp: chỉ đếm loại Báo cáo")
 
 r = bgh.get("/nhat-ky")
 kt("xóa khỏi kho" in r.text and "ẩn" in r.text and "chuyển sang Chung" in r.text, "Nhật ký ghi ẩn, chuyển Chung, xóa")

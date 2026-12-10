@@ -297,17 +297,6 @@ def xoa(ho_so_id: int) -> str | None:
     return h["ten_hien_thi"] or h["ten_goc"]
 
 
-def so_nop_theo_nguoi(tu: float, den: float, loai: str = "") -> dict:
-    """{id người nộp: (số hồ sơ, lần nộp gần nhất)} trong khoảng thời gian (năm học)."""
-    sql = "SELECT nguoi_nop, COUNT(*), MAX(nap_luc) FROM ho_so WHERE nap_luc>=? AND nap_luc<?"
-    ts = [tu, den]
-    if loai:
-        sql += " AND loai=?"
-        ts.append(loai)
-    with ket_noi() as c:
-        return {r[0]: (r[1], r[2]) for r in c.execute(sql + " GROUP BY nguoi_nop", ts)}
-
-
 def nhat_ky_gan_day(n: int = 200, hanh_dong: str = ""):
     sql, ts = "SELECT * FROM nhat_ky_thao_tac", []
     if hanh_dong:
