@@ -17,7 +17,7 @@
     {% for t in gtl.nam_hoc %}<option {% if loc.nam_hoc == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
     <option value="__trong__" {% if loc.nam_hoc == '__trong__' %}selected{% endif %}>(chưa rõ năm học)</option></select></label>
   <label>Loại<select name="loai"><option value="">Tất cả</option>
-    {% for t in gtl.loai %}<option {% if loc.loai == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    {% for t in gtl.loai %}<option value="{{ t }}" {% if loc.loai == t %}selected{% endif %}>{{ t|ten_loai }}</option>{% endfor %}</select></label>
   <label>Trạng thái<select name="trang_thai"><option value="">Tất cả</option>
     {% for ma, ten in TT_HO_SO.items() %}<option value="{{ ma }}" {% if loc.trang_thai == ma %}selected{% endif %}>{{ ten }}</option>{% endfor %}</select></label>
   <label>Ai xem<select name="pham_vi"><option value="">Tất cả</option>

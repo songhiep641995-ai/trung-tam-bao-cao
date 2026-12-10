@@ -15,10 +15,12 @@ Ai được vào trang nào: xem phan_quyen.py.
 Chạy thử:  uvicorn app.main:app --reload
 """
 import json
+import re
 import os
 import secrets
 import time
 from datetime import datetime, timezone, timedelta
+from urllib.parse import quote
 
 from fastapi import FastAPI, Form, Request, UploadFile, File, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
@@ -29,6 +31,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import db, kho_tep, mat_khau, phan_quyen, tho_lam, tho_nap
 from .kho import csdl as kho_db
 from .kho import nap as kho_nap, nhan_tep
+from .kho import chu as kho_chu
 from .hermes import BAY_BUOC
 
 THU_MUC = os.path.dirname(__file__)
@@ -56,6 +59,11 @@ mau.env.globals["TEN_THAO_TAC"] = {"nop": "nộp", "sua": "sửa thông tin", "t
                                   "an": "ẩn", "hien": "hiện lại", "chung": "chuyển sang Chung",
                                   "rieng": "chuyển sang Riêng", "xoa": "xóa khỏi kho"}
 mau.env.filters["co"] = lambda n: (f"{n / 1048576:.1f} MB" if n >= 1048576 else f"{max(1, round(n / 1024))} KB").replace(".", ",")
+from .kho.dat_ten import LOAI_VAN_BAN as _LOAI
+_TEN_LOAI = {}
+for _ten, _ma in _LOAI.items():
+    _TEN_LOAI.setdefault(_ma, _ten[:1] + _ten[1:].lower())
+mau.env.filters["ten_loai"] = lambda ma: f"{_TEN_LOAI[ma]} ({ma})" if ma in _TEN_LOAI else ma
 mau.env.filters["ngay_vn"] = lambda d: f"{d[8:10]}/{d[5:7]}/{d[:4]}" if d else ""
 
 _lan_sai: dict[str, list[float]] = {}  # chống dò mật khẩu: tối đa 5 lần sai / 15 phút
@@ -564,7 +572,11 @@ def ho_so_tai(request: Request, ho_so_id: int):
     if not os.path.isfile(p):
         raise HTTPException(404, "Không thấy tệp gốc")
     kho_db.ghi_thao_tac(toi, "tai", ho_so_id)
-    return FileResponse(p, filename=(h["ten_luu"] or os.path.splitext(h["ten_goc"])[0]) + h["duoi"])
+    ten = (h["ten_luu"] or os.path.splitext(h["ten_goc"])[0]) + h["duoi"]
+    # Gửi cả tên không dấu (filename=) cho trình duyệt cũ, và tên có dấu (filename*=) cho trình duyệt mới.
+    khong_dau = re.sub(r'[^A-Za-z0-9._ -]', "_", kho_chu.bo_dau_giu_hoa(ten))
+    return FileResponse(p, headers={"Content-Disposition":
+                        f"attachment; filename=\"{khong_dau}\"; filename*=utf-8''{quote(ten)}"})
 
 
 # ---------- Quản lý kho: chỉ BGH và quản trị (GĐ3) ----------
@@ -641,7 +653,7 @@ def ai_chua_nop(request: Request, nam_hoc: str = "", loai: str = ""):
     n = int(nam_hoc[:4])
     cac_nam = [f"{y}-{y + 1}" for y in range(int(nam_hoc_hien_tai()[:4]), 2019, -1)]
     return trang(request, "ai_chua_nop.html", hang=hang, nam_hoc=nam_hoc, loai=loai, cac_nam=cac_nam,
-                 cac_loai=kho_db.gia_tri_loc()["loai"], chua=sum(1 for x in hang if not x["so"]),
+                 cac_loai=sorted(set(kho_db.gia_tri_loc()["loai"]) | set(_TEN_LOAI), key=lambda m: _TEN_LOAI.get(m, m)), chua=sum(1 for x in hang if not x["so"]),
                  tu=f"01/08/{n}", den=f"31/07/{n + 1}")
 
 

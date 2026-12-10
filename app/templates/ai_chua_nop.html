@@ -6,7 +6,7 @@ Danh sách gồm mọi tài khoản giáo viên và BGH đang dùng.</p>
 <form method="get" class="hop bo-loc">
   <label>Năm học<select name="nam_hoc">{% for n in cac_nam %}<option {% if n == nam_hoc %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
   <label>Chỉ đếm loại văn bản<select name="loai"><option value="">Mọi loại</option>
-    {% for t in cac_loai %}<option {% if loai == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    {% for t in cac_loai %}<option value="{{ t }}" {% if loai == t %}selected{% endif %}>{{ t|ten_loai }}</option>{% endfor %}</select></label>
   <div class="nut"><button class="chinh">Xem</button></div>
 </form>
 <p><b class="{{ 'cam' if chua else 'luc' }}">{{ chua }} người chưa nộp</b> / {{ hang|length }} người.</p>
