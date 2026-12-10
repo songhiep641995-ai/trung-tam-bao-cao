@@ -8,6 +8,7 @@ Bảng:
   o_bang            từng ô số trong Excel, giữ nguyên giá trị gốc (để "Lấy số liệu" về sau)
   nhat_ky_thao_tac  ai nộp, sửa, tải hồ sơ nào, lúc nào
   nhat_ky_hoi       ai hỏi kho câu gì, kết luận, mất bao lâu (để đo và cải thiện)
+  hoi_ai            câu trả lời của Gemma đã có, hỏi lặp thì dùng lại
 Tệp: /data/kho/moi/ (vừa nhận, chờ nạp) và /data/kho/goc/<năm học>/<loại>/ (bản gốc đã đặt tên).
 """
 import os
@@ -95,6 +96,14 @@ CREATE TABLE IF NOT EXISTS nhat_ky_hoi (
     so_ung_vien INTEGER, ho_so_dau INTEGER,
     ms INTEGER                        -- thời gian trả lời (mili giây)
 );
+-- GĐ5: câu trả lời của Gemma, nhớ lại để hỏi lặp không phải gọi AI lần nữa
+CREATE TABLE IF NOT EXISTS hoi_ai (
+    khoa TEXT PRIMARY KEY,            -- câu hỏi (bỏ dấu) + danh sách hồ sơ ứng viên
+    luc REAL NOT NULL,
+    cau TEXT,
+    ket_qua TEXT NOT NULL,            -- JSON: ket_luan, dung, gan, nhan_xet
+    mo_hinh TEXT, token_vao INTEGER, token_ra INTEGER, ms INTEGER
+);
 """
 
 
@@ -116,6 +125,10 @@ def khoi_tao():
     with ket_noi() as c:
         c.execute("PRAGMA journal_mode=WAL")   # website đọc trong lúc thợ nạp ghi
         c.executescript(SCHEMA)
+        cot = {r[1] for r in c.execute("PRAGMA table_info(nhat_ky_hoi)")}
+        for ten, kieu in (("ai", "TEXT"), ("ai_ms", "INTEGER")):   # GĐ5: kết luận của Gemma
+            if ten not in cot:
+                c.execute(f"ALTER TABLE nhat_ky_hoi ADD COLUMN {ten} {kieu}")
 
 
 def duong_dan_that(tuong_doi: str) -> str:

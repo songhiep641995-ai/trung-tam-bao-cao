@@ -33,6 +33,7 @@ from .kho import csdl as kho_db
 from .kho import nap as kho_nap, nhan_tep
 from .kho import chu as kho_chu
 from .kho import tim as kho_tim
+from .kho import hoi as kho_hoi
 from .hermes import BAY_BUOC
 
 THU_MUC = os.path.dirname(__file__)
@@ -612,7 +613,7 @@ def ho_so_tai(request: Request, ho_so_id: int):
                         f"attachment; filename=\"{khong_dau}\"; filename*=utf-8''{quote(ten)}"})
 
 
-# ---------- Hỏi kho bằng lời, chưa dùng AI (GĐ4) ----------
+# ---------- Hỏi kho bằng lời (GĐ4), Gemma xác nhận (GĐ5) ----------
 
 @app.get("/hoi-kho", response_class=HTMLResponse)
 def hoi_kho(request: Request, q: str = ""):
@@ -620,6 +621,16 @@ def hoi_kho(request: Request, q: str = ""):
     q = q.strip()[:300]
     kq = kho_tim.hoi(q, toi, phan_quyen.co_quyen(toi, "xem_toan_kho")) if q else None
     return trang(request, "hoi_kho.html", q=q, kq=kq, ten_loai=kho_tim.TEN_LOAI)
+
+
+@app.get("/hoi-kho/ai")
+def hoi_kho_ai(request: Request, q: str = "", n: int = 0):
+    """GĐ5: trang Hỏi kho gọi sau khi đã hiện kết quả, để Gemma xác nhận (chạy ở luồng riêng, không chặn trang)."""
+    toi = yeu_cau(request, "hoi_kho")
+    q = q.strip()[:300]
+    if not q:
+        return JSONResponse({"trang_thai": "khong_can"})
+    return JSONResponse(kho_hoi.xac_nhan(q, toi, phan_quyen.co_quyen(toi, "xem_toan_kho"), n or None))
 
 
 # ---------- Quản lý kho: chỉ BGH và quản trị (GĐ3) ----------

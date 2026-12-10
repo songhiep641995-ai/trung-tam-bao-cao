@@ -6,7 +6,7 @@ Chương trình:
   2. Lấy ứng viên bằng chỉ mục FTS5 (tên hồ sơ + nội dung), chỉ trong các hồ sơ người hỏi được xem.
   3. Chấm điểm từng ứng viên, xếp 5 hồ sơ đầu.
   4. Kết luận: "co" (chắc chắn có), "gan_giong" (có hồ sơ gần giống, chưa chắc đúng), "khong" (không có).
-Không có ứng viên nào thì trả lời "không có" ngay, không cần AI. GĐ5 mới thêm Gemma để xác nhận và tóm tắt.
+Không có ứng viên nào thì trả lời "không có" ngay, không cần AI. GĐ5: Gemma xác nhận sau, xem hoi.py.
 """
 import math
 import re
@@ -72,7 +72,9 @@ def _fts(tu: list[str]) -> str:
 
 
 def _co_tu(chu: str, t: str) -> bool:
-    return re.search(rf"(?<![a-z0-9]){re.escape(t)}", chu) is not None
+    # số phải khớp cả số: "11" không khớp "112"
+    duoi = r"(?![0-9])" if t.isdigit() else ""
+    return re.search(rf"(?<![a-z0-9]){re.escape(t)}{duoi}", chu) is not None
 
 
 def _duoc_xem(toi, h, xem_toan_kho: bool) -> bool:
@@ -127,7 +129,8 @@ def to_sang(chu: str, tu: list[str], toi_da: int = 260, co_dau: dict | None = No
         return [(chu[:toi_da], False)]
     vi_tri = []
     for t in tu:
-        for m in re.finditer(rf"(?<![a-z0-9]){re.escape(t)}[a-z0-9]*", goc):
+        duoi = r"(?![0-9])" if t.isdigit() else r"[a-z0-9]*"     # số phải khớp cả số
+        for m in re.finditer(rf"(?<![a-z0-9]){re.escape(t)}{duoi}", goc):
             dang = co_dau.get(t)
             if dang and chu[m.start():m.start() + len(t)].lower() not in dang:
                 continue
@@ -147,7 +150,7 @@ def to_sang(chu: str, tu: list[str], toi_da: int = 260, co_dau: dict | None = No
     return [p for p in phan if p[0]]
 
 
-def hoi(cau: str, toi, xem_toan_kho: bool, so_luong: int = 5) -> dict:
+def hoi(cau: str, toi, xem_toan_kho: bool, so_luong: int = 5, ghi_nhat_ky: bool = True) -> dict:
     t0 = time.perf_counter()
     pt = phan_tich(cau)
     tu = pt["tu"]
@@ -262,9 +265,13 @@ def hoi(cau: str, toi, xem_toan_kho: bool, so_luong: int = 5) -> dict:
         so_chac = sum(1 for u in xep if u["chac"])
         ket_luan = "khong" if not xep else ("co" if xep[0]["chac"] else "gan_giong")
         ms = round((time.perf_counter() - t0) * 1000)
-        c.execute("INSERT INTO nhat_ky_hoi (luc, tk_id, ten, cau, ket_luan, so_ung_vien, ho_so_dau, ms) VALUES (?,?,?,?,?,?,?,?)",
-                  (time.time(), toi["id"], toi["ho_ten"], cau[:300], ket_luan, len(ung_vien), xep[0]["h"]["id"] if xep else None, ms))
-    return {"cau": cau, "phan_tich": pt, "ket_luan": ket_luan, "ung_vien": xep, "so_chac": so_chac,
+        nk_id = None
+        if ghi_nhat_ky:
+            nk_id = c.execute(
+                "INSERT INTO nhat_ky_hoi (luc, tk_id, ten, cau, ket_luan, so_ung_vien, ho_so_dau, ms) VALUES (?,?,?,?,?,?,?,?)",
+                (time.time(), toi["id"], toi["ho_ten"], cau[:300], ket_luan, len(ung_vien), xep[0]["h"]["id"] if xep else None, ms)
+            ).lastrowid
+    return {"cau": cau, "nk_id": nk_id, "phan_tich": pt, "ket_luan": ket_luan, "ung_vien": xep, "so_chac": so_chac,
             "tong_ung_vien": len(ung_vien), "ms": ms}
 
 

@@ -39,6 +39,8 @@ services:
     - HERMES_THU_MUC_VIEC=/opt/data/viec
     - KHOA_PHIEN=${KHOA_PHIEN}
     - THU_MUC_DU_LIEU=/data
+    - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
+    - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
     volumes:
     - ./web-data:/data
     - ./data/viec:/data/viec

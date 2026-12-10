@@ -36,6 +36,12 @@
   <span class="mo thoi-gian">{% if kq.ms < 10 %}trả lời trong chưa tới 0,01 giây{% else %}trả lời trong {{ '%.2f'|format(kq.ms / 1000)|replace('.', ',') }} giây{% endif %}</span>
 </div>
 
+{% if kq.ket_luan != 'khong' %}
+<div id="gemma" class="gemma cho" data-q="{{ kq.cau }}" data-n="{{ kq.nk_id or '' }}" aria-live="polite">
+  <span class="xoay" aria-hidden="true"></span> <span class="mo">Gemma đang xem lại kết quả…</span>
+</div>
+{% endif %}
+
 {% if ds %}
 {% set d = ds[0] %}{% set h = d.h %}
 <section class="hop ket-qua-chinh">
@@ -64,4 +70,7 @@
 {% endif %}
 {% endif %}
 {% endif %}
+{% endblock %}
+{% block cuoi_trang %}
+<script src="/static/hoi_kho.js?v=5"></script>
 {% endblock %}

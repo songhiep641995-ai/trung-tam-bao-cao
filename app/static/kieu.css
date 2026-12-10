@@ -151,4 +151,13 @@ mark { background:#fef08a; color:inherit; padding:0 1px; border-radius:3px; }
 .lech { color:var(--cam); }
 .ds-khac { margin:8px 0 0; padding-left:20px; }
 .ds-khac li { margin:6px 0; }
+/* GĐ5: ô nhận định của Gemma */
+.gemma { background:#fff; border:1px solid var(--vien); border-left:4px solid #a78bfa; border-radius:12px; padding:10px 14px; margin:8px 0 12px; }
+.gemma p { margin:4px 0; }
+.gemma.co { border-left-color:var(--luc); } .gemma.gan_giong { border-left-color:#d97706; } .gemma.khong { border-left-color:var(--cam); }
+.gemma.nhat { border-left-color:#d1d5db; background:#f9fafb; }
+.gemma .nho { font-size:13px; } .gemma button.nho { padding:4px 10px; font-size:13px; background:#fff; cursor:pointer; }
+.gemma-nx { color:#374151; }
+.xoay { display:inline-block; width:12px; height:12px; border:2px solid #c4b5fd; border-top-color:#7c3aed; border-radius:50%; animation:xoay .8s linear infinite; vertical-align:-1px; }
+@keyframes xoay { to { transform:rotate(360deg); } }
 @media (max-width:760px) { .o-hoi { flex-direction:column; } .ket-luan .thoi-gian { margin-left:0; } }
