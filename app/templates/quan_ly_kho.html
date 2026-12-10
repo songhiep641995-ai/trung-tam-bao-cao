@@ -50,16 +50,13 @@
 </div>
 {% if not ds %}<p class="mo">Không có hồ sơ nào khớp bộ lọc.</p>{% else %}
 <div class="cuon"><table class="bang">
-<tr><th><input type="checkbox" id="chon-het" aria-label="Chọn tất cả"></th><th>Tệp</th><th>Năm học</th><th>Người nộp</th><th>Nộp lúc</th><th>Ai xem</th><th>Trạng thái</th></tr>
+<tr><th><input type="checkbox" id="chon-het" aria-label="Chọn tất cả"></th><th>Tệp</th><th>Người nộp</th><th>Trạng thái</th></tr>
 {% for h in ds %}
 <tr class="{% if h.an %}da-khoa{% endif %}">
   <td><input type="checkbox" name="ids" value="{{ h.id }}" class="chon" aria-label="Chọn hồ sơ {{ h.id }}"></td>
   <td class="ten-tep"><a href="/ho-so/{{ h.id }}" title="{{ h.ten_hien_thi or h.ten_goc }}">{{ h.ten_goc }}</a>{% if h.an %} <span class="nhan loi">Ẩn</span>{% endif %}
     <small class="mo">{{ h.co_byte|co }}</small></td>
-  <td>{{ h.nam_hoc or "" }}</td>
   <td>{{ h.ten_nguoi_nop }}{% if h.to_chuyen_mon %}<br><small class="mo">{{ h.to_chuyen_mon }}</small>{% endif %}</td>
-  <td>{{ h.nap_luc|gio }}</td>
-  <td>{{ "Chung" if h.pham_vi == "chung" else "Riêng" }}</td>
   <td><span class="nhan tt-{{ h.trang_thai }}">{{ TT_HO_SO[h.trang_thai] }}</span></td>
 </tr>
 {% endfor %}
