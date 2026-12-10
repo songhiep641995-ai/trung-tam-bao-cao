@@ -1,7 +1,7 @@
 """GĐ5 – kiểm tra Gemma xác nhận kết quả Hỏi kho. In ĐẠT/TRƯỢT từng bước.
 
   python thu-nghiem/gemma_gia.py 8766 &
-  KHO_AI_GOOGLE_URL=http://127.0.0.1:8766/v1beta GOOGLE_API_KEY=gia uvicorn app.main:app ...
+  KHO_AI_GOOGLE_URL=http://127.0.0.1:8766/v1beta GOOGLE_API_KEY=gia KHO_MO_HINH_PHU=gemini-3.5-flash-lite uvicorn app.main:app ...
   python thu-nghiem/chay_thu_gd5.py [địa chỉ website] [mật khẩu quản trị] [địa chỉ Gemma giả]
 Cần sẵn tài khoản quản trị "hiep".
 """

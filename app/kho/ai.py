@@ -6,11 +6,11 @@ sang OpenRouter nếu có khóa. Không có khóa nào thì báo "chưa bật AI
 Biến môi trường:
   GOOGLE_API_KEY (hoặc GEMINI_API_KEY)  khóa Google AI Studio
   KHO_MO_HINH            mặc định gemma-4-31b-it
-  KHO_MO_HINH_PHU        mô hình Google thay thế khi Gemma bận, mặc định gemini-3.5-flash-lite (để trống = không dùng)
+  KHO_MO_HINH_PHU        mô hình Google thay thế khi Gemma bận, vd gemini-3.5-flash-lite (mặc định trống = chỉ dùng Gemma)
   KHO_AI_GOOGLE_URL      mặc định https://generativelanguage.googleapis.com/v1beta (chạy thử thì trỏ sang máy giả)
   OPENROUTER_API_KEY     khóa dự phòng (không bắt buộc)
   KHO_MO_HINH_DU_PHONG   mặc định google/gemma-4-31b-it:free
-  KHO_AI_GIAY            thời gian chờ tối đa mỗi lần gọi, mặc định 25 giây
+  KHO_AI_GIAY            thời gian chờ tối đa mỗi lần gọi, mặc định 40 giây (Gemma lúc bình thường mất ~20 giây)
 """
 import json
 import os
@@ -67,9 +67,9 @@ def _goi_openrouter(loi_nhac, giay):
 def goi(loi_nhac: str) -> tuple[str, dict]:
     """Trả (văn bản, thông tin). Gemma 1 lần; bận/quá giờ thì sang mô hình phụ của Google, rồi OpenRouter.
     (Đo 11/12 đêm: Gemma gói miễn phí hay báo 503 "nhu cầu cao" hoặc quá 60 giây, thử lại ngay cũng vô ích.)"""
-    giay = float(os.environ.get("KHO_AI_GIAY", "25"))
+    giay = float(os.environ.get("KHO_AI_GIAY", "40"))
     chinh = os.environ.get("KHO_MO_HINH", "gemma-4-31b-it")
-    phu = os.environ.get("KHO_MO_HINH_PHU", "gemini-3.5-flash-lite")
+    phu = os.environ.get("KHO_MO_HINH_PHU", "")   # anh chọn 11/12: chỉ dùng Gemma (mã nguồn mở)
     global _CHINH_BAN_DEN
     cach = []
     if _khoa_google():
