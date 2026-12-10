@@ -8,7 +8,7 @@
   /tai-khoan   Quản trị: thêm tài khoản, đặt vai trò, khóa, đặt lại mật khẩu
   /doi-mat-khau  Mọi người tự đổi mật khẩu
   /nop-ho-so, /ho-so-cua-toi, /ho-so/<số>   Kho hồ sơ: nộp tệp hoặc link, xem, sửa tên, tải bản gốc
-  /quan-ly-kho, /ai-chua-nop, /nhat-ky        BGH: quản lý toàn kho, xem ai chưa nộp, nhật ký thao tác
+  /quan-ly-kho, /nhat-ky                     BGH: quản lý toàn kho, nhật ký thao tác
 
 Ai được vào trang nào: xem phan_quyen.py.
 
@@ -626,35 +626,6 @@ def quan_ly_hang_loat(request: Request, ids: list[int] = Form(default=[]), hanh_
         so += 1
     noi = "&" if "?" in quay_lai else "?"
     return RedirectResponse(f"{quay_lai}{noi}bao={quote(f'{HANH_DONG_HANG_LOAT[hanh_dong]}: {so} hồ sơ.')}", status_code=303)
-
-
-def _khoang_nam_hoc(nam_hoc: str) -> tuple[float, float]:
-    """Năm học 2026-2027 tính từ 01/08/2026 đến hết 31/07/2027 (giờ Việt Nam)."""
-    n = int(nam_hoc[:4])
-    return (datetime(n, 8, 1, tzinfo=GIO_VN).timestamp(), datetime(n + 1, 8, 1, tzinfo=GIO_VN).timestamp())
-
-
-def nam_hoc_hien_tai() -> str:
-    d = datetime.now(GIO_VN)
-    return f"{d.year}-{d.year + 1}" if d.month >= 8 else f"{d.year - 1}-{d.year}"
-
-
-@app.get("/ai-chua-nop", response_class=HTMLResponse)
-def ai_chua_nop(request: Request, nam_hoc: str = "", loai: str = ""):
-    import re as _re
-    yeu_cau(request, "quan_ly_kho")
-    if not _re.fullmatch(r"\d{4}-\d{4}", nam_hoc or ""):
-        nam_hoc = nam_hoc_hien_tai()
-    tu, den = _khoang_nam_hoc(nam_hoc)
-    so = kho_db.so_nop_theo_nguoi(tu, den, loai.strip())
-    nguoi = [t for t in db.danh_sach_tai_khoan() if t["hoat_dong"] and t["vai_tro"] in ("giao_vien", "bgh")]
-    hang = sorted(({"tk": t, "so": so.get(t["id"], (0, None))[0], "gan_nhat": so.get(t["id"], (0, None))[1]} for t in nguoi),
-                  key=lambda x: (x["so"] > 0, x["tk"]["to_chuyen_mon"], x["tk"]["ho_ten"]))
-    n = int(nam_hoc[:4])
-    cac_nam = [f"{y}-{y + 1}" for y in range(int(nam_hoc_hien_tai()[:4]), 2019, -1)]
-    return trang(request, "ai_chua_nop.html", hang=hang, nam_hoc=nam_hoc, loai=loai, cac_nam=cac_nam,
-                 cac_loai=sorted(set(kho_db.gia_tri_loc()["loai"]) | set(_TEN_LOAI), key=lambda m: _TEN_LOAI.get(m, m)), chua=sum(1 for x in hang if not x["so"]),
-                 tu=f"01/08/{n}", den=f"31/07/{n + 1}")
 
 
 @app.get("/nhat-ky", response_class=HTMLResponse)
