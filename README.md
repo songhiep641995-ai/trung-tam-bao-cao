@@ -20,6 +20,7 @@ Website không tự viết báo cáo: nó đưa việc cho **Hermes Agent** (qua
 - `thu-nghiem/tao_ho_so_mau.py`, `thu-nghiem/chay_thu_gd2.py` – bộ hồ sơ mẫu và kiểm tra nộp hồ sơ (31 bước)
 - `thu-nghiem/chay_thu_gd3.py` – kiểm tra Quản lý kho, Nhật ký
 - `app/kho/tim.py`, `thu-nghiem/chay_thu_gd4.py` – Hỏi kho bằng lời (chưa dùng AI) và bộ kiểm tra (21 bước)
+- `app/kho/ai.py`, `app/kho/hoi.py`, `app/static/hoi_kho.js`, `thu-nghiem/chay_thu_gd5.py`, `thu-nghiem/gemma_gia.py` – Gemma xác nhận kết quả (GĐ5) và bộ kiểm tra (22 bước, dùng Gemma giả)
 
 Kho hồ sơ lưu ở `/data/kho/` (`kho.db`, `moi/` tệp chờ nạp, `goc/<năm học>/<loại>/` bản gốc đã đặt tên, `thung-rac/` tệp đã xóa).
 
@@ -30,10 +31,21 @@ Trang cho BGH: **Quản lý kho** (tìm không dấu, lọc theo người nộp,
 tìm bằng chỉ mục FTS5 trong các hồ sơ người hỏi được xem, xếp hạng (từ hiếm nặng ký hơn, sai năm học/loại bị trừ điểm) rồi trả lời
 Có / Chưa chắc / Không có kèm đoạn mở đầu và nút tải bản gốc. Mỗi câu hỏi ghi vào bảng `nhat_ky_hoi` (xem ở Nhật ký → Câu hỏi kho).
 
+**Trợ lý số** (GĐ5): bong bóng chat ở góc phải mọi trang (`app/static/tro_ly.js`, hỏi qua `/tro-ly/hoi`), cuộc trò chuyện giữ khi chuyển trang. Tên hiện trên giao diện đặt bằng `TEN_TRO_LY` / `DONG_PHU_TRO_LY`, bộ não bên trong (mặc định Gemma) đổi được mà không sửa giao diện.
+
+**AI xác nhận** (GĐ5): trang hiện kết quả của chương trình ngay, rồi hỏi Gemma ở phía sau (`/hoi-kho/ai`). Không có ứng viên
+hoặc số hiệu khớp đúng thì không gọi AI; câu đã hỏi (cùng danh sách ứng viên) dùng lại câu trả lời trong bảng `hoi_ai`.
+Còn lại 1 lần gọi Gemma (~1.000 token), Gemma chỉ thấy TÊN hồ sơ, chưa thấy nội dung (đến GĐ7 che tên học sinh mới gửi nội dung).
+Google bận thì thử lại 1 lần, rồi sang OpenRouter nếu có khóa; vẫn không được thì báo "Gemma đang bận", kết quả chương trình vẫn còn.
+
 ## Biến môi trường
 | Biến | Ý nghĩa |
 |---|---|
 | `HERMES_URL` | Địa chỉ cổng API của Hermes, ví dụ `http://hermes-agent:8642` |
+| `GOOGLE_API_KEY` | Khóa Google AI Studio cho Gemma xác nhận ở Hỏi kho; không có thì trang báo "Chưa bật AI" |
+| `KHO_MO_HINH` | Mô hình Google, mặc định `gemma-4-31b-it` |
+| `TEN_TRO_LY`, `DONG_PHU_TRO_LY` | Tên trợ lý trên giao diện, mặc định "Trợ lý số" / "Truy vấn dữ liệu tức thời" |
+| `OPENROUTER_API_KEY`, `KHO_MO_HINH_DU_PHONG` | Dự phòng khi Google bận (không bắt buộc) |
 | `HERMES_API_KEY` | Trùng với `API_SERVER_KEY` đặt bên Hermes (anh tự dán) |
 | `HERMES_THU_MUC_VIEC` | Thư mục việc khi nhìn từ phía Hermes, mặc định `/opt/data/viec` |
 | `KHOA_PHIEN` | Chuỗi bí mật dài để ký phiên đăng nhập (anh tự đặt) |

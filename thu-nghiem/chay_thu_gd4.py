@@ -60,7 +60,7 @@ b.post("/nop-ho-so", data={"pham_vi": "chung"}, files=[("tep", ("kh-thu.docx", v
 time.sleep(4)
 
 kt("Hỏi kho" in a.get("/").text, "Menu và Tổng quan giáo viên có Hỏi kho")
-kt('action="/hoi-kho"' in bgh.get("/").text, "Tổng quan BGH có ô hỏi kho")
+kt('id="tro-ly"' in bgh.get("/").text, "Tổng quan BGH có bong bóng Trợ lý số để hỏi kho")
 
 r = bgh.get("/hoi-kho", params={"q": f"Báo cáo sơ kết thư viện {MA} 2025-2026"})
 kt("Có trong kho" in r.text, "Hỏi đúng tên + năm học: trả lời Có")

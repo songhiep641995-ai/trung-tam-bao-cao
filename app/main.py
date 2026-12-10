@@ -33,6 +33,7 @@ from .kho import csdl as kho_db
 from .kho import nap as kho_nap, nhan_tep
 from .kho import chu as kho_chu
 from .kho import tim as kho_tim
+from .kho import hoi as kho_hoi
 from .hermes import BAY_BUOC
 
 THU_MUC = os.path.dirname(__file__)
@@ -52,6 +53,10 @@ mau.env.filters["gio"] = lambda t: datetime.fromtimestamp(t, GIO_VN).strftime("%
 mau.env.globals["TRANG_THAI"] = db.TRANG_THAI
 mau.env.globals["BAY_BUOC"] = BAY_BUOC
 mau.env.globals["co_quyen"] = phan_quyen.co_quyen
+# Tên trợ lý hiện trên giao diện; bộ não AI bên trong (Gemma...) đổi được mà không phải sửa giao diện
+mau.env.globals["TEN_TRO_LY"] = os.environ.get("TEN_TRO_LY", "Trợ lý số")
+mau.env.globals["TEN_MO_HINH"] = os.environ.get("KHO_MO_HINH", "gemma-4-31b-it")   # chỉ hiện ở Nhật ký
+mau.env.globals["DONG_PHU_TRO_LY"] = os.environ.get("DONG_PHU_TRO_LY", "Truy vấn dữ liệu tức thời")
 mau.env.globals["ten_vai_tro"] = phan_quyen.ten_vai_tro
 mau.env.globals["VAI_TRO"] = phan_quyen.VAI_TRO
 mau.env.globals["TT_HO_SO"] = kho_db.TRANG_THAI
@@ -612,7 +617,7 @@ def ho_so_tai(request: Request, ho_so_id: int):
                         f"attachment; filename=\"{khong_dau}\"; filename*=utf-8''{quote(ten)}"})
 
 
-# ---------- Hỏi kho bằng lời, chưa dùng AI (GĐ4) ----------
+# ---------- Hỏi kho bằng lời (GĐ4), Gemma xác nhận (GĐ5) ----------
 
 @app.get("/hoi-kho", response_class=HTMLResponse)
 def hoi_kho(request: Request, q: str = ""):
@@ -620,6 +625,37 @@ def hoi_kho(request: Request, q: str = ""):
     q = q.strip()[:300]
     kq = kho_tim.hoi(q, toi, phan_quyen.co_quyen(toi, "xem_toan_kho")) if q else None
     return trang(request, "hoi_kho.html", q=q, kq=kq, ten_loai=kho_tim.TEN_LOAI)
+
+
+@app.get("/tro-ly/hoi")
+def tro_ly_hoi(request: Request, q: str = ""):
+    """Bong bóng Trợ lý số: kết quả của chương trình dạng JSON (dưới 1 giây). Xác nhận AI gọi tiếp /hoi-kho/ai."""
+    toi = yeu_cau(request, "hoi_kho")
+    q = q.strip()[:300]
+    if not q:
+        return JSONResponse({"ket_luan": "trong"})
+    kq = kho_tim.hoi(q, toi, phan_quyen.co_quyen(toi, "xem_toan_kho"))
+
+    def the(u):
+        h = u["h"]
+        return {"id": h["id"], "ten": h["ten_hien_thi"] or h["ten_goc"],
+                "mo": " · ".join(x for x in (kho_tim.TEN_LOAI.get(h["loai"], "Chưa rõ loại"), h["nam_hoc"] or "",
+                                             h["ten_nguoi_nop"], "Chung" if h["pham_vi"] == "chung" else "Riêng") if x),
+                "ly_do": ", ".join(u["ly_do"])}
+    ds = [the(u) for u in kq["ung_vien"]]
+    so_chinh = max(1, kq["so_chac"]) if kq["ket_luan"] == "co" else 1
+    return JSONResponse({"ket_luan": kq["ket_luan"], "nk_id": kq["nk_id"], "ms": kq["ms"],
+                         "chinh": ds[:min(so_chinh, 3)], "khac": ds[min(so_chinh, 3):]})
+
+
+@app.get("/hoi-kho/ai")
+def hoi_kho_ai(request: Request, q: str = "", n: int = 0):
+    """GĐ5: trang Hỏi kho gọi sau khi đã hiện kết quả, để Gemma xác nhận (chạy ở luồng riêng, không chặn trang)."""
+    toi = yeu_cau(request, "hoi_kho")
+    q = q.strip()[:300]
+    if not q:
+        return JSONResponse({"trang_thai": "khong_can"})
+    return JSONResponse(kho_hoi.xac_nhan(q, toi, phan_quyen.co_quyen(toi, "xem_toan_kho"), n or None))
 
 
 # ---------- Quản lý kho: chỉ BGH và quản trị (GĐ3) ----------

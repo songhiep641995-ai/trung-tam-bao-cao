@@ -4,11 +4,6 @@
   <div><div class="mo">{{ hom_nay }}</div><h1>Chào {{ toi.ho_ten }}</h1></div>
   <a class="nut-lien" href="/nop-ho-so">+ Nộp hồ sơ</a>
 </div>
-<form method="get" action="/hoi-kho" class="o-hoi">
-  <label for="q-tq" class="an-chu">Hỏi kho</label>
-  <input id="q-tq" name="q" placeholder="Hỏi kho, ví dụ: Báo cáo sơ kết thư viện 2025-2026" autocomplete="off">
-  <button class="chinh">Hỏi</button>
-</form>
 <div class="o-dem">
   <a href="/quan-ly-kho" class="the"><span>Tổng số hồ sơ</span><b>{{ dem_kho.tong }}</b><span>Toàn trường</span></a>
   <a href="/quan-ly-kho" class="the"><span>Mới 7 ngày qua</span><b class="xanh">{{ dem_kho.moi_tuan }}</b><span>Giáo viên vừa nộp</span></a>

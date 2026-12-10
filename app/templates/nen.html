@@ -43,4 +43,9 @@
 {% else %}
 <main>{{ self.noi_dung() }}</main>
 {% endif %}
+{% if toi and co_quyen(toi, "hoi_kho") and duong_dan != "/hoi-kho" %}
+<div id="tro-ly" data-ten="{{ TEN_TRO_LY }}" data-phu="{{ DONG_PHU_TRO_LY }}" data-nguoi="{{ toi.ho_ten }}"></div>
+<script src="/static/tro_ly.js?v=2"></script>
+{% endif %}
+{% block cuoi_trang %}{% endblock %}
 </body></html>

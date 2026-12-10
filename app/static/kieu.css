@@ -151,4 +151,47 @@ mark { background:#fef08a; color:inherit; padding:0 1px; border-radius:3px; }
 .lech { color:var(--cam); }
 .ds-khac { margin:8px 0 0; padding-left:20px; }
 .ds-khac li { margin:6px 0; }
+/* GĐ5: ô nhận định của Gemma */
+.gemma { background:#fff; border:1px solid var(--vien); border-left:4px solid #a78bfa; border-radius:12px; padding:10px 14px; margin:8px 0 12px; }
+.gemma p { margin:4px 0; }
+.gemma.co { border-left-color:var(--luc); } .gemma.gan_giong { border-left-color:#d97706; } .gemma.khong { border-left-color:var(--cam); }
+.gemma.nhat { border-left-color:#d1d5db; background:#f9fafb; }
+.gemma .nho { font-size:13px; } .gemma button.nho { padding:4px 10px; font-size:13px; background:#fff; cursor:pointer; }
+.gemma-nx { color:#374151; }
+.xoay { display:inline-block; width:12px; height:12px; border:2px solid #c4b5fd; border-top-color:#7c3aed; border-radius:50%; animation:xoay .8s linear infinite; vertical-align:-1px; }
+@keyframes xoay { to { transform:rotate(360deg); } }
 @media (max-width:760px) { .o-hoi { flex-direction:column; } .ket-luan .thoi-gian { margin-left:0; } }
+
+/* Bong bóng Trợ lý số (GĐ5) */
+.bb-nut { position:fixed; right:24px; bottom:24px; z-index:50; display:flex; align-items:center; gap:10px; background:#7c3aed; color:#fff; border:0; border-radius:99px; padding:12px 20px 12px 14px; font:600 15px inherit; font-family:inherit; cursor:pointer; box-shadow:0 8px 24px rgba(76,29,149,.35); }
+.bb-nut .tron, .bb-dau .tron { width:28px; height:28px; border-radius:50%; background:#fff; color:#7c3aed; display:grid; place-items:center; font-weight:700; }
+.bb { position:fixed; right:24px; bottom:24px; z-index:50; width:410px; max-width:calc(100vw - 24px); height:min(640px, calc(100vh - 48px)); background:#fff; border-radius:18px; box-shadow:0 18px 48px rgba(17,24,39,.28); display:flex; flex-direction:column; overflow:hidden; }
+.bb-dau { background:#7c3aed; color:#fff; padding:14px 16px; display:flex; align-items:center; gap:12px; }
+.bb-dau .tron { width:36px; height:36px; }
+.bb-dau b { display:block; font-size:16px; } .bb-dau small { opacity:.85; font-size:12.5px; }
+.bb-dau .nut-dau { margin-left:auto; display:flex; gap:6px; }
+.bb-dau .nut-dau button { width:30px; height:30px; border-radius:8px; border:0; background:rgba(255,255,255,.16); color:#fff; font-size:15px; cursor:pointer; }
+.bb-than { flex:1; overflow:auto; padding:16px; background:#f9fafb; display:flex; flex-direction:column; gap:10px; font-size:14px; }
+.tn { max-width:86%; padding:9px 13px; border-radius:14px; line-height:1.45; }
+.tn.nguoi { align-self:flex-end; background:#2563eb; color:#fff; border-bottom-right-radius:4px; white-space:pre-wrap; }
+.tn.bot { align-self:flex-start; background:#fff; border:1px solid var(--vien); border-bottom-left-radius:4px; }
+.tn.bot p { margin:0 0 6px; } .tn.bot p:last-child { margin:0; }
+.tn .nho { font-size:12.5px; color:var(--mo); }
+.the-hs { border:1px solid var(--vien); border-radius:10px; padding:9px 11px; margin:6px 0; background:#fff; }
+.the-hs a.ten { font-weight:600; color:var(--chu); text-decoration:none; display:block; }
+.the-hs .mo { font-size:12.5px; }
+.the-hs .nut2 { display:flex; gap:6px; margin-top:7px; }
+.the-hs .nut2 a { font-size:12.5px; padding:4px 10px; border-radius:8px; border:1px solid #d1d5db; color:#374151; text-decoration:none; }
+.the-hs .nut2 a.chinh { background:var(--xanh); border-color:var(--xanh); color:#fff; }
+.tn ul { margin:4px 0; padding-left:18px; font-size:13px; }
+.xn { font-size:12.5px; color:var(--luc); } .xn.cam { color:#b45309; } .xn.xam { color:var(--mo); }
+.goi-y-bb { display:flex; flex-wrap:wrap; gap:6px; }
+.goi-y-bb button { background:#fff; border:1px solid #ddd6fe; color:#6d28d9; border-radius:99px; padding:6px 12px; font:13px inherit; font-family:inherit; cursor:pointer; }
+.bb-nhap { border-top:1px solid var(--vien); padding:10px; display:flex; gap:8px; background:#fff; margin:0; }
+.bb-nhap input { flex:1; border:1px solid #d1d5db; border-radius:12px; padding:10px 12px; font:14px inherit; font-family:inherit; min-width:0; }
+.bb-nhap button { width:42px; border:0; border-radius:12px; background:#7c3aed; color:#fff; font-size:18px; cursor:pointer; }
+.bb-cuoi { text-align:center; font-size:11.5px; color:#6b7280; padding:0 0 8px; background:#fff; }
+.cham { display:inline-flex; gap:4px; vertical-align:middle; } .cham i { width:7px; height:7px; border-radius:50%; background:#a78bfa; display:inline-block; animation:cham 1s infinite; }
+.cham i:nth-child(2) { animation-delay:.15s; } .cham i:nth-child(3) { animation-delay:.3s; }
+@keyframes cham { 50% { opacity:.3; } }
+@media (max-width:760px) { .bb { right:12px; bottom:12px; } .bb-nut { right:12px; bottom:12px; } }
