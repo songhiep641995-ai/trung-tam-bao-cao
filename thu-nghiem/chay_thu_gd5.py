@@ -1,7 +1,7 @@
 """GĐ5 – kiểm tra Gemma xác nhận kết quả Hỏi kho. In ĐẠT/TRƯỢT từng bước.
 
   python thu-nghiem/gemma_gia.py 8766 &
-  KHO_AI_GOOGLE_URL=http://127.0.0.1:8766/v1beta GOOGLE_API_KEY=gia uvicorn app.main:app ...
+  KHO_AI_GOOGLE_URL=http://127.0.0.1:8766/v1beta GOOGLE_API_KEY=gia KHO_MO_HINH_PHU=gemini-3.5-flash-lite uvicorn app.main:app ...
   python thu-nghiem/chay_thu_gd5.py [địa chỉ website] [mật khẩu quản trị] [địa chỉ Gemma giả]
 Cần sẵn tài khoản quản trị "hiep".
 """
@@ -92,6 +92,8 @@ n = int(r.text.split('data-n="')[1].split('"')[0] or 0) if 'data-n="' in r.text 
 t = ai(bgh, f"Sơ kết thư viện {MA} quatai", n)
 kt(t.get("trang_thai") == "loi" and "bận" in t.get("ly_do", ""), "Google bận (503): báo Gemma đang bận, trang vẫn có kết quả chương trình")
 kt("Có trong kho" in r.text or "Chưa chắc" in r.text, "Kết quả chương trình vẫn hiện khi AI bận")
+t = ai(bgh, f"Sơ kết thư viện {MA} gemmaban")
+kt(t.get("trang_thai") == "xong" and t.get("mo_hinh") != "gemma-4-31b-it", f"Chỉ Gemma bận: mô hình phụ trả lời thay ({t.get('mo_hinh')})")
 
 nk = qt.get("/nhat-ky", params={"hanh_dong": "hoi"}).text
 kt("AI xác nhận" in nk and ">Đúng<" in nk and ">Bận<" in nk, "Nhật ký Câu hỏi kho có cột Gemma (Đúng / Bận)")

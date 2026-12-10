@@ -4,7 +4,7 @@
 <title>{% block tieu_de %}Trung tâm báo cáo{% endblock %} – TH Đống Đa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/static/kieu.css">
+<link rel="stylesheet" href="/static/kieu.css?v=5">
 </head><body>
 {% if toi %}
 {% macro muc(href, ten, dem=0, mau="") -%}
@@ -45,7 +45,7 @@
 {% endif %}
 {% if toi and co_quyen(toi, "hoi_kho") and duong_dan != "/hoi-kho" %}
 <div id="tro-ly" data-ten="{{ TEN_TRO_LY }}" data-phu="{{ DONG_PHU_TRO_LY }}" data-nguoi="{{ toi.ho_ten }}"></div>
-<script src="/static/tro_ly.js?v=2"></script>
+<script src="/static/tro_ly.js?v=3"></script>
 {% endif %}
 {% block cuoi_trang %}{% endblock %}
 </body></html>

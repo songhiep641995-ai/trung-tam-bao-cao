@@ -126,7 +126,7 @@ def khoi_tao():
         c.execute("PRAGMA journal_mode=WAL")   # website đọc trong lúc thợ nạp ghi
         c.executescript(SCHEMA)
         cot = {r[1] for r in c.execute("PRAGMA table_info(nhat_ky_hoi)")}
-        for ten, kieu in (("ai", "TEXT"), ("ai_ms", "INTEGER")):   # GĐ5: kết luận của Gemma
+        for ten, kieu in (("ai", "TEXT"), ("ai_ms", "INTEGER"), ("ai_mo_hinh", "TEXT")):   # GĐ5: kết luận của Gemma
             if ten not in cot:
                 c.execute(f"ALTER TABLE nhat_ky_hoi ADD COLUMN {ten} {kieu}")
 

@@ -18,13 +18,13 @@
 
   function theHoSo(hs) {
     const d = tao('div', 'the-hs');
-    const a = lk('/ho-so/' + hs.id, hs.ten); a.className = 'ten'; d.append(a, tao('span', 'mo', hs.mo));
+    const a = lk('/ho-so/' + hs.id, hs.ten); a.className = 'ten'; a.title = hs.ten; d.append(a, tao('span', 'mo', hs.mo));
     const n = tao('div', 'nut2'); const t = lk('/ho-so/' + hs.id + '/tai', 'Tải bản gốc'); t.className = 'chinh';
     n.append(t, lk('/ho-so/' + hs.id, 'Xem')); d.append(n); return d;
   }
   function dsKhac(ds) {
     const ul = tao('ul');
-    ds.forEach(hs => { const li = tao('li'); li.append(lk('/ho-so/' + hs.id, hs.ten)); if (hs.ly_do) li.append(tao('span', 'nho', ' · ' + hs.ly_do)); ul.append(li); });
+    ds.slice(0, 3).forEach(hs => { const li = tao('li'); const a = lk('/ho-so/' + hs.id, hs.ten); a.title = hs.ten; li.append(a); ul.append(li); });
     return ul;
   }
   function dongAI(ai) {
@@ -56,7 +56,7 @@
     b.append(dau);
     kq.chinh.forEach(hs => b.append(theHoSo(hs)));
     const ai = dongAI(m.ai); if (ai) b.append(ai);
-    if (kq.khac.length) { b.append(tao('p', 'nho', (kq.ket_luan === 'co' ? 'Còn ' + kq.khac.length + ' hồ sơ gần giống:' : 'Hồ sơ gần giống khác:'))); b.append(dsKhac(kq.khac)); }
+    if (kq.khac.length) { b.append(tao('p', 'nho', (kq.ket_luan === 'co' ? 'Còn ' + kq.khac.length + ' hồ sơ gần giống:' : 'Gần giống khác:'))); b.append(dsKhac(kq.khac)); }
     return b;
   }
 
