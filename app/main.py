@@ -7,6 +7,7 @@
   /kho         5. Báo cáo đã duyệt (tìm, tải bản đã duyệt, xem nhật ký)
   /tai-khoan   Quản trị: thêm tài khoản, đặt vai trò, khóa, đặt lại mật khẩu
   /doi-mat-khau  Mọi người tự đổi mật khẩu
+  /nop-ho-so, /ho-so-cua-toi, /ho-so/<số>   Kho hồ sơ: nộp tệp hoặc link, xem, sửa tên, tải bản gốc
 
 Ai được vào trang nào: xem phan_quyen.py.
 
@@ -24,7 +25,9 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import db, kho_tep, mat_khau, phan_quyen, tho_lam
+from . import db, kho_tep, mat_khau, phan_quyen, tho_lam, tho_nap
+from .kho import csdl as kho_db
+from .kho import nap as kho_nap, nhan_tep
 from .hermes import BAY_BUOC
 
 THU_MUC = os.path.dirname(__file__)
@@ -46,6 +49,10 @@ mau.env.globals["BAY_BUOC"] = BAY_BUOC
 mau.env.globals["co_quyen"] = phan_quyen.co_quyen
 mau.env.globals["ten_vai_tro"] = phan_quyen.ten_vai_tro
 mau.env.globals["VAI_TRO"] = phan_quyen.VAI_TRO
+mau.env.globals["TT_HO_SO"] = kho_db.TRANG_THAI
+mau.env.globals["PHAM_VI"] = kho_db.PHAM_VI
+mau.env.filters["co"] = lambda n: (f"{n / 1048576:.1f} MB" if n >= 1048576 else f"{max(1, round(n / 1024))} KB").replace(".", ",")
+mau.env.filters["ngay_vn"] = lambda d: f"{d[8:10]}/{d[5:7]}/{d[:4]}" if d else ""
 
 _lan_sai: dict[str, list[float]] = {}  # chống dò mật khẩu: tối đa 5 lần sai / 15 phút
 
@@ -53,8 +60,11 @@ _lan_sai: dict[str, list[float]] = {}  # chống dò mật khẩu: tối đa 5 l
 @app.on_event("startup")
 def _bat_dau():
     db.khoi_tao()
+    kho_db.khoi_tao()
     if os.environ.get("TAT_THO_LAM") != "1":
         tho_lam.khoi_dong()
+    if os.environ.get("TAT_THO_NAP") != "1":
+        tho_nap.khoi_dong()
 
 
 def nguoi_dung(request: Request):
@@ -432,3 +442,120 @@ def doi_mat_khau(request: Request, mk_cu: str = Form(...), mk: str = Form(...), 
         return r
     db.sua_tai_khoan(toi["id"], mat_khau_bam=mat_khau.bam(mk))
     return RedirectResponse("/doi-mat-khau?xong=1", status_code=303)
+
+
+# ---------- Kho hồ sơ: nộp, xem, sửa tên, tải (GĐ2) ----------
+
+def duoc_xem(toi, h) -> bool:
+    if phan_quyen.co_quyen(toi, "xem_toan_kho"):
+        return True
+    return not h["an"] and (h["nguoi_nop"] == toi["id"] or h["pham_vi"] == "chung")
+
+
+def duoc_sua(toi, h) -> bool:
+    return phan_quyen.co_quyen(toi, "quan_ly_kho") or h["nguoi_nop"] == toi["id"]
+
+
+def can_ho_so(toi, ho_so_id: int, sua: bool = False):
+    h = kho_db.lay(ho_so_id)
+    if not h:
+        raise HTTPException(404, "Không tìm thấy hồ sơ")
+    if not duoc_xem(toi, h) or (sua and not duoc_sua(toi, h)):
+        raise KhongDuQuyen()
+    return h
+
+
+@app.get("/nop-ho-so", response_class=HTMLResponse)
+def nop_ho_so_form(request: Request):
+    yeu_cau(request, "nop_ho_so")
+    return trang(request, "nop_ho_so.html", ket_qua=None, nhan=nhan_tep.NHAN_CHO_NGUOI_DUNG)
+
+
+@app.post("/nop-ho-so")
+async def nop_ho_so(request: Request, tep: list[UploadFile] = File(default=[]), link: str = Form(""),
+                    pham_vi: str = Form("rieng")):
+    toi = yeu_cau(request, "nop_ho_so")
+    ket_qua = []
+
+    def ghi(ten, ham):
+        try:
+            ho_so_id, moi = ham()
+            if moi:
+                kho_db.ghi_thao_tac(toi, "nop", ho_so_id, ten)
+                ket_qua.append({"ten": ten, "loai": "moi", "id": ho_so_id, "noi": "Đã nhận, đang nạp vào kho"})
+            else:
+                h = kho_db.lay(ho_so_id)
+                xem = duoc_xem(toi, h)
+                ket_qua.append({"ten": ten, "loai": "trung", "id": ho_so_id if xem else None,
+                                "noi": "Trùng với hồ sơ đã có trong kho" + (f": {h['ten_hien_thi'] or h['ten_goc']}" if xem else
+                                                                         " (do người khác nộp)") + ". Không lưu lần hai."})
+        except nhan_tep.TuChoi as e:
+            ket_qua.append({"ten": ten, "loai": "tu_choi", "noi": str(e)})
+        except Exception as e:
+            ket_qua.append({"ten": ten, "loai": "tu_choi", "noi": f"Không tải được: {type(e).__name__}"})
+
+    for t in tep:
+        if not t.filename:
+            continue
+        du_lieu = await t.read(nhan_tep.CO_TOI_DA + 1)
+        ghi(t.filename, lambda: nhan_tep.luu(t.filename, du_lieu, toi, pham_vi))
+    for url in [d.strip() for d in link.splitlines() if d.strip()][:20]:
+        def tu_link(url=url):
+            ten, du_lieu = nhan_tep.tai_link(url)
+            return nhan_tep.luu(ten, du_lieu, toi, pham_vi, nguon="link", link=url[:1000])
+        ghi(url, tu_link)
+    if not ket_qua:
+        ket_qua.append({"ten": "", "loai": "tu_choi", "noi": "Chưa chọn tệp hoặc dán đường link nào."})
+    return trang(request, "nop_ho_so.html", ket_qua=ket_qua, nhan=nhan_tep.NHAN_CHO_NGUOI_DUNG)
+
+
+@app.get("/ho-so-cua-toi", response_class=HTMLResponse)
+def ho_so_cua_toi(request: Request):
+    toi = yeu_cau(request, "nop_ho_so")
+    ds = kho_db.cua_nguoi(toi["id"])
+    dang_cho = any(h["trang_thai"] in ("cho_nap", "dang_nap") for h in ds)
+    return trang(request, "ho_so_cua_toi.html", ds=ds, dang_cho=dang_cho)
+
+
+@app.get("/ho-so/{ho_so_id}", response_class=HTMLResponse)
+def ho_so_chi_tiet(request: Request, ho_so_id: int, bao: str = "", loi: str = ""):
+    toi = yeu_cau(request, "nop_ho_so")
+    h = can_ho_so(toi, ho_so_id)
+    return trang(request, "ho_so.html", h=h, sua=duoc_sua(toi, h), so_o=kho_db.so_o_bang(ho_so_id),
+                 vai_o=kho_db.vai_o_bang(ho_so_id), nhat_ky=kho_db.nhat_ky_cua(ho_so_id),
+                 bao="Đã lưu. Tên tệp trong kho đã được đặt lại." if bao == "sua" else None, loi=loi or None)
+
+
+@app.post("/ho-so/{ho_so_id}/sua")
+def ho_so_sua(request: Request, ho_so_id: int, so_hieu: str = Form(""), tieu_de: str = Form(...),
+              nam_hoc: str = Form(""), pham_vi: str = Form("rieng")):
+    import re as _re
+    toi = yeu_cau(request, "nop_ho_so")
+    h = can_ho_so(toi, ho_so_id, sua=True)
+    so_hieu, tieu_de, nam_hoc = so_hieu.strip().replace(" ", ""), " ".join(tieu_de.split())[:250], nam_hoc.strip()
+    loi = None
+    if not tieu_de:
+        loi = "Cần ghi tiêu đề."
+    elif so_hieu and not _re.fullmatch(r"\d{1,5}[a-z]?/[\w/-]{1,40}", so_hieu):
+        loi = "Số hiệu viết dạng 460/KH-ĐĐ."
+    elif nam_hoc and not (_re.fullmatch(r"\d{4}-\d{4}", nam_hoc) and int(nam_hoc[5:]) == int(nam_hoc[:4]) + 1):
+        loi = "Năm học viết dạng 2025-2026."
+    if loi:
+        from urllib.parse import quote
+        return RedirectResponse(f"/ho-so/{ho_so_id}?loi={quote(loi)}", status_code=303)
+    kho_nap.sua_tay(ho_so_id, so_hieu, tieu_de, nam_hoc)
+    if pham_vi in kho_db.PHAM_VI and pham_vi != h["pham_vi"]:
+        kho_db.cap_nhat(ho_so_id, pham_vi=pham_vi)
+    kho_db.ghi_thao_tac(toi, "sua", ho_so_id, f"{so_hieu} {tieu_de} · {nam_hoc} · {pham_vi}")
+    return RedirectResponse(f"/ho-so/{ho_so_id}?bao=sua", status_code=303)
+
+
+@app.get("/ho-so/{ho_so_id}/tai")
+def ho_so_tai(request: Request, ho_so_id: int):
+    toi = yeu_cau(request, "nop_ho_so")
+    h = can_ho_so(toi, ho_so_id)
+    p = kho_db.duong_dan_that(h["duong_dan"])
+    if not os.path.isfile(p):
+        raise HTTPException(404, "Không thấy tệp gốc")
+    kho_db.ghi_thao_tac(toi, "tai", ho_so_id)
+    return FileResponse(p, filename=(h["ten_luu"] or os.path.splitext(h["ten_goc"])[0]) + h["duoi"])

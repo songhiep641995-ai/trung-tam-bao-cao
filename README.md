@@ -14,6 +14,12 @@ Website không tự viết báo cáo: nó đưa việc cho **Hermes Agent** (qua
 - `thu-nghiem/chay_thu.py` – kịch bản kiểm tra đủ 5 màn hình (20 bước)
 - `thu-nghiem/chay_thu_gd1.py` – kiểm tra tài khoản và phân quyền (30 bước)
 - `app/phan_quyen.py` – vai trò nào được làm việc gì
+- `app/kho/` – kho hồ sơ: `nhan_tep` (nhận tệp/link, chặn tệp lạ, bỏ trùng), `lay_chu` (đọc Word, Excel, PowerPoint, PDF, web),
+  `dat_ten` (đọc số hiệu, ngày, năm học, trích yếu; đặt tên `460-KH-ĐĐ Ke-hoach-...`), `chia_doan`, `csdl` (kho.db + chỉ mục FTS5), `nap`
+- `app/tho_nap.py` – thợ nạp chạy ngầm, lần lượt nạp từng hồ sơ
+- `thu-nghiem/tao_ho_so_mau.py`, `thu-nghiem/chay_thu_gd2.py` – bộ hồ sơ mẫu và kiểm tra nộp hồ sơ (31 bước)
+
+Kho hồ sơ lưu ở `/data/kho/` (`kho.db`, `moi/` tệp chờ nạp, `goc/<năm học>/<loại>/` bản gốc đã đặt tên).
 
 ## Biến môi trường
 | Biến | Ý nghĩa |

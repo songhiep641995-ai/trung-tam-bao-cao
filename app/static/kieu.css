@@ -36,7 +36,7 @@ b.cam { color:var(--cam); } b.xanh { color:var(--xanh); } b.luc { color:var(--lu
 .hep { max-width:400px; margin:12vh auto; }
 label { display:block; margin:12px 0; font-weight:500; }
 label.dong { display:flex; gap:8px; align-items:flex-start; font-weight:400; }
-input:not([type=checkbox]), textarea { display:block; width:100%; margin-top:4px; padding:10px 12px; border:1px solid #d1d5db; border-radius:10px; font:inherit; background:#fff; }
+input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea { display:block; width:100%; margin-top:4px; padding:10px 12px; border:1px solid #d1d5db; border-radius:10px; font:inherit; background:#fff; }
 button { font:inherit; padding:10px 16px; min-height:44px; border-radius:10px; border:1px solid #d1d5db; background:#fff; cursor:pointer; }
 button.chinh { background:var(--xanh); color:#fff; border-color:var(--xanh); font-weight:600; }
 button.duyet { background:var(--luc); color:#fff; border-color:var(--luc); font-weight:600; padding:10px 22px; }
@@ -103,3 +103,18 @@ select { display:block; width:100%; margin-top:4px; padding:10px 12px; border:1p
 .dong-form input, .dong-form select { width:auto; flex:1 1 90px; margin:0; min-width:0; }
 .bang form { margin:0; }
 tr.da-khoa td { color:#9ca3af; }
+/* GĐ2: nộp hồ sơ */
+.vung-tha { display:flex; flex-direction:column; gap:8px; align-items:center; text-align:center; border:2px dashed #93c5fd; border-radius:14px; padding:28px 16px; background:#f8fbff; cursor:pointer; font-weight:400; }
+.vung-tha.dang-tha { background:#eff6ff; border-color:var(--xanh); }
+.vung-tha input[type=file] { max-width:100%; border:0; background:transparent; }
+fieldset.pham-vi { border:1px solid var(--vien); border-radius:10px; padding:6px 14px; margin:12px 0; }
+fieldset.pham-vi label { margin:6px 0; }
+.ket-qua-nop { padding-left:0; list-style:none; } .ket-qua-nop li { margin:8px 0; }
+.nhan.tt-xong { background:#ecfdf5; color:var(--luc); }
+.nhan.tt-cho_nap, .nhan.tt-dang_nap { background:#fffbeb; color:#b45309; }
+.nhan.tt-cho_ocr { background:#eff6ff; color:#1d4ed8; }
+.nhan.tt-loi { background:#fff7ed; color:var(--cam); }
+.hai-cot { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap:16px; align-items:start; }
+.thong-tin th { width:38%; }
+pre.mo-dau { white-space:pre-wrap; background:#fff; border:1px solid var(--vien); border-radius:14px; padding:14px 18px; font:inherit; font-size:14px; }
+button:disabled { opacity:.6; cursor:wait; }

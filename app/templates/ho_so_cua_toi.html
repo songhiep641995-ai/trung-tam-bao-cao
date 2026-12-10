@@ -1,0 +1,20 @@
+{% extends "nen.html" %}{% block tieu_de %}Hồ sơ của tôi{% endblock %}
+{% block noi_dung %}
+{% if dang_cho %}<meta http-equiv="refresh" content="5">{% endif %}
+<div class="dau-trang">
+  <div><h1>Hồ sơ của tôi</h1><span class="mo">{{ ds|length }} hồ sơ{% if dang_cho %} · đang nạp, trang tự cập nhật mỗi 5 giây{% endif %}</span></div>
+  <a class="nut-lien" href="/nop-ho-so">+ Nộp hồ sơ</a>
+</div>
+{% if not ds %}<p class="mo">Chưa nộp hồ sơ nào.</p>{% else %}
+<div class="cuon"><table class="bang">
+<tr><th>Tên trong kho</th><th>Năm học</th><th>Tệp gốc</th><th>Nộp lúc</th><th>Ai xem</th><th>Trạng thái</th></tr>
+{% for h in ds %}
+<tr><td><a href="/ho-so/{{ h.id }}">{{ h.ten_hien_thi or h.ten_goc }}</a>{% if h.ghi_chu %}<br><small class="mo">{{ h.ghi_chu }}</small>{% endif %}</td>
+  <td>{{ h.nam_hoc or "" }}</td>
+  <td><small>{{ h.ten_goc }}</small><br><small class="mo">{{ h.co_byte|co }}</small></td>
+  <td>{{ h.nap_luc|gio }}</td>
+  <td>{{ "Chung" if h.pham_vi == "chung" else "Riêng" }}</td>
+  <td><span class="nhan tt-{{ h.trang_thai }}">{{ TT_HO_SO[h.trang_thai] }}</span></td></tr>
+{% endfor %}
+</table></div>{% endif %}
+{% endblock %}

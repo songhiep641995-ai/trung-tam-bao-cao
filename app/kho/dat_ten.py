@@ -1,0 +1,148 @@
+"""Khâu 5 – đọc thông tin văn bản và đặt tên. Chỉ dùng quy tắc, không gọi AI.
+
+Văn bản hành chính theo Nghị định 30/2020/NĐ-CP có các phần cố định:
+  "Số: 460/KH-ĐĐ"                         -> số hiệu, loại (KH), cơ quan (ĐĐ)
+  "Hà Nội, ngày 15 tháng 10 năm 2026"     -> ngày
+  "KẾ HOẠCH" + dòng trích yếu bên dưới   -> tiêu đề
+  "năm học 2026-2027"                     -> năm học
+Không đọc được thì lấy từ tên tệp gốc (nhiều trường đã đặt tên kiểu "460-KH-ĐĐ Ke-hoach-...").
+
+Tên lưu:     460-KH-ĐĐ Ke-hoach-to-chuc-Ngay-hoi-doc-sach-nam-hoc-2026-2027
+Tên hiển thị: 460/KH-ĐĐ Kế hoạch tổ chức Ngày hội đọc sách năm học 2026-2027
+"""
+import os
+import re
+
+from .chu import bo_dau, chuan, slug
+
+LOAI_VAN_BAN = {
+    "KẾ HOẠCH": "KH", "BÁO CÁO": "BC", "QUYẾT ĐỊNH": "QĐ", "THÔNG BÁO": "TB", "TỜ TRÌNH": "TTr",
+    "BIÊN BẢN": "BB", "HƯỚNG DẪN": "HD", "CHƯƠNG TRÌNH": "CTr", "ĐỀ ÁN": "ĐA", "PHƯƠNG ÁN": "PA",
+    "QUY CHẾ": "QC", "QUY ĐỊNH": "QyĐ", "GIẤY MỜI": "GM", "DANH SÁCH": "DS", "NGHỊ QUYẾT": "NQ",
+    "THÔNG TƯ": "TT", "CÔNG VĂN": "CV", "GIẤY GIỚI THIỆU": "GGT", "BẢN CAM KẾT": "CK", "KẾT LUẬN": "KL",
+    "THƯ MỤC": "TM", "PHIẾU": "PH", "BẢN TỰ ĐÁNH GIÁ": "TĐG", "BÁO CÁO TỰ ĐÁNH GIÁ": "BC",
+}
+_LOAI_SAP = sorted(LOAI_VAN_BAN, key=len, reverse=True)
+
+HOA = "A-ZĐÀ-Ỹ"   # gồm chữ hoa có dấu
+RE_SO_HIEU = re.compile(
+    rf"S[ốô]\s*(?:hiệu)?\s*[:.]?\s*(\d{{1,5}}[a-z]?)\s*/\s*((?:\d{{4}}\s*/\s*)?[{HOA}][{HOA}a-zđ]{{0,7}}(?:\s*-\s*[{HOA}0-9][{HOA}0-9a-zđ]{{0,14}}){{0,3}})")
+RE_SO_HIEU_TEN_TEP = re.compile(rf"^(\d{{1,5}})\s*[-_/]\s*([{HOA}][{HOA}a-z]{{0,7}})\s*[-_]\s*([{HOA}0-9]{{1,15}})(?=[\s_.-]|$)")
+RE_NGAY = re.compile(r"ngày\s+(\d{1,2})\s+tháng\s+(\d{1,2})\s+năm\s+(\d{4})", re.I)
+RE_NAM_HOC = re.compile(r"năm\s*học\s*:?\s*(\d{4})\s*[-–—/]\s*(\d{4})", re.I)
+RE_NAM_HOC_KHONG_DAU = re.compile(r"(?<!\d)(20\d\d)\s*[-–_]\s*(20\d\d)(?!\d)")
+BO_QUA_SAU_TIEU_DE = re.compile(r"^(Căn cứ|Thực hiện|Kính gửi|Phần|Điều|[IVX]+\.|\d+[.)]|[-–•*+]|Số\b|Hà Nội|TRƯỜNG|UBND)", re.I)
+
+
+def _cau(s: str) -> str:
+    """'TỔ CHỨC NGÀY HỘI' -> 'Tổ chức ngày hội' (chữ đầu hoa, còn lại thường) khi cả dòng viết hoa."""
+    if s and s.upper() == s:
+        s = s.lower()
+    return s[:1].upper() + s[1:] if s else s
+
+
+def _hop_le_nam_hoc(a: str, b: str) -> str | None:
+    return f"{a}-{b}" if int(b) == int(a) + 1 else None
+
+
+def doc(chu: str, ten_goc: str, goi_y: str = "") -> dict:
+    """Đọc số hiệu, loại, cơ quan, ngày, năm học, tiêu đề từ chữ của văn bản.
+    Tiêu đề lấy theo thứ tự: dòng loại văn bản + trích yếu (NĐ30) → gợi ý của tệp (tiêu đề trang web,
+    trang chiếu đầu, tên bảng Excel) → tên tệp gốc."""
+    dau = chu[:4000]
+    goc_ten = os.path.splitext(ten_goc)[0]
+    kq = {"so_hieu": None, "loai": None, "co_quan": None, "ngay": None, "nam_hoc": None, "tieu_de": None}
+
+    m = RE_SO_HIEU.search(dau)
+    if m:
+        ky_hieu = re.sub(r"\s+", "", m.group(2))
+        kq["so_hieu"] = f"{m.group(1)}/{ky_hieu}"
+        phan = [p for p in ky_hieu.split("/") if not p.isdigit()][-1].split("-")
+        kq["loai"], kq["co_quan"] = phan[0], "-".join(phan[1:]) or None
+    else:
+        m = RE_SO_HIEU_TEN_TEP.match(goc_ten.strip())
+        if m:
+            kq["so_hieu"] = f"{m.group(1)}/{m.group(2)}-{m.group(3)}"
+            kq["loai"], kq["co_quan"] = m.group(2), m.group(3)
+
+    m = RE_NGAY.search(dau)
+    if m:
+        d, th, n = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if 1 <= d <= 31 and 1 <= th <= 12 and 1990 <= n <= 2100:
+            kq["ngay"] = f"{n:04d}-{th:02d}-{d:02d}"
+
+    tieu_de, loai_doc = _tim_tieu_de(chu)
+    if loai_doc == "CÔNG VĂN":
+        kq["loai"] = "CV"          # số hiệu công văn ghi tên đơn vị (102/THĐĐ-VP), không ghi loại
+    elif loai_doc and not kq["loai"]:
+        kq["loai"] = LOAI_VAN_BAN[loai_doc]
+    if not tieu_de and goi_y:
+        tieu_de = _cau(chuan(goi_y))
+    if not tieu_de:
+        tieu_de = _tieu_de_tu_ten_tep(goc_ten)
+    kq["tieu_de"] = tieu_de
+
+    for nguon in (tieu_de or "", dau):
+        m = RE_NAM_HOC.search(nguon)
+        if m and _hop_le_nam_hoc(m.group(1), m.group(2)):
+            kq["nam_hoc"] = _hop_le_nam_hoc(m.group(1), m.group(2))
+            break
+    if not kq["nam_hoc"]:
+        m = RE_NAM_HOC_KHONG_DAU.search(goc_ten)
+        if m and _hop_le_nam_hoc(m.group(1), m.group(2)):
+            kq["nam_hoc"] = _hop_le_nam_hoc(m.group(1), m.group(2))
+    if not kq["nam_hoc"] and kq["ngay"]:
+        n, th = int(kq["ngay"][:4]), int(kq["ngay"][5:7])
+        kq["nam_hoc"] = f"{n}-{n + 1}" if th >= 8 else f"{n - 1}-{n}"   # năm học bắt đầu tháng 8, 9
+    return kq
+
+
+def _tim_tieu_de(chu: str) -> tuple[str | None, str | None]:
+    dong = [chuan(d) for d in chu.splitlines()[:80]]
+    for i, d in enumerate(dong):
+        if not d or len(d) > 200:
+            continue
+        # Công văn: "V/v ..."
+        m = re.match(r"^V/v[:.]?\s*(.+)", d)
+        if m:
+            return "Công văn V/v " + m.group(1).strip(), "CÔNG VĂN"
+        hoa = d.upper() == d
+        loai = next((l for l in _LOAI_SAP if d.upper().startswith(l) and (hoa or d == l)), None)
+        if not loai or not hoa:
+            continue
+        phan_sau_loai = d[len(loai):].strip(" :.-–")
+        tiep = []
+        for d2 in dong[i + 1:i + 4]:
+            if not d2 or BO_QUA_SAU_TIEU_DE.match(d2) or d2.startswith("(") or len(d2) > 200:
+                break
+            tiep.append(d2)
+        trich_yeu = " ".join(([phan_sau_loai] if phan_sau_loai else []) + tiep).strip()
+        if not trich_yeu:
+            return _cau(loai), loai
+        trich_yeu = trich_yeu.lower() if trich_yeu.upper() == trich_yeu else trich_yeu[:1].lower() + trich_yeu[1:]
+        return f"{_cau(loai)} {trich_yeu}", loai
+    return None, None
+
+
+def _tieu_de_tu_ten_tep(goc_ten: str) -> str:
+    t = RE_SO_HIEU_TEN_TEP.sub("", goc_ten.strip()).strip(" -_")
+    t = re.sub(r"(?<!\d)[-_]+|[-_]+(?!\d)", " ", t)   # giữ gạch nối giữa hai số (2026-2027)
+    t = chuan(t)
+    return t[:1].upper() + t[1:] if t else goc_ten
+
+
+def dat_ten(thong_tin: dict) -> tuple[str, str]:
+    """Trả về (tên hiển thị, tên lưu không đuôi)."""
+    so_hieu, tieu_de = thong_tin.get("so_hieu"), (thong_tin.get("tieu_de") or "Hồ sơ").strip()
+    hien_thi = f"{so_hieu} {tieu_de}" if so_hieu else tieu_de
+    luu = slug(tieu_de)
+    if so_hieu:
+        luu = f"{so_hieu.replace('/', '-')} {luu}"
+    return hien_thi[:300], luu
+
+
+def thu_muc_luu(thong_tin: dict) -> str:
+    """Thư mục con trong /data/kho/goc: <năm học>/<loại>."""
+    nam_hoc = thong_tin.get("nam_hoc") or "chua-ro-nam-hoc"
+    loai = slug(bo_dau(thong_tin.get("loai") or "khac"), 20)
+    return f"{nam_hoc}/{loai}"

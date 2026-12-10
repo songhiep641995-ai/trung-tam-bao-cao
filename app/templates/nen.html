@@ -15,6 +15,11 @@
   <div class="ten-web">Đống Đa<small>Trung tâm báo cáo</small></div>
   <nav>
     {{ muc("/", "Tổng quan") }}
+    {% if co_quyen(toi, "nop_ho_so") %}
+    <span class="nhom-menu">Kho hồ sơ</span>
+    {{ muc("/nop-ho-so", "Nộp hồ sơ") }}
+    {{ muc("/ho-so-cua-toi", "Hồ sơ của tôi") }}
+    {% endif %}
     {% if co_quyen(toi, "bao_cao") %}
     <span class="nhom-menu">Lập báo cáo</span>
     {{ muc("/giao-viec", "Giao việc") }}

@@ -2,9 +2,9 @@
 {% block noi_dung %}
 <h1>Chào {{ toi.ho_ten }}</h1>
 <p class="mo">{{ ten_vai_tro(toi.vai_tro) }}{% if toi.to_chuyen_mon %} · {{ toi.to_chuyen_mon }}{% endif %}</p>
-<div class="hop">
-  <p><b>Kho hồ sơ của trường đang được xây dựng.</b></p>
-  <p>Sắp tới, ở đây anh/chị sẽ nộp hồ sơ (Word, Excel, PDF, ảnh), xem lại các hồ sơ mình đã nộp, và hỏi kho bằng lời,
-  ví dụ "Báo cáo sơ kết thư viện 2025-2026".</p>
+<div class="luoi-viec">
+  <a class="the viec" href="/nop-ho-so"><b>Nộp hồ sơ</b><span class="mo">Kéo thả tệp Word, Excel, PowerPoint, PDF, ảnh, hoặc dán đường link. Kho tự đọc số hiệu và đặt tên.</span></a>
+  <a class="the viec" href="/ho-so-cua-toi"><b>Hồ sơ của tôi</b><span class="mo">Xem các hồ sơ đã nộp, sửa tên khi kho đọc sai, tải bản gốc.</span></a>
 </div>
+<p class="mo" style="margin-top:20px">Sắp có: hỏi kho bằng lời, ví dụ "Báo cáo sơ kết thư viện 2025-2026".</p>
 {% endblock %}
