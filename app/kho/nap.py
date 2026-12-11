@@ -6,7 +6,7 @@ import os
 import shutil
 import traceback
 
-from . import chia_doan, csdl, dat_ten, lay_chu
+from . import chia_doan, csdl, dat_ten, lay_chu, ocr
 
 
 def _cho_trong(thu_muc_tuong_doi: str, ten_luu: str, duoi: str, bo_qua: str | None = None) -> str:
@@ -36,6 +36,23 @@ def nap_mot(ho_so_id: int):
     khau = "lấy chữ"
     try:
         kq = lay_chu.lay(csdl.duong_dan_that(h["duong_dan"]), h["duoi"])
+        da_ocr = False
+        if kq.can_ocr and ocr.co_ocr():
+            khau = "đọc ảnh (OCR)"
+            p = csdl.duong_dan_that(h["duong_dan"])
+            da_ocr = True
+            try:
+                if h["duoi"] == ".pdf":
+                    them = ocr.doc_pdf(p, {so for so, _ in kq.trang})
+                    kq.trang = sorted(kq.trang + them, key=lambda x: x[0] or 0)
+                else:
+                    kq.trang = ocr.doc_anh(p)
+                    kq.so_trang = 1
+                kq.ghi_chu = ("Chữ đọc từ ảnh bằng OCR, có thể sai vài chữ." if len(kq.chu) >= 30
+                              else "Đã thử đọc ảnh bằng OCR nhưng gần như không thấy chữ.")
+            except Exception as e:   # ảnh hỏng, định dạng lạ: vẫn giữ bản gốc trong kho, chỉ không có chữ
+                traceback.print_exc()
+                kq.ghi_chu = f"Không đọc được chữ trong ảnh ({type(e).__name__}). Bản gốc vẫn lưu, tìm theo tên tệp."
         khau = "đặt tên"
         if h["da_sua_tay"]:
             thong_tin = {k: h[k] for k in ("so_hieu", "loai", "co_quan", "ngay", "nam_hoc", "tieu_de")}
@@ -44,7 +61,7 @@ def nap_mot(ho_so_id: int):
         hien_thi, ten_luu, duong_dan = _chuyen(h, thong_tin)
         khau = "ghi chỉ mục"
         doan = chia_doan.chia(kq.trang)
-        trang_thai = "cho_ocr" if kq.can_ocr and len(kq.chu) < 200 else "xong"
+        trang_thai = "cho_ocr" if kq.can_ocr and not da_ocr and len(kq.chu) < 200 else "xong"
         csdl.ghi_chi_muc(
             ho_so_id, doan, kq.o, **thong_tin, ten_hien_thi=hien_thi, ten_luu=ten_luu, duong_dan=duong_dan,
             mo_dau=kq.chu[:600], so_trang=kq.so_trang or None, so_doan=len(doan), so_ky_tu=len(kq.chu),

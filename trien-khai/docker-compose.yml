@@ -23,7 +23,7 @@ services:
     command:
     - python
     - -c
-    - import urllib.request,tarfile,io,subprocess,os,sys;u='https://codeload.github.com/songhiep641995-ai/trung-tam-bao-cao/tar.gz/refs/heads/main';tarfile.open(fileobj=io.BytesIO(urllib.request.urlopen(u).read())).extractall('/srv');os.chdir('/srv/trung-tam-bao-cao-main');subprocess.check_call([sys.executable,'-m','pip','install','-q','-r','requirements.txt']);os.execvp('uvicorn',['uvicorn','app.main:app','--host','0.0.0.0','--port','8000','--proxy-headers','--forwarded-allow-ips','*'])
+    - import urllib.request,tarfile,io,subprocess,os,sys;u='https://codeload.github.com/songhiep641995-ai/trung-tam-bao-cao/tar.gz/refs/heads/main';tarfile.open(fileobj=io.BytesIO(urllib.request.urlopen(u).read())).extractall('/srv');import shutil;shutil.which('tesseract') or subprocess.call('apt-get update -qq && apt-get install -y -qq tesseract-ocr tesseract-ocr-vie >/dev/null',shell=True);os.chdir('/srv/trung-tam-bao-cao-main');subprocess.check_call([sys.executable,'-m','pip','install','-q','-r','requirements.txt']);os.execvp('uvicorn',['uvicorn','app.main:app','--host','0.0.0.0','--port','8000','--proxy-headers','--forwarded-allow-ips','*'])
     restart: unless-stopped
     depends_on:
     - hermes-agent
@@ -38,6 +38,10 @@ services:
     - HERMES_API_KEY=${API_SERVER_KEY}
     - HERMES_THU_MUC_VIEC=/opt/data/viec
     - KHOA_PHIEN=${KHOA_PHIEN}
+    - KHOA_HS=${KHOA_HS:-}
+    - KHO_API_KHOA=${KHO_API_KHOA:-}
+    - DRIVE_TAI_KHOAN_DV=${DRIVE_TAI_KHOAN_DV:-}
+    - DRIVE_THU_MUC_ID=${DRIVE_THU_MUC_ID:-}
     - THU_MUC_DU_LIEU=/data
     - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
     - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}

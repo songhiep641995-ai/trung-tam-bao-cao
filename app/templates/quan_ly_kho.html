@@ -3,9 +3,13 @@
 <div class="dau-trang">
   <div><h1>Quản lý kho hồ sơ</h1>
   <span class="mo">{{ dem.tong }} hồ sơ toàn trường · {{ dem.moi_tuan }} mới trong 7 ngày · {{ dem.an }} đang ẩn{% if dem.loi %} · <a href="/quan-ly-kho?trang_thai=loi">{{ dem.loi }} bị lỗi</a>{% endif %}</span></div>
-  <div class="nut"><a class="nut-lien" href="/nop-ho-so">+ Nộp hồ sơ</a></div>
+  <div class="nut"><a class="nut-lien" href="/nop-ho-so">+ Nộp hồ sơ</a>
+    <form method="post" action="/quan-ly-kho/drive" style="display:inline">
+      <button id="nut-drive" {% if not drive_da_cai or drive.dang_chay %}disabled{% endif %}
+        title="{% if not drive_da_cai %}Chưa cài Drive trên máy chủ{% else %}Lấy tệp mới từ thư mục Drive{% endif %}">⟳ Cập nhật từ Drive</button></form></div>
 </div>
 {% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
+{% if drive.thong_bao %}<p class="mo" id="drive-tt">Drive: {{ drive.thong_bao }}{% if drive.loi %} ({{ drive.loi[:3]|join("; ") }}){% endif %}</p>{% endif %}
 
 <form method="get" class="hop bo-loc">
   <div class="hang-tim">

@@ -184,7 +184,7 @@ mark { background:#fef08a; color:inherit; padding:0 1px; border-radius:3px; }
 .the-hs .nut2 a { font-size:12.5px; padding:4px 10px; border-radius:8px; border:1px solid #d1d5db; color:#374151; text-decoration:none; }
 .the-hs .nut2 a.chinh { background:var(--xanh); border-color:var(--xanh); color:#fff; }
 .tn ul { margin:4px 0; padding-left:18px; font-size:13px; }
-.tn ul li { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:300px; }
+.tn ul li { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
 .xn { font-size:12.5px; color:var(--luc); } .xn.cam { color:#b45309; } .xn.xam { color:var(--mo); }
 .goi-y-bb { display:flex; flex-wrap:wrap; gap:6px; }
 .goi-y-bb button { background:#fff; border:1px solid #ddd6fe; color:#6d28d9; border-radius:99px; padding:6px 12px; font:13px inherit; font-family:inherit; cursor:pointer; }
@@ -196,3 +196,9 @@ mark { background:#fef08a; color:inherit; padding:0 1px; border-radius:3px; }
 .cham i:nth-child(2) { animation-delay:.15s; } .cham i:nth-child(3) { animation-delay:.3s; }
 @keyframes cham { 50% { opacity:.3; } }
 @media (max-width:760px) { .bb { right:12px; bottom:12px; } .bb-nut { right:12px; bottom:12px; } }
+/* GĐ8: bảng số liệu trong Trợ lý số */
+.bang-so { width:100%; table-layout:fixed; border-collapse:collapse; background:#fff; border:1px solid var(--vien); border-radius:10px; margin:6px 0; }
+.bang-so td { padding:6px 10px; }
+.bang-so td.nam { color:var(--mo); font-size:13px; } .bang-so td.so { text-align:right; font-size:16px; }
+.bang-so tr.nguon td { padding-top:0; font-size:11.5px; border-bottom:1px solid var(--vien); }
+.bang-so tr.nguon a { color:var(--mo); display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }

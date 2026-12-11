@@ -34,6 +34,7 @@ from .kho import nap as kho_nap, nhan_tep
 from .kho import chu as kho_chu
 from .kho import tim as kho_tim
 from .kho import hoi as kho_hoi
+from .kho import che_ten, so_lieu as kho_so_lieu, dong_bo_drive
 from .hermes import BAY_BUOC
 
 THU_MUC = os.path.dirname(__file__)
@@ -62,7 +63,8 @@ mau.env.globals["TT_HO_SO"] = kho_db.TRANG_THAI
 mau.env.globals["PHAM_VI"] = kho_db.PHAM_VI
 mau.env.globals["TEN_THAO_TAC"] = {"nop": "nộp", "sua": "sửa thông tin", "tai": "tải về", "nap_loi": "lỗi khi nạp",
                                   "an": "ẩn", "hien": "hiện lại", "chung": "chuyển sang Chung",
-                                  "rieng": "chuyển sang Riêng", "xoa": "xóa khỏi kho"}
+                                  "rieng": "chuyển sang Riêng", "xoa": "xóa khỏi kho",
+                                  "ds_hs": "danh sách học sinh", "drive": "đồng bộ Drive"}
 mau.env.filters["co"] = lambda n: (f"{n / 1048576:.1f} MB" if n >= 1048576 else f"{max(1, round(n / 1024))} KB").replace(".", ",")
 from .kho.dat_ten import LOAI_VAN_BAN as _LOAI
 _TEN_LOAI = {}
@@ -642,9 +644,25 @@ def tro_ly_hoi(request: Request, q: str = ""):
                                              h["ten_nguoi_nop"], "Chung" if h["pham_vi"] == "chung" else "Riêng") if x),
                 "ly_do": ", ".join(u["ly_do"])}
     ds = [the(u) for u in kq["ung_vien"]]
+    if kho_so_lieu.la_cau_so_lieu(q) and phan_quyen.co_quyen(toi, "lay_so_lieu"):
+        # GĐ8: câu hỏi số liệu → bảng số theo năm học (chương trình đoán trước, AI xác nhận ở /tro-ly/so-lieu)
+        sl = kho_so_lieu.lay(q, toi, True, dung_ai=False)
+        if sl["hang"]:
+            return JSONResponse({"ket_luan": "so_lieu", "nk_id": kq["nk_id"], "ms": kq["ms"], "so": sl,
+                                 "chinh": [], "khac": ds[:3]})
     so_chinh = max(1, kq["so_chac"]) if kq["ket_luan"] == "co" else 1
     return JSONResponse({"ket_luan": kq["ket_luan"], "nk_id": kq["nk_id"], "ms": kq["ms"],
                          "chinh": ds[:min(so_chinh, 3)], "khac": ds[min(so_chinh, 3):]})
+
+
+@app.get("/tro-ly/so-lieu")
+def tro_ly_so_lieu(request: Request, q: str = ""):
+    """GĐ8: AI chọn chỗ có đúng con số; chương trình đọc số gốc + ghi nguồn."""
+    toi = yeu_cau(request, "lay_so_lieu")
+    q = q.strip()[:300]
+    if not q:
+        return JSONResponse({"trang_thai": "khong", "hang": []})
+    return JSONResponse(kho_so_lieu.lay(q, toi, True))
 
 
 @app.get("/hoi-kho/ai")
@@ -673,7 +691,8 @@ def quan_ly_kho(request: Request, trang_so: int = 1, bao: str = ""):
     chuoi_loc = urlencode({k: v for k, v in loc.items() if v})
     return trang(request, "quan_ly_kho.html", ds=ds, tong=tong, loc=loc, gtl=kho_db.gia_tri_loc(),
                  dem=kho_db.dem_tong_quan(), trang_so=max(trang_so, 1), so_trang=max(1, -(-tong // kho_db.TRANG_MOT_LAN)),
-                 chuoi_loc=chuoi_loc, hanh_dong=HANH_DONG_HANG_LOAT, bao=bao[:200] or None)
+                 chuoi_loc=chuoi_loc, hanh_dong=HANH_DONG_HANG_LOAT, bao=bao[:200] or None,
+                 drive=dong_bo_drive.TRANG_THAI, drive_da_cai=dong_bo_drive.da_cai())
 
 
 @app.post("/quan-ly-kho/hang-loat")
@@ -712,3 +731,90 @@ def nhat_ky(request: Request, hanh_dong: str = ""):
     if hanh_dong == "hoi":
         return trang(request, "nhat_ky.html", ds=[], ds_hoi=kho_tim.nhat_ky_hoi(300), hanh_dong=hanh_dong)
     return trang(request, "nhat_ky.html", ds=kho_db.nhat_ky_gan_day(300, hanh_dong.strip()), hanh_dong=hanh_dong)
+
+
+# ---------- GĐ7: danh sách học sinh để che tên trước khi gửi AI (chỉ quản trị) ----------
+
+def _trang_ds_hs(request, bao=None, loi=None, thu="", ket_qua_thu=None):
+    ds = che_ten.danh_sach()
+    mau = [{"ma": x["ma"], "ten": che_ten.an_ten(x["ten"]), "lop": x["lop"]} for x in ds[:8]]
+    return trang(request, "danh_sach_hs.html", so=len(ds), mau=mau, bao=bao, loi=loi, thu=thu, ket_qua_thu=ket_qua_thu,
+                 khoa_rieng=bool(os.environ.get("KHOA_HS")))
+
+
+@app.get("/danh-sach-hs", response_class=HTMLResponse)
+def danh_sach_hs(request: Request, bao: str = ""):
+    yeu_cau(request, "quan_ly_tai_khoan")
+    return _trang_ds_hs(request, bao=bao[:200] or None)
+
+
+@app.post("/danh-sach-hs")
+async def danh_sach_hs_nap(request: Request, tep: UploadFile = File(...)):
+    toi = yeu_cau(request, "quan_ly_tai_khoan")
+    du_lieu = await tep.read(20 * 1048576)
+    try:
+        so = che_ten.nap_danh_sach(du_lieu, tep.filename or "")
+    except Exception as e:  # tệp hỏng, sai cột...
+        return _trang_ds_hs(request, loi=f"Không nạp được: {e}")
+    kho_db.ghi_thao_tac(toi, "ds_hs", None, f"nạp {so} học sinh")
+    return RedirectResponse(f"/danh-sach-hs?bao={quote(f'Đã nạp {so} học sinh, lưu mã hóa.')}", status_code=303)
+
+
+@app.post("/danh-sach-hs/xoa")
+def danh_sach_hs_xoa(request: Request):
+    toi = yeu_cau(request, "quan_ly_tai_khoan")
+    che_ten.xoa_danh_sach()
+    kho_db.ghi_thao_tac(toi, "ds_hs", None, "xóa danh sách")
+    return RedirectResponse(f"/danh-sach-hs?bao={quote('Đã xóa danh sách học sinh.')}", status_code=303)
+
+
+@app.post("/danh-sach-hs/thu")
+def danh_sach_hs_thu(request: Request, chu: str = Form("")):
+    yeu_cau(request, "quan_ly_tai_khoan")
+    chu = chu[:2000]
+    return _trang_ds_hs(request, thu=chu, ket_qua_thu=che_ten.che(chu))
+
+
+# ---------- GĐ9: cập nhật từ Google Drive (BGH, quản trị) ----------
+
+@app.post("/quan-ly-kho/drive")
+def quan_ly_drive(request: Request):
+    toi = yeu_cau(request, "quan_ly_kho")
+    return RedirectResponse(f"/quan-ly-kho?bao={quote(dong_bo_drive.bat_dau(toi))}", status_code=303)
+
+
+@app.get("/quan-ly-kho/drive/trang-thai")
+def quan_ly_drive_tt(request: Request):
+    yeu_cau(request, "quan_ly_kho")
+    return JSONResponse(dong_bo_drive.TRANG_THAI)
+
+
+# ---------- GĐ9: cổng hỏi kho cho Hermes (kỹ năng ky-nang/kho-ho-so) ----------
+
+HERMES_TOI = {"id": 0, "ho_ten": "Hermes", "vai_tro": "bgh", "hoat_dong": 1, "to_chuyen_mon": ""}
+
+
+@app.get("/api/hoi")
+def api_hoi(request: Request, q: str = "", ai: int = 1):
+    """Hermes gọi: Authorization: Bearer <KHO_API_KHOA>. Trả kết quả gọn (tên hồ sơ, link tải, số liệu + nguồn)."""
+    khoa = os.environ.get("KHO_API_KHOA", "")
+    if not khoa or not secrets.compare_digest(request.headers.get("authorization", ""), f"Bearer {khoa}"):
+        raise HTTPException(401, "Sai hoặc thiếu khóa")
+    q = q.strip()[:300]
+    if not q:
+        raise HTTPException(400, "Thiếu câu hỏi q")
+    goc = str(request.base_url).rstrip("/")
+    if kho_so_lieu.la_cau_so_lieu(q):
+        sl = kho_so_lieu.lay(q, HERMES_TOI, True, dung_ai=bool(ai))
+        if sl["hang"]:
+            return JSONResponse({"loai": "so_lieu", "cau": q, **sl})
+    kq = kho_tim.hoi(q, HERMES_TOI, True)
+    ra = {"loai": "ho_so", "cau": q, "ket_luan": kq["ket_luan"],
+          "ho_so": [{"id": u["h"]["id"], "ten": u["h"]["ten_hien_thi"] or u["h"]["ten_goc"],
+                     "nam_hoc": u["h"]["nam_hoc"], "loai": kho_tim.TEN_LOAI.get(u["h"]["loai"], ""),
+                     "xem": f"{goc}/ho-so/{u['h']['id']}"} for u in kq["ung_vien"]]}
+    if ai and kq["ung_vien"]:
+        x = kho_hoi.xac_nhan(q, HERMES_TOI, True, kq["nk_id"])
+        if x.get("trang_thai") == "xong":
+            ra.update(ket_luan=x["ket_luan"], nhan_xet=x["nhan_xet"], dung=[d["id"] for d in x["dung"]])
+    return JSONResponse(ra)

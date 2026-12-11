@@ -1,0 +1,38 @@
+{% extends "nen.html" %}{% block tieu_de %}Danh sách học sinh{% endblock %}
+{% block noi_dung %}
+<h1>Danh sách học sinh</h1>
+<p class="mo">Dùng để <b>che tên học sinh</b> trước khi gửi bất cứ chữ nào cho AI: tên được thay bằng mã HS-0001…
+Danh sách lưu <b>mã hóa</b> trên máy chủ, khóa nằm ngoài mã nguồn.</p>
+{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
+{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+
+<div class="hop">
+  <p>Hiện có: <b id="so-hs">{{ so }}</b> học sinh.
+  {% if not khoa_rieng %}<br><small class="mo">Chưa đặt khóa riêng KHOA_HS trong .env, đang dùng khóa suy ra từ KHOA_PHIEN.</small>{% endif %}</p>
+  {% if mau %}
+  <table class="bang"><tr><th>Mã</th><th>Tên (che bớt)</th><th>Lớp</th></tr>
+  {% for x in mau %}<tr><td>{{ x.ma }}</td><td>{{ x.ten }}</td><td>{{ x.lop }}</td></tr>{% endfor %}
+  </table>
+  {% endif %}
+</div>
+
+<h2>Nạp danh sách (Excel .xlsx hoặc .csv, có cột "Họ và tên", nên có cột "Lớp")</h2>
+<form method="post" action="/danh-sach-hs" enctype="multipart/form-data" class="hop">
+  <input type="file" name="tep" accept=".xlsx,.csv" required>
+  <button class="chinh">Nạp (thay danh sách cũ)</button>
+</form>
+{% if so %}
+<form method="post" action="/danh-sach-hs/xoa" class="hop">
+  <button class="phu">Xóa danh sách</button>
+</form>
+{% endif %}
+
+<h2>Thử che tên</h2>
+<form method="post" action="/danh-sach-hs/thu" class="hop">
+  <textarea name="chu" rows="3" style="width:100%" placeholder="Dán một đoạn có tên học sinh…">{{ thu }}</textarea>
+  <button>Thử</button>
+</form>
+{% if ket_qua_thu is not none %}
+<div class="hop"><b>Chữ gửi cho AI:</b><pre id="ket-qua-thu" style="white-space:pre-wrap">{{ ket_qua_thu }}</pre></div>
+{% endif %}
+{% endblock %}

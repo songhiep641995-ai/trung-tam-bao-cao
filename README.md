@@ -86,3 +86,11 @@ THU_MUC_DU_LIEU=/tmp/web HERMES_THU_MUC_VIEC=/tmp/web/viec HERMES_URL=http://127
 cd /docker/hermes-agent-4ycr && curl -sL https://codeload.github.com/songhiep641995-ai/trung-tam-bao-cao/tar.gz/main \
   | tar xz -C /tmp && cp -r /tmp/trung-tam-bao-cao-main/ky-nang/lap-bao-cao-tu-mau data/skills/ && chmod -R a+rX data/skills/lap-bao-cao-tu-mau
 ```
+
+## GĐ6–9: cài thêm trên VPS (làm khi gộp)
+
+- **GĐ6 OCR**: web cần Tesseract tiếng Việt. Lệnh khởi động trong `trien-khai/docker-compose.yml` tự `apt-get install tesseract-ocr tesseract-ocr-vie` nếu chưa có (lần đầu thêm ~1 phút). Chép dòng `command` mới vào compose trên VPS rồi `docker compose up -d web`.
+- **GĐ7 che tên HS**: nên đặt `KHOA_HS` riêng trong `.env` (tạo bằng `python -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())"`, BGH giữ bản sao). Đổi khóa thì phải nạp lại danh sách ở trang *Danh sách HS*.
+- **GĐ8 lấy số liệu**: không cần cài thêm (quyền: BGH, quản trị).
+- **GĐ9 Drive**: xem đầu tệp `app/kho/dong_bo_drive.py` (tài khoản dịch vụ, chia sẻ thư mục, `DRIVE_TAI_KHOAN_DV`, `DRIVE_THU_MUC_ID`). Hermes: đặt `KHO_API_KHOA` trong `.env`, chép `ky-nang/kho-ho-so/` vào `data/skills/`.
+- Chạy thử: `thu-nghiem/chay_thu_gd6_9.py` (cách chạy ghi ở đầu tệp).
