@@ -35,6 +35,7 @@ from .kho import chu as kho_chu
 from .kho import tim as kho_tim
 from .kho import hoi as kho_hoi
 from .kho import che_ten, so_lieu as kho_so_lieu, dong_bo_drive
+from .kho import du_lieu_truong as dlt
 from .hermes import BAY_BUOC
 
 THU_MUC = os.path.dirname(__file__)
@@ -80,6 +81,7 @@ _lan_sai: dict[str, list[float]] = {}  # chống dò mật khẩu: tối đa 5 l
 def _bat_dau():
     db.khoi_tao()
     kho_db.khoi_tao()
+    dlt.khoi_tao()
     if os.environ.get("TAT_THO_LAM") != "1":
         tho_lam.khoi_dong()
     if os.environ.get("TAT_THO_NAP") != "1":
@@ -767,6 +769,32 @@ def danh_sach_hs_xoa(request: Request):
     che_ten.xoa_danh_sach()
     kho_db.ghi_thao_tac(toi, "ds_hs", None, "xóa danh sách cũ trên máy chủ")
     return RedirectResponse(f"/danh-sach-hs?bao={quote('Đã xóa danh sách cũ khỏi máy chủ.')}", status_code=303)
+
+
+# ---------- Dữ liệu trường: HS (chỉ mã + cột thống kê), giáo viên, lớp. Chưa có trên menu (chờ duyệt giao diện) ----------
+
+@app.post("/du-lieu-truong/nap")
+async def du_lieu_truong_nap(request: Request):
+    """Trình duyệt máy trường gửi JSON {bang, nam_hoc, dong:[...]} sau khi đã tách cột định danh."""
+    toi = yeu_cau(request, "quan_ly_kho")
+    try:
+        than = await request.json()
+        so = dlt.nap(str(than.get("bang", "")), str(than.get("nam_hoc", "")), than.get("dong"), toi["ho_ten"])
+    except dlt.LoiNap as e:
+        return JSONResponse({"ok": False, "loi": str(e)}, status_code=400)
+    except ValueError:
+        return JSONResponse({"ok": False, "loi": "Dữ liệu gửi lên không đọc được."}, status_code=400)
+    kho_db.ghi_thao_tac(toi, "du_lieu_truong", None, f"nạp {dlt.TEN_BANG[than['bang']]} {than['nam_hoc']}: {so} dòng")
+    return JSONResponse({"ok": True, "so_dong": so})
+
+
+@app.get("/du-lieu-truong/bang")
+def du_lieu_truong_bang(request: Request, bang: str, nam_hoc: str, trang_so: int = 1):
+    yeu_cau(request, "quan_ly_kho")
+    try:
+        return JSONResponse(dlt.danh_sach(bang, nam_hoc, trang_so))
+    except dlt.LoiNap as e:
+        return JSONResponse({"loi": str(e)}, status_code=400)
 
 
 # ---------- GĐ9: cập nhật từ Google Drive (BGH, quản trị) ----------
