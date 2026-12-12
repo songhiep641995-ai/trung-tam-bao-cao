@@ -35,6 +35,7 @@ from .kho import chu as kho_chu
 from .kho import tim as kho_tim
 from .kho import hoi as kho_hoi
 from .kho import che_ten, so_lieu as kho_so_lieu, dong_bo_drive
+from .kho import du_lieu_truong as dlt, hoi_du_lieu
 from .hermes import BAY_BUOC
 
 THU_MUC = os.path.dirname(__file__)
@@ -64,7 +65,8 @@ mau.env.globals["PHAM_VI"] = kho_db.PHAM_VI
 mau.env.globals["TEN_THAO_TAC"] = {"nop": "nộp", "sua": "sửa thông tin", "tai": "tải về", "nap_loi": "lỗi khi nạp",
                                   "an": "ẩn", "hien": "hiện lại", "chung": "chuyển sang Chung",
                                   "rieng": "chuyển sang Riêng", "xoa": "xóa khỏi kho",
-                                  "ds_hs": "danh sách học sinh", "drive": "đồng bộ Drive"}
+                                  "ds_hs": "danh sách học sinh", "drive": "đồng bộ Drive",
+                                  "du_lieu_truong": "dữ liệu trường"}
 mau.env.filters["co"] = lambda n: (f"{n / 1048576:.1f} MB" if n >= 1048576 else f"{max(1, round(n / 1024))} KB").replace(".", ",")
 from .kho.dat_ten import LOAI_VAN_BAN as _LOAI
 _TEN_LOAI = {}
@@ -80,6 +82,7 @@ _lan_sai: dict[str, list[float]] = {}  # chống dò mật khẩu: tối đa 5 l
 def _bat_dau():
     db.khoi_tao()
     kho_db.khoi_tao()
+    dlt.khoi_tao()
     if os.environ.get("TAT_THO_LAM") != "1":
         tho_lam.khoi_dong()
     if os.environ.get("TAT_THO_NAP") != "1":
@@ -637,6 +640,10 @@ def tro_ly_hoi(request: Request, q: str = ""):
     q = q.strip()[:300]
     if not q:
         return JSONResponse({"ket_luan": "trong"})
+    # Dữ liệu trường (HS, GV, lớp): chương trình đếm, dưới 1 giây; câu khó thì JS gọi tiếp /tro-ly/du-lieu (AI)
+    dl = hoi_du_lieu.tra_loi(q, phan_quyen.co_quyen(toi, "lay_so_lieu"))
+    if dl and dl["trang_thai"] in ("xong", "can_ai"):
+        return JSONResponse({"ket_luan": "du_lieu", "dl": dl})
     kq = kho_tim.hoi(q, toi, phan_quyen.co_quyen(toi, "xem_toan_kho"))
 
     def the(u):
@@ -655,6 +662,24 @@ def tro_ly_hoi(request: Request, q: str = ""):
     so_chinh = max(1, kq["so_chac"]) if kq["ket_luan"] == "co" else 1
     return JSONResponse({"ket_luan": kq["ket_luan"], "nk_id": kq["nk_id"], "ms": kq["ms"],
                          "chinh": ds[:min(so_chinh, 3)], "khac": ds[min(so_chinh, 3):]})
+
+
+@app.get("/tro-ly/du-lieu")
+def tro_ly_du_lieu(request: Request, q: str = ""):
+    """Câu hỏi dữ liệu trường mà chương trình chưa hiểu chắc: AI dịch thành điều kiện lọc (không thấy dữ liệu)."""
+    toi = yeu_cau(request, "hoi_kho")
+    dl = hoi_du_lieu.tra_loi(q.strip()[:300], phan_quyen.co_quyen(toi, "lay_so_lieu"), dung_ai=True)
+    return JSONResponse(dl or {"trang_thai": "khong_hieu"})
+
+
+@app.get("/du-lieu-truong/ma")
+def du_lieu_truong_ma(request: Request, q: str = ""):
+    """Danh sách mã HS khớp câu hỏi (BGH, quản trị). Máy có bảng mã tự đổi mã thành tên."""
+    toi = yeu_cau(request, "lay_so_lieu")
+    dl = hoi_du_lieu.tra_loi(q.strip()[:300], True)
+    if not dl or dl["trang_thai"] != "xong" or dl["bang"] != "hoc_sinh":
+        return JSONResponse({"ma": []})
+    return JSONResponse({"ma": dlt.ma_hs(dl["nam_hoc"], dl["loc"])})
 
 
 @app.get("/tro-ly/so-lieu")
@@ -767,6 +792,45 @@ def danh_sach_hs_xoa(request: Request):
     che_ten.xoa_danh_sach()
     kho_db.ghi_thao_tac(toi, "ds_hs", None, "xóa danh sách cũ trên máy chủ")
     return RedirectResponse(f"/danh-sach-hs?bao={quote('Đã xóa danh sách cũ khỏi máy chủ.')}", status_code=303)
+
+
+# ---------- Dữ liệu trường: HS (chỉ mã + cột thống kê), giáo viên, lớp. Chưa có trên menu (chờ duyệt giao diện) ----------
+
+@app.get("/du-lieu-truong", response_class=HTMLResponse)
+def du_lieu_truong(request: Request, nam_hoc: str = ""):
+    yeu_cau(request, "quan_ly_kho")
+    cac_nam = dlt.cac_nam_hoc()
+    hien = hoi_du_lieu.nam_hoc_hien_tai()
+    for n in (hien, nam_hoc):
+        if n and dlt.NAM_HOC.match(n) and n not in cac_nam:
+            cac_nam.append(n)
+    cac_nam.sort(reverse=True)
+    nam_hoc = nam_hoc if dlt.NAM_HOC.match(nam_hoc or "") else (hien if hien in cac_nam else cac_nam[0])
+    return trang(request, "du_lieu_truong.html", nam_hoc=nam_hoc, cac_nam=cac_nam, tq=dlt.tong_quan(nam_hoc))
+
+
+@app.post("/du-lieu-truong/nap")
+async def du_lieu_truong_nap(request: Request):
+    """Trình duyệt máy trường gửi JSON {bang, nam_hoc, dong:[...]} sau khi đã tách cột định danh."""
+    toi = yeu_cau(request, "quan_ly_kho")
+    try:
+        than = await request.json()
+        so = dlt.nap(str(than.get("bang", "")), str(than.get("nam_hoc", "")), than.get("dong"), toi["ho_ten"])
+    except dlt.LoiNap as e:
+        return JSONResponse({"ok": False, "loi": str(e)}, status_code=400)
+    except ValueError:
+        return JSONResponse({"ok": False, "loi": "Dữ liệu gửi lên không đọc được."}, status_code=400)
+    kho_db.ghi_thao_tac(toi, "du_lieu_truong", None, f"nạp {dlt.TEN_BANG[than['bang']]} {than['nam_hoc']}: {so} dòng")
+    return JSONResponse({"ok": True, "so_dong": so})
+
+
+@app.get("/du-lieu-truong/bang")
+def du_lieu_truong_bang(request: Request, bang: str, nam_hoc: str, trang_so: int = 1):
+    yeu_cau(request, "quan_ly_kho")
+    try:
+        return JSONResponse(dlt.danh_sach(bang, nam_hoc, trang_so))
+    except dlt.LoiNap as e:
+        return JSONResponse({"loi": str(e)}, status_code=400)
 
 
 # ---------- GĐ9: cập nhật từ Google Drive (BGH, quản trị) ----------

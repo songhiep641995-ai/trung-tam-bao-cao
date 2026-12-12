@@ -59,11 +59,46 @@
     else d.append(tao('p', 'xn xam', sl.trang_thai === 'ai_ban' ? TEN + ' đang bận, số trên do chương trình tự tìm, chưa xác nhận.' : 'Số trên do chương trình tự tìm, chưa xác nhận.'));
     return d;
   }
+  // Dữ liệu trường: con số do chương trình đếm trong bảng HS/GV/lớp
+  function dlTraLoi(m) {
+    const dl = m.dl || m.kq.dl, d = tao('div', 'so-lieu');
+    if (m.dl_cho) { const p = tao('p', 'nho'); const c = tao('span', 'cham'); c.append(tao('i'), tao('i'), tao('i')); p.append(c, ' Đang hiểu câu hỏi…'); d.append(p); return d; }
+    if (dl.trang_thai === 'ai_ban') { d.append(tao('p', '', TEN + ' đang bận, thầy cô hỏi lại sau ít phút, hoặc hỏi gọn hơn (vd "lớp 3A có bao nhiêu em nữ").')); return d; }
+    if (dl.trang_thai === 'chua_nap') { d.append(tao('p', '', 'Chưa nạp danh sách ' + dl.bang.toLowerCase() + ' năm học ' + dl.nam_hoc + '.')); return d; }
+    if (dl.trang_thai !== 'xong') { d.append(tao('p', '', 'Em chưa hiểu câu này theo dữ liệu đang có' + (dl.ly_do ? ' (' + dl.ly_do + ')' : '') + '. Danh sách hiện chỉ có các cột đã nạp ở trang Dữ liệu trường.')); return d; }
+    const p = tao('p'); p.append(tao('b', '', dl.cau_tra_loi)); d.append(p);
+    dl.gvcn.forEach(g => d.append(tao('p', '', 'GVCN lớp ' + g.lop + ': ' + g.gvcn)));
+    if (dl.nhom.length) {
+      const t = tao('table', 'bang-so'), cot = dl.nhom_theo;
+      dl.nhom.forEach(h => {
+        const tr = tao('tr');
+        tr.append(tao('td', 'nam', cot.map(c => h[c] || '(trống)').join(' · ')));
+        const so = tao('td', 'so'); so.append(tao('b', '', h.so == null ? 'dưới 5' : String(h.so))); tr.append(so); t.append(tr);
+      });
+      d.append(t);
+    }
+    if (dl.an) d.append(tao('p', 'nho', 'Nhóm dưới 5 em chỉ hiện "dưới 5" để không lộ em cụ thể; BGH xem được số đúng.'));
+    d.append(tao('p', 'nho', 'Nguồn: ' + dl.nguon + (dl.cach === 'ai' ? ' · ' + TEN + ' hiểu câu hỏi, chương trình đếm.' : '.')));
+    if (dl.xem_ma) {
+      const a = lk('#', 'Xem danh sách ' + dl.tong + ' em'), o = tao('div', 'nho');
+      a.onclick = e => {
+        e.preventDefault(); a.remove();
+        fetch('/du-lieu-truong/ma?q=' + encodeURIComponent(m.cau)).then(r => r.json()).then(j => {
+          const bm = window.CheTen && window.CheTen.BangMa;
+          const ten = ma => { if (!bm || !bm.dangMo || !bm.dangMo()) return ''; const h = bm.tra(ma)[0]; return h ? ' ' + h.ten : ''; };
+          o.textContent = j.ma.map(x => x.ma + ten(x.ma) + ' (' + x.lop + ')').join(', ');
+        });
+      };
+      d.append(a, o);
+    }
+    return d;
+  }
   function traLoi(m) {
     const b = tao('div', 'tn bot');
     if (m.cho) { const c = tao('span', 'cham'); c.append(tao('i'), tao('i'), tao('i')); b.append(c); return b; }
     if (m.loi) { b.append(tao('p', '', 'Chưa hỏi được, có thể mạng chập chờn. Thầy cô gõ lại câu hỏi nhé.')); return b; }
     const kq = m.kq;
+    if (kq.ket_luan === 'du_lieu') { b.append(dlTraLoi(m)); return b; }
     if (kq.ket_luan === 'so_lieu') {
       const p = tao('p'); p.append(tao('b', '', 'Số liệu tìm được:')); b.append(p);
       b.append(bangSo(m.sl || kq.so, m.sl_cho));
@@ -130,9 +165,15 @@
       .then(r => r.ok ? r.json() : null).catch(() => null)
       .then(sl => { delete m.sl_cho; if (sl) m.sl = sl; luu(); veTin(); });
   }
+  function hoiDL(m) {
+    m.dl_cho = true; luu(); veTin();
+    return fetch('/tro-ly/du-lieu?q=' + encodeURIComponent(m.cau))
+      .then(r => r.ok ? r.json() : { trang_thai: 'ai_ban' }).catch(() => ({ trang_thai: 'ai_ban' }))
+      .then(dl => { delete m.dl_cho; m.dl = dl; luu(); veTin(); });
+  }
   function chay(m) {
     fetch('/tro-ly/hoi?q=' + encodeURIComponent(m.cau)).then(r => r.ok ? r.json() : Promise.reject())
-      .then(kq => { delete m.cho; m.kq = kq; luu(); veTin(); if (kq.ket_luan === 'so_lieu') return hoiSo(m); if (kq.ket_luan !== 'khong') return hoiAI(m); })
+      .then(kq => { delete m.cho; m.kq = kq; luu(); veTin(); if (kq.ket_luan === 'du_lieu') { if (kq.dl.trang_thai === 'can_ai') return hoiDL(m); return; } if (kq.ket_luan === 'so_lieu') return hoiSo(m); if (kq.ket_luan !== 'khong') return hoiAI(m); })
       .catch(() => { delete m.cho; m.loi = true; luu(); veTin(); });
   }
   function hoi(cau) {
@@ -145,6 +186,7 @@
     if (m.cho) { if (tt.mo) chay(m); else { delete m.cho; m.loi = true; } }
     else if (m.ai && m.ai.cho) { if (tt.mo) hoiAI(m); else m.ai = null; }
     else if (m.sl_cho) { if (tt.mo) hoiSo(m); else delete m.sl_cho; }
+    else if (m.dl_cho) { if (tt.mo) hoiDL(m); else { delete m.dl_cho; m.dl = { trang_thai: 'ai_ban' }; } }
   });
   luu();
 })();
