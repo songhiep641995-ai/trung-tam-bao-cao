@@ -117,24 +117,31 @@
     },
 
     /** dong: [{ten, ngay_sinh, lop}]. Trả {moi, giu_ma, tong}. */
+    /** Nạp/cập nhật danh sách. Mỗi dòng {ten, ngay_sinh, lop, ma_dinh_danh?, so_dinh_danh?}.
+     *  Khớp em cũ theo mã định danh Bộ (nếu có), rồi tên + ngày sinh: em cũ giữ nguyên mã HS.
+     *  Gắn d.ma = mã HS của từng dòng (trang Dữ liệu trường dùng để gửi cột thống kê kèm mã). */
     async napDanhSach(dong) {
       const daDung = new Set(this.hs.map(h => h.ma));
       const theoTenNgay = new Map(this.hs.map(h => [CT.chuan(h.ten) + "|" + (h.ngay_sinh || ""), h]));
+      const theoDinhDanh = new Map(this.hs.filter(h => h.ma_dinh_danh).map(h => [h.ma_dinh_danh, h]));
       const theoTen = new Map();
       for (const h of this.hs) { const k = CT.chuan(h.ten); if (!theoTen.has(k)) theoTen.set(k, []); theoTen.get(k).push(h); }
       let moi = 0, giu = 0;
       const nam = new Date().getFullYear();
       for (const d of dong) {
-        let cu = theoTenNgay.get(CT.chuan(d.ten) + "|" + d.ngay_sinh);
+        let cu = (d.ma_dinh_danh && theoDinhDanh.get(d.ma_dinh_danh)) || theoTenNgay.get(CT.chuan(d.ten) + "|" + d.ngay_sinh);
         if (!cu && !d.ngay_sinh) { const u = theoTen.get(CT.chuan(d.ten)) || []; cu = u.length === 1 ? u[0] : null; }
         if (cu) {
           cu.ten = d.ten; cu.lop = d.lop || cu.lop || ""; if (d.ngay_sinh) cu.ngay_sinh = d.ngay_sinh; cu.nam_cap_nhat = nam; giu++;
         } else {
-          const h = { ma: this._maMoi(daDung), ten: d.ten, ngay_sinh: d.ngay_sinh, lop: d.lop, nam_cap_nhat: nam };
-          this.hs.push(h); moi++;
-          theoTenNgay.set(CT.chuan(h.ten) + "|" + h.ngay_sinh, h);
-          const k = CT.chuan(h.ten); if (!theoTen.has(k)) theoTen.set(k, []); theoTen.get(k).push(h);
+          cu = { ma: this._maMoi(daDung), ten: d.ten, ngay_sinh: d.ngay_sinh, lop: d.lop, nam_cap_nhat: nam };
+          this.hs.push(cu); moi++;
+          theoTenNgay.set(CT.chuan(cu.ten) + "|" + cu.ngay_sinh, cu);
+          const k = CT.chuan(cu.ten); if (!theoTen.has(k)) theoTen.set(k, []); theoTen.get(k).push(cu);
         }
+        if (d.ma_dinh_danh) { cu.ma_dinh_danh = d.ma_dinh_danh; theoDinhDanh.set(d.ma_dinh_danh, cu); }
+        if (d.so_dinh_danh) cu.so_dinh_danh = d.so_dinh_danh;
+        d.ma = cu.ma;
       }
       await this.luu();
       return { moi, giu_ma: giu, tong: this.hs.length };
