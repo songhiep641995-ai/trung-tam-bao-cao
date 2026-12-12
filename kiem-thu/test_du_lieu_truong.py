@@ -36,7 +36,8 @@ def hoi(bgh, cau):
 @pytest.mark.parametrize("cau, dung", [
     ("Số lượng ( có bao nhiêu ) lớp học ngoại ngữ 1 ?", "28 lớp"),
     ("Cô Thúy Lan dạy lớp mấy ?", "lớp 1/2"),
-    ("Có bao nhiêu giáo viên là Nam ?", ": 3 giáo viên"),
+    # 13/12 anh chốt: "giáo viên" = Vị trí việc làm Giáo viên (không tính CBQL, nhân viên) → dữ liệu giả có 1 thầy
+    ("Có bao nhiêu giáo viên là Nam ?", ": 1 giáo viên"),
     ("Có bao nhiêu giáo viên là Tổ trưởng chuyên môn là Nam ?", ": 0 giáo viên"),
     ("Có bao nhiêu Nữ là Cán bộ quản lí sinh trước tháng 5 năm 1980 , người đó tên gì ?", "Ngô Thị Mỹ Linh"),
 ])

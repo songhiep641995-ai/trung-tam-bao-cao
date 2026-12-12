@@ -35,7 +35,7 @@ from .kho import chu as kho_chu
 from .kho import tim as kho_tim
 from .kho import hoi as kho_hoi
 from .kho import che_ten, so_lieu as kho_so_lieu, dong_bo_drive
-from .kho import du_lieu_truong as dlt, hoi_du_lieu
+from .kho import du_lieu_truong as dlt, hoi_du_lieu, hoi_sql, ai as kho_ai
 from .hermes import BAY_BUOC
 
 THU_MUC = os.path.dirname(__file__)
@@ -66,7 +66,7 @@ mau.env.globals["TEN_THAO_TAC"] = {"nop": "nộp", "sua": "sửa thông tin", "t
                                   "an": "ẩn", "hien": "hiện lại", "chung": "chuyển sang Chung",
                                   "rieng": "chuyển sang Riêng", "xoa": "xóa khỏi kho",
                                   "ds_hs": "danh sách học sinh", "drive": "đồng bộ Drive",
-                                  "du_lieu_truong": "dữ liệu trường"}
+                                  "du_lieu_truong": "dữ liệu trường", "cai_dat_ai": "cài đặt AI"}
 mau.env.filters["co"] = lambda n: (f"{n / 1048576:.1f} MB" if n >= 1048576 else f"{max(1, round(n / 1024))} KB").replace(".", ",")
 from .kho.dat_ten import LOAI_VAN_BAN as _LOAI
 _TEN_LOAI = {}
@@ -83,6 +83,7 @@ def _bat_dau():
     db.khoi_tao()
     kho_db.khoi_tao()
     dlt.khoi_tao()
+    hoi_sql.khoi_tao()
     if os.environ.get("TAT_THO_LAM") != "1":
         tho_lam.khoi_dong()
     if os.environ.get("TAT_THO_NAP") != "1":
@@ -462,6 +463,55 @@ def doi_mat_khau(request: Request, mk_cu: str = Form(...), mk: str = Form(...), 
     return RedirectResponse("/doi-mat-khau?xong=1", status_code=303)
 
 
+# ---------- Cài đặt AI (quản trị): chọn não, khóa Claude, giải nghĩa dữ liệu (13/12) ----------
+
+def _trang_cai_dat_ai(request, bao=None, loi=None, ket_qua=None):
+    cd = kho_ai.cai_dat()
+    khoa = cd.get("khoa_claude") or os.environ.get("ANTHROPIC_API_KEY") or ""
+    return trang(request, "cai_dat_ai.html", cd=cd, nao=kho_ai.mo_ta_nao(), mo_hinh=kho_ai.MO_HINH_CLAUDE,
+                 mo_hinh_chon=kho_ai.mo_hinh_claude(), co_khoa=bool(khoa), duoi_khoa=khoa[-4:],
+                 ban_do=cd.get("ban_do") or hoi_sql.BAN_DO_MAC_DINH, so_cau=len(hoi_sql.BO_THU),
+                 ten_tro_ly=os.environ.get("TEN_TRO_LY", "Bé Mây"), bao=bao, loi=loi, ket_qua=ket_qua)
+
+
+@app.get("/cai-dat-ai", response_class=HTMLResponse)
+def cai_dat_ai(request: Request, bao: str = ""):
+    yeu_cau(request, "quan_ly_tai_khoan")
+    return _trang_cai_dat_ai(request, bao={"luu": "Đã lưu cài đặt AI."}.get(bao))
+
+
+@app.post("/cai-dat-ai")
+def luu_cai_dat_ai(request: Request, nao: str = Form("claude"), mo_hinh_claude: str = Form("claude-haiku-5-5"),
+                   khoa: str = Form(""), ban_do: str = Form("")):
+    toi = yeu_cau(request, "quan_ly_tai_khoan")
+    cu = kho_ai.cai_dat()
+    nao = nao if nao in ("claude", "gemma") else "claude"
+    mo_hinh_claude = mo_hinh_claude if mo_hinh_claude in kho_ai.MO_HINH_CLAUDE else "claude-haiku-5-5"
+    khoa = khoa.strip()
+    if khoa:
+        loi = kho_ai.thu_claude(khoa, mo_hinh_claude)
+        if loi:
+            r = _trang_cai_dat_ai(request, loi="Chưa lưu khóa: " + loi)
+            r.status_code = 400
+            return r
+    ban_do = ban_do.strip()[:4000]
+    if ban_do == hoi_sql.BAN_DO_MAC_DINH.strip():
+        ban_do = ""
+    kho_ai.luu_cai_dat(nao=nao, mo_hinh_claude=mo_hinh_claude, khoa_claude=khoa or None, ban_do=ban_do)
+    if (cu.get("nao", "claude"), cu.get("mo_hinh_claude"), cu.get("ban_do", "")) != (nao, mo_hinh_claude, ban_do) or khoa:
+        hoi_sql.xoa_luu()          # não hoặc giải nghĩa đổi: để AI hiểu lại các câu hỏi
+    kho_db.ghi_thao_tac(toi, "cai_dat_ai", None, f"Não {nao}, {mo_hinh_claude}" + (", đổi khóa" if khoa else ""))
+    return RedirectResponse("/cai-dat-ai?bao=luu", status_code=303)
+
+
+@app.post("/cai-dat-ai/thu", response_class=HTMLResponse)
+def thu_cai_dat_ai(request: Request):
+    yeu_cau(request, "quan_ly_tai_khoan")
+    if not hoi_sql.dung_duoc():
+        return _trang_cai_dat_ai(request, loi="Cần có khóa Claude và đã nạp dữ liệu trường.")
+    return _trang_cai_dat_ai(request, ket_qua=hoi_sql.chay_bo_thu())
+
+
 # ---------- Kho hồ sơ: nộp, xem, sửa tên, tải (GĐ2) ----------
 
 def duoc_xem(toi, h) -> bool:
@@ -634,16 +684,21 @@ def hoi_kho(request: Request, q: str = ""):
 
 
 @app.get("/tro-ly/hoi")
-def tro_ly_hoi(request: Request, q: str = ""):
+def tro_ly_hoi(request: Request, q: str = "", truoc: str = "", truoc_sql: str = "", kho: int = 0):
     """Bong bóng Trợ lý số: kết quả của chương trình dạng JSON (dưới 1 giây). Xác nhận AI gọi tiếp /hoi-kho/ai."""
     toi = yeu_cau(request, "hoi_kho")
     q = q.strip()[:300]
     if not q:
         return JSONResponse({"ket_luan": "trong"})
-    # Dữ liệu trường (HS, GV, lớp): chương trình đếm, dưới 1 giây; câu khó thì JS gọi tiếp /tro-ly/du-lieu (AI)
-    dl = hoi_du_lieu.tra_loi(q, phan_quyen.co_quyen(toi, "lay_so_lieu"))
-    if dl and dl["trang_thai"] in ("xong", "can_ai"):
+    if not kho and hoi_sql.dung_duoc() and not hoi_sql.la_cau_ho_so(q):
+        # GĐ10 (13/12): AI (Claude Haiku) tự hiểu câu hỏi, viết SQL chỉ đọc, chương trình chạy. Câu đã hỏi thì trả ngay.
+        dl = hoi_sql.tra_loi(q, hoi_du_lieu._nam_hoc(kho_chu.bo_dau(q)), truoc, truoc_sql, dung_ai=False)
         return JSONResponse({"ket_luan": "du_lieu", "dl": dl})
+    if not kho and not hoi_sql.dung_duoc():
+        # Chưa có khóa Claude: dùng cách cũ (chương trình đếm theo quy tắc)
+        dl = hoi_du_lieu.tra_loi(q, phan_quyen.co_quyen(toi, "lay_so_lieu"), truoc=truoc)
+        if dl and dl["trang_thai"] in ("xong", "can_ai"):
+            return JSONResponse({"ket_luan": "du_lieu", "dl": dl})
     kq = kho_tim.hoi(q, toi, phan_quyen.co_quyen(toi, "xem_toan_kho"))
 
     def the(u):
@@ -665,18 +720,21 @@ def tro_ly_hoi(request: Request, q: str = ""):
 
 
 @app.get("/tro-ly/du-lieu")
-def tro_ly_du_lieu(request: Request, q: str = ""):
-    """Câu hỏi dữ liệu trường mà chương trình chưa hiểu chắc: AI dịch thành điều kiện lọc (không thấy dữ liệu)."""
+def tro_ly_du_lieu(request: Request, q: str = "", truoc: str = "", truoc_sql: str = ""):
+    """Câu hỏi dữ liệu trường: AI hiểu câu hỏi (không thấy dữ liệu), chương trình chạy và đếm."""
     toi = yeu_cau(request, "hoi_kho")
-    dl = hoi_du_lieu.tra_loi(q.strip()[:300], phan_quyen.co_quyen(toi, "lay_so_lieu"), dung_ai=True)
+    q = q.strip()[:300]
+    if hoi_sql.dung_duoc():
+        return JSONResponse(hoi_sql.tra_loi(q, hoi_du_lieu._nam_hoc(kho_chu.bo_dau(q)), truoc, truoc_sql))
+    dl = hoi_du_lieu.tra_loi(q, phan_quyen.co_quyen(toi, "lay_so_lieu"), dung_ai=True, truoc=truoc)
     return JSONResponse(dl or {"trang_thai": "khong_hieu"})
 
 
 @app.get("/du-lieu-truong/ma")
-def du_lieu_truong_ma(request: Request, q: str = ""):
+def du_lieu_truong_ma(request: Request, q: str = "", truoc: str = ""):
     """Danh sách mã HS khớp câu hỏi (BGH, quản trị). Máy có bảng mã tự đổi mã thành tên."""
     toi = yeu_cau(request, "lay_so_lieu")
-    dl = hoi_du_lieu.tra_loi(q.strip()[:300], True)
+    dl = hoi_du_lieu.tra_loi(q.strip()[:300], True, truoc=truoc)
     if not dl or dl["trang_thai"] != "xong" or dl["bang"] != "hoc_sinh":
         return JSONResponse({"ma": []})
     return JSONResponse({"ma": dlt.ma_hs(dl["nam_hoc"], dl["loc"])})

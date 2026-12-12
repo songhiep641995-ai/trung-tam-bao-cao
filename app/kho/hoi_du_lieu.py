@@ -18,8 +18,10 @@ from . import ai, du_lieu_truong as dlt
 from .chu import bo_dau
 
 TU_HS = re.compile(r"\b(hoc sinh|hs|em|tre|be)\b")
-TU_GV = re.compile(r"\b(giao vien|gv|thay|co giao|can bo|nhan vien)\b")
-TU_HOI = re.compile(r"\b(so (hoc sinh|hs|em|giao vien|gv|lop)|bao nhieu|so luong|tong so|may|dem|thong ke|ti le|ty le|danh sach|liet ke|la ai|ai la|gom nhung|theo)\b")
+TU_GV = re.compile(r"\b(giao vien|gv|thay|co giao|can bo|nhan vien|hieu truong|pho hieu truong|to truong|to pho|"
+                   r"ke toan|van thu|thu vien|tong phu trach|bao ve|y te|cbql)\b")
+TU_HOI = re.compile(r"\b(so (hoc sinh|hs|em|giao vien|gv|lop)|bao nhieu|so luong|tong so|may|dem|thong ke|ti le|ty le|danh sach|liet ke|la ai|ai la|gom nhung|theo|ten gi|ten la gi|nhung ai)\b")
+TU_NOI_TIEP = re.compile(r"\b(do|ay|ho|vay|nay|nguoi do|nhung nguoi|con)\b")
 TU_NHOM = {"khoi": r"(theo|tung|moi|cac) khoi", "lop": r"(theo|tung|moi|cac) lop",
            "gioi_tinh": r"(theo|tung) gioi", "dan_toc": r"(theo|tung|cac) dan toc",
            "mon_day": r"(theo|tung) mon", "trinh_do": r"(theo|tung) trinh do", "hop_dong": r"(theo|tung) (loai )?hop dong",
@@ -48,7 +50,16 @@ def co_du_lieu() -> bool:
 
 def la_cau_du_lieu(cau: str) -> bool:
     k = bo_dau(cau)
-    return bool(TU_HOI.search(k) and (TU_HS.search(k) or TU_GV.search(k) or re.search(r"\b(lop|khoi|chu nhiem|gvcn)\b", k)))
+    if not TU_HOI.search(k):
+        return False
+    if TU_HS.search(k) or TU_GV.search(k) or re.search(r"\b(lop|khoi|chu nhiem|gvcn)\b", k):
+        return True
+    # chức vụ / vị trí có thật trong danh sách giáo viên ("phó hiệu trưởng", "kế toán"...)
+    for nam in dlt.cac_nam_hoc()[:1]:
+        gt = dlt.gia_tri("giao_vien", nam)
+        if _khop_gia_tri(cau, gt.get("chuc_vu", []) + gt.get("vi_tri", []), 4):
+            return True
+    return False
 
 
 def _co_dau(s: str) -> bool:
@@ -128,6 +139,11 @@ def phan_tich(cau: str, nam_hoc: str) -> dict | None:
         if ds:
             loc[cot], da_hieu = ds, True
             da_khop |= {dlt._so_khop(g) for g in ds}   # cùng chữ ở 2 cột (vị trí, chức vụ): chỉ lọc 1 cột
+    # "giáo viên" (theo đáp án của anh: GV nam = 3) = người có vị trí việc làm là giáo viên, không tính CBQL, nhân viên
+    if bang == "giao_vien" and "vi_tri" not in loc and re.search(r"\b(giao vien|gv)\b", k) \
+            and not re.search(r"\b(can bo|nhan vien|tat ca|toan bo|ca truong|toan truong|nguoi)\b", k) \
+            and any("giao vien" in bo_dau(v).lower() for v in gt.get("vi_tri", [])):
+        loc["vi_tri"], nhan["vi_tri"], da_hieu = {"chua": "giao vien"}, "", True
     m = re.search(r"sinh nam ((?:19|20)\d\d)", k)
     if m and "nam_sinh" in gt:
         loc["nam_sinh"], da_hieu = [m[1]], True
@@ -157,7 +173,9 @@ def _la_chu_the(gia_tri: str, k: str) -> bool:
     """'Có bao nhiêu giáo viên là nam': chữ "giáo viên" là chủ ngữ, không phải giá trị "Giáo viên" của cột chức vụ.
     Chỉ coi là giá trị khi đứng sau "là"/"vị trí"/"chức vụ"."""
     g = bo_dau(gia_tri).lower().strip()
-    if g not in ("giao vien", "can bo", "nhan vien"):
+    if g == "giao vien":
+        return True          # xử lý riêng (lọc vị trí việc làm chứa "giáo viên")
+    if g not in ("can bo", "nhan vien"):
         return False
     return not re.search(r"\b(la|vi tri|chuc vu|nhom)\s+" + g, k)
 
@@ -209,7 +227,8 @@ def _mo_ta_loc(bang: str, loc: dict, nhan: dict | None = None) -> str:
     for c, v in loc.items():
         gt = ", ".join(str(x) for x in (v.values() if isinstance(v, dict) else v))
         if nhan and c in nhan:
-            phan.append(nhan[c])
+            if nhan[c]:
+                phan.append(nhan[c])
         elif c == "gioi_tinh":
             phan.append(gt.lower())
         else:
@@ -224,6 +243,9 @@ def _tra_lop_cua_gv(ten: str, nam_hoc: str, t0: float) -> dict:
         return {"trang_thai": "chua_nap", "nam_hoc": nam_hoc, "bang": dlt.TEN_BANG["lop"]}
     lop = dlt.tim_lop_cua_gv(nam_hoc, ten)
     gv = dlt.ds_giao_vien(nam_hoc, {"ho_ten": {"chua": ten}}, 10) if dlt.tong_quan(nam_hoc).get("giao_vien") else []
+    if _co_dau(ten):   # "Hiền" không khớp "Hiển", "Hiến"
+        co = lambda x: dlt.chuan_i(ten.lower()) in dlt.chuan_i((x or "").lower())
+        lop, gv = [r for r in lop if co(r["gvcn"])], [g for g in gv if co(g["ho_ten"])]
     ten_hien = ten.title()
     if lop:
         theo_gv = {}
@@ -241,10 +263,24 @@ def _tra_lop_cua_gv(ten: str, nam_hoc: str, t0: float) -> dict:
             "xem_ma": False, "ms": round((time.perf_counter() - t0) * 1000)}
 
 
-def tra_loi(cau: str, la_quan_ly: bool, dung_ai: bool = False) -> dict | None:
+def noi_cau(cau: str, truoc: str) -> str:
+    """Câu nối tiếp ("9 giáo viên đó tên gì", "tên gì vậy em"): ghép với câu hỏi dữ liệu ngay trước."""
+    if not truoc or not la_cau_du_lieu(truoc):
+        return cau
+    k = bo_dau(cau)
+    if TU_NOI_TIEP.search(k) or (TU_HOI.search(k) and not la_cau_du_lieu(cau)):
+        return f"{truoc} {cau}"
+    return cau
+
+
+def tra_loi(cau: str, la_quan_ly: bool, dung_ai: bool = False, truoc: str = "") -> dict | None:
     """None = không phải câu về dữ liệu trường (để kho hồ sơ trả lời).
-    {"trang_thai": "can_ai"} = có vẻ là câu dữ liệu nhưng chương trình chưa hiểu chắc."""
-    if not co_du_lieu() or not la_cau_du_lieu(cau):
+    {"trang_thai": "can_ai"} = có vẻ là câu dữ liệu nhưng chương trình chưa hiểu chắc.
+    truoc: câu hỏi ngay trước trong cùng cuộc trò chuyện (để hiểu "đó", "họ", "vậy")."""
+    if not co_du_lieu():
+        return None
+    cau = noi_cau(cau, (truoc or "")[:300])
+    if not la_cau_du_lieu(cau):
         return None
     t0 = time.perf_counter()
     nam_hoc = _nam_hoc(bo_dau(cau))
@@ -274,7 +310,8 @@ def tra_loi(cau: str, la_quan_ly: bool, dung_ai: bool = False) -> dict | None:
     for l in pt["hoi_gvcn"]:
         for r in dlt.danh_sach("lop", nam_hoc, 1, 5, {"ten_lop": l})["hang"]:
             gvcn.append({"lop": r["ten_lop"], "gvcn": r["gvcn"] or "(chưa ghi)"})
-    don_vi = {"hoc_sinh": "em", "giao_vien": "giáo viên", "lop": "lớp"}[bang]
+    don_vi = {"hoc_sinh": "em", "giao_vien": "giáo viên" if "vi_tri" in pt["loc"] and isinstance(pt["loc"]["vi_tri"], dict)
+              else "người", "lop": "lớp"}[bang]
     tong = f"{kq['tong']}"
     mo_ta = _mo_ta_loc(bang, pt["loc"], pt.get("nhan"))
     cau_tl = f"{mo_ta[:1].upper() + mo_ta[1:]}: {tong} {don_vi}" if mo_ta else f"Toàn trường: {tong} {don_vi}"
