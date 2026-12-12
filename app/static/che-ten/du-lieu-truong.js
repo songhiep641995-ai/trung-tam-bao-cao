@@ -2,7 +2,7 @@
  *
  *  Học sinh: họ tên, ngày sinh, mã định danh Bộ, số định danh cá nhân -> vào bảng mã (mã hóa, ở máy này).
  *            Máy chủ chỉ nhận mã HS + khối, lớp, giới tính, dân tộc, trạng thái, năm sinh, mã địa phương.
- *  Giáo viên: bỏ điện thoại, mã định danh Bộ; ngày sinh chỉ gửi năm sinh.
+ *  Giáo viên: bỏ điện thoại, mã định danh Bộ; ngày sinh chỉ gửi tháng + năm.
  *  Lớp: gửi đủ các cột.
  *  Cần: loi.js, bang-ma.js, jszip, che-tep.js (docBangTinh).
  */
@@ -62,6 +62,12 @@
     return m ? m[0] : "";
   }
 
+  function thangNam(v) {
+    const n = CT.docNgay(v);                       // "dd/mm/yyyy"
+    const m = (n || "").match(/^\d{1,2}\/(\d{1,2})\/((19|20)\d\d)$/);
+    return m ? `${m[2]}-${m[1].padStart(2, "0")}` : "";
+  }
+
   /** Đoán năm học từ các hàng tiêu đề ("Năm học: 2026-2027"). */
   function doanNamHoc(hang) {
     for (const d of hang.slice(0, 15)) for (const x of d || []) {
@@ -88,6 +94,7 @@
                      ma_dinh_danh: lay(d, "_ma_dinh_danh"), so_dinh_danh: lay(d, "_so_dinh_danh") });
       }
       if (bang !== "lop" && vi._ngay_sinh != null) x.nam_sinh = namSinh(d[vi._ngay_sinh]);
+      if (bang === "giao_vien" && vi._ngay_sinh != null) x.ngay_sinh = thangNam(d[vi._ngay_sinh]);   // anh chọn 12/12: GV gửi tháng/năm, giữ ngày ở máy trường
       ra.push(x);
     }
     if (!ra.length) throw new Error(`Tệp không có dòng ${TEN_BANG[bang]} nào`);
