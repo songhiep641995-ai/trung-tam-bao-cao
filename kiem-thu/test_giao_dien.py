@@ -81,16 +81,6 @@ def test_tuong_phan_chu(web, trinh_duyet, ten, vai_tro, duong_dan):
     ctx, t = mo(trinh_duyet, web["goc"], vai_tro, duong_dan)
     t.screenshot(path=os.path.join(ANH, f"{ten}-100.png"), full_page=True)
     loi = t.evaluate(JS_TUONG_PHAN); ctx.close()
-    da_biet = [x for x in loi if x.startswith("[")]
-    moi = [x for x in loi if x not in da_biet]
-    if da_biet and not moi:
-        ly_do = []
-        if any("nhóm menu" in x for x in da_biet):
-            ly_do.append("Tiêu đề nhóm menu (Kho hồ sơ, Hệ thống) màu #6b7280 chỉ đạt 3,67:1")
-        if any("đã khóa" in x for x in da_biet):
-            ly_do.append("chữ dòng tài khoản đã khóa màu #9ca3af chỉ đạt 2,54:1")
-        pytest.xfail("; ".join(ly_do) + " (cần 4,5:1). Sửa 2 dòng trong kieu.css.")
-    loi = moi
     assert not loi, f"{len(loi)} chỗ thiếu tương phản: " + "; ".join(loi[:5])
 
 

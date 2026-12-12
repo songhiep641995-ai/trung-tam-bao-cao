@@ -66,7 +66,8 @@ mau.env.globals["TEN_THAO_TAC"] = {"nop": "nộp", "sua": "sửa thông tin", "t
                                   "an": "ẩn", "hien": "hiện lại", "chung": "chuyển sang Chung",
                                   "rieng": "chuyển sang Riêng", "xoa": "xóa khỏi kho",
                                   "ds_hs": "danh sách học sinh", "drive": "đồng bộ Drive",
-                                  "du_lieu_truong": "dữ liệu trường"}
+                                  "du_lieu_truong": "dữ liệu trường",
+                                  "dang_nhap_sai": "đăng nhập sai"}
 mau.env.filters["co"] = lambda n: (f"{n / 1048576:.1f} MB" if n >= 1048576 else f"{max(1, round(n / 1024))} KB").replace(".", ",")
 from .kho.dat_ten import LOAI_VAN_BAN as _LOAI
 _TEN_LOAI = {}
@@ -91,7 +92,7 @@ def _bat_dau():
 
 def nguoi_dung(request: Request):
     """Tài khoản đang đăng nhập, hoặc None. Tài khoản vừa bị khóa thì coi như đã đăng xuất."""
-    tk_id = request.session.get("tk")
+    tk_id = db.tk_cua_phien(request.session.get("phien"))
     tk = db.lay_tai_khoan(tk_id) if tk_id else None
     return tk if tk and tk["hoat_dong"] else None
 
@@ -169,15 +170,20 @@ def dang_nhap(request: Request, ten: str = Form(...), mk: str = Form(...)):
     tk = db.tim_tai_khoan(ten.strip())
     if not tk or not mat_khau.kiem_tra(mk, tk["mat_khau_bam"]) or not tk["hoat_dong"]:
         _lan_sai[ip] = gan_day + [time.time()]
+        ly_do = "không có tài khoản này" if not tk else ("tài khoản đã khóa" if not tk["hoat_dong"] else "sai mật khẩu")
+        kho_db.ghi_thao_tac(None, "dang_nhap_sai", None,
+                            f"Tên gõ vào: {ten.strip()[:60]} · {ly_do} · máy {ip} · lần {len(gan_day) + 1}")
         return trang(request, "dang_nhap.html", loi="Sai tên đăng nhập hoặc mật khẩu.", toi=None)
     _lan_sai.pop(ip, None)
+    db.xoa_phien(request.session.get("phien"))
     request.session.clear()
-    request.session["tk"] = tk["id"]
+    request.session["phien"] = db.tao_phien(tk["id"])
     return RedirectResponse("/", status_code=303)
 
 
 @app.post("/dang-xuat")
 def dang_xuat(request: Request):
+    db.xoa_phien(request.session.get("phien"))
     request.session.clear()
     return ve_dang_nhap()
 
