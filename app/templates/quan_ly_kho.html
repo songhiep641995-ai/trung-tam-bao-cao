@@ -67,13 +67,7 @@
 </table></div>
 {% endif %}
 </form>
-{% if so_trang > 1 %}
-<div class="nut phan-trang">
-  {% if trang_so > 1 %}<a class="nut-vien" href="?{{ chuoi_loc }}&trang_so={{ trang_so - 1 }}">← Trang trước</a>{% endif %}
-  <span class="mo">Trang {{ trang_so }} / {{ so_trang }}</span>
-  {% if trang_so < so_trang %}<a class="nut-vien" href="?{{ chuoi_loc }}&trang_so={{ trang_so + 1 }}">Trang sau →</a>{% endif %}
-</div>
-{% endif %}
+{% with mot_trang=mot_trang, don_vi="hồ sơ", goc="?" ~ (chuoi_loc ~ "&" if chuoi_loc else "") %}{% include "_thanh_trang.html" %}{% endwith %}
 <script>
 {
   const hop = [...document.querySelectorAll('.chon')], dem = document.getElementById('so-chon'), het = document.getElementById('chon-het');

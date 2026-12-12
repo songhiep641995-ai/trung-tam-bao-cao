@@ -1,0 +1,18 @@
+{# Thanh phân trang kiểu bản Figma: "Hiển thị 1–20 trong 300 …" bên trái, "‹ Trước 1 2 3 … 15 Sau ›" bên phải.
+   Cần: trang_so, so_trang, tong, mot_trang, don_vi, goc (chuỗi query đứng trước trang_so, kết thúc bằng ? hoặc &). #}
+{% if tong %}
+<div class="thanh-trang">
+  <span class="mo">Hiển thị {{ (trang_so - 1) * mot_trang + 1 }}–{{ [trang_so * mot_trang, tong]|min }} trong {{ tong }} {{ don_vi }}</span>
+  {% if so_trang > 1 %}
+  {% set hien = [1, 2, 3, so_trang, trang_so - 1, trang_so, trang_so + 1]|select('ge', 1)|select('le', so_trang)|unique|sort|list %}
+  <nav class="so-trang" aria-label="Chuyển trang">
+    {% if trang_so > 1 %}<a href="{{ goc }}trang_so={{ trang_so - 1 }}">‹ Trước</a>{% else %}<span class="mo">‹ Trước</span>{% endif %}
+    {% for p in hien %}
+      {% if not loop.first and p - hien[loop.index0 - 1] > 1 %}<span class="mo">…</span>{% endif %}
+      {% if p == trang_so %}<span class="dang" aria-current="page">{{ p }}</span>{% else %}<a class="o" href="{{ goc }}trang_so={{ p }}">{{ p }}</a>{% endif %}
+    {% endfor %}
+    {% if trang_so < so_trang %}<a href="{{ goc }}trang_so={{ trang_so + 1 }}">Sau ›</a>{% else %}<span class="mo">Sau ›</span>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% endif %}

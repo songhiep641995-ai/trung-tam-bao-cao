@@ -1,0 +1,38 @@
+# GitHub tự chạy bộ kiểm thử mỗi khi có PR hoặc gộp vào main.
+# Kết quả: dấu tích xanh/X đỏ trên PR; bảng kết quả ở trang Summary; ảnh chụp ở mục Artifacts (bang-chung-kiem-thu).
+name: Kiểm thử tự động
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kiem-thu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Cài Tesseract tiếng Việt (đọc ảnh scan)
+        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-vie
+      - name: Cài thư viện
+        run: |
+          pip install -r requirements.txt -r kiem-thu/yeu-cau.txt pip-audit
+          python -m playwright install --with-deps chromium
+      - name: Chạy kiểm thử
+        run: pytest kiem-thu -p no:cacheprovider -q
+      - name: Lưu bằng chứng (báo cáo + ảnh chụp)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bang-chung-kiem-thu
+          path: kiem-thu/ket-qua/
+          retention-days: 90

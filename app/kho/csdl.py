@@ -255,7 +255,7 @@ def nhat_ky_cua(ho_so_id: int):
 
 # ---------- quản lý kho (GĐ3) ----------
 
-TRANG_MOT_LAN = 50
+TRANG_MOT_LAN = 20
 
 
 def _cau_tim(tim: str) -> str | None:

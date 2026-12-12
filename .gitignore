@@ -3,6 +3,4 @@ __pycache__/
 *.sqlite3
 .env
 /data/
-cong-cu-truong/dist/
-cong-cu-truong/build/
-cong-cu-truong/*.spec
+kiem-thu/ket-qua/
