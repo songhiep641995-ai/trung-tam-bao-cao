@@ -1,38 +1,58 @@
-{% extends "nen.html" %}{% block tieu_de %}Danh sách học sinh{% endblock %}
+{% extends "nen.html" %}{% block tieu_de %}Mã hóa danh sách HS{% endblock %}
 {% block noi_dung %}
-<h1>Danh sách học sinh</h1>
-<p class="mo">Dùng để <b>che tên học sinh</b> trước khi gửi bất cứ chữ nào cho AI: tên được thay bằng mã HS-0001…
-Danh sách lưu <b>mã hóa</b> trên máy chủ, khóa nằm ngoài mã nguồn.</p>
+<div class="dau-trang"><div><h1>Mã hóa danh sách HS</h1>
+<p class="mo">Tên học sinh được thay bằng mã <b>ngay trên máy này, trong trình duyệt</b>, trước khi tệp gửi lên máy chủ.
+Bảng tên ↔ mã chỉ nằm trên máy của trường. Máy chủ không bao giờ nhận tên thật.</p></div>
+<div class="nut" id="nut-da-mo" hidden><button type="button" id="tai-khoa">Tải tệp khóa (sao lưu, chuyển máy)</button><button type="button" class="phu" id="khoa-lai">Khóa lại</button></div></div>
 {% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
-{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+{% if so_may_chu %}
+<form method="post" action="/danh-sach-hs/xoa" class="bao-vang">Máy chủ còn danh sách cũ ({{ so_may_chu }} em, mã hóa) từ cách làm trước.
+  <button class="phu">Xóa khỏi máy chủ</button></form>
+{% else %}<p class="tot">Máy chủ không giữ danh sách học sinh nào.</p>{% endif %}
+<p class="loi" id="loi" hidden></p>
+<p class="tot" id="bao" hidden></p>
 
-<div class="hop">
-  <p>Hiện có: <b id="so-hs">{{ so }}</b> học sinh.
-  {% if not khoa_rieng %}<br><small class="mo">Chưa đặt khóa riêng KHOA_HS trong .env, đang dùng khóa suy ra từ KHOA_PHIEN.</small>{% endif %}</p>
-  {% if mau %}
-  <table class="bang"><tr><th>Mã</th><th>Tên (che bớt)</th><th>Lớp</th></tr>
-  {% for x in mau %}<tr><td>{{ x.ma }}</td><td>{{ x.ten }}</td><td>{{ x.lop }}</td></tr>{% endfor %}
-  </table>
-  {% endif %}
+<div id="chua-co" hidden>
+  <p class="bao-vang">Máy này chưa có bảng mã học sinh.</p>
+  <div class="hai-o">
+    <form class="hop" id="f-tao"><b>Tạo bảng mã mới</b><p class="mo">Dùng lần đầu, trên máy của cô Linh. BGH đặt mật khẩu.</p>
+      <label>Mật khẩu (ít nhất 8 ký tự)<input type="password" name="mk" minlength="8" required autocomplete="new-password"></label>
+      <label>Nhập lại<input type="password" name="mk2" minlength="8" required autocomplete="new-password"></label>
+      <button class="chinh">Tạo bảng mã</button></form>
+    <form class="hop" id="f-nhap"><b>Mở bảng mã từ máy khác</b><p class="mo">Chọn tệp khóa <span class="ma">bang-ma-hs.khoa</span> tải từ máy cô Linh, rồi nhập mật khẩu.</p>
+      <label>Tệp khóa<input type="file" name="tep" accept=".khoa,.json" required></label>
+      <label>Mật khẩu<input type="password" name="mk" required autocomplete="current-password"></label>
+      <button>Mở bảng mã</button></form>
+  </div>
+  <p class="mo"><small>Quên mật khẩu thì không mở lại được bảng mã. BGH nên giữ mật khẩu và một bản tệp khóa trong USB.</small></p>
 </div>
 
-<h2>Nạp danh sách (Excel .xlsx hoặc .csv, có cột "Họ và tên", nên có cột "Lớp")</h2>
-<form method="post" action="/danh-sach-hs" enctype="multipart/form-data" class="hop">
-  <input type="file" name="tep" accept=".xlsx,.csv" required>
-  <button class="chinh">Nạp (thay danh sách cũ)</button>
-</form>
-{% if so %}
-<form method="post" action="/danh-sach-hs/xoa" class="hop">
-  <button class="phu">Xóa danh sách</button>
-</form>
-{% endif %}
+<form class="hop hep" id="f-mo" hidden style="margin:16px 0"><b>Bảng mã trên máy này đang khóa</b>
+  <label>Mật khẩu<input type="password" name="mk" required autocomplete="current-password"></label>
+  <div class="nut"><button class="chinh">Mở khóa</button><button type="button" class="phu" id="xoa-may">Xóa bảng mã khỏi máy này</button></div></form>
 
-<h2>Thử che tên</h2>
-<form method="post" action="/danh-sach-hs/thu" class="hop">
-  <textarea name="chu" rows="3" style="width:100%" placeholder="Dán một đoạn có tên học sinh…">{{ thu }}</textarea>
-  <button>Thử</button>
-</form>
-{% if ket_qua_thu is not none %}
-<div class="hop"><b>Chữ gửi cho AI:</b><pre id="ket-qua-thu" style="white-space:pre-wrap">{{ ket_qua_thu }}</pre></div>
-{% endif %}
+<div id="da-mo" hidden>
+  <p class="tot" id="tom-tat"></p>
+  <form class="hop" id="f-tra"><div class="khoa-o"><label style="flex:1;margin:0">Tra mã hoặc tên<input name="q" placeholder="Vd: HS-7K3Q hoặc Nguyễn Văn An"></label>
+    <button class="chinh" style="margin-top:22px">Tra</button><button type="button" id="tat-ca" style="margin-top:22px">Xem tất cả</button></div></form>
+  <p id="dem"></p>
+  <table class="bang" id="bang"><thead><tr><th>Mã</th><th>Họ và tên</th><th>Ngày sinh</th><th>Lớp</th></tr></thead><tbody></tbody></table>
+  <div class="phan-trang" id="phan-trang"></div>
+  <h2>Nạp danh sách (đầu năm học hoặc khi có học sinh mới)</h2>
+  <form class="hop" id="f-nap"><p class="mo" style="margin-top:0">Excel .xlsx hoặc .csv có cột <b>Họ và tên</b> (hoặc Họ đệm + Tên), <b>Ngày sinh</b>, <b>Lớp</b>.
+    Tệp chỉ được đọc trên máy này, không gửi lên máy chủ. Em đã có (cùng họ tên + ngày sinh) <b>giữ mã cũ</b>, em mới nhận mã mới.</p>
+    <input type="file" name="tep" accept=".xlsx,.csv" required> <button class="chinh">Nạp</button></form>
+  <details class="hop"><summary>Đổi mật khẩu bảng mã</summary>
+    <form id="f-doi-mk"><label>Mật khẩu hiện tại<input type="password" name="cu" required></label>
+      <label>Mật khẩu mới (ít nhất 8 ký tự)<input type="password" name="moi" minlength="8" required></label>
+      <button>Đổi mật khẩu</button><p class="mo"><small>Đổi xong nhớ tải lại tệp khóa: tệp khóa cũ vẫn mở bằng mật khẩu cũ.</small></p></form></details>
+</div>
+<noscript><p class="loi">Trình duyệt đang tắt JavaScript nên không dùng được bảng mã.</p></noscript>
+{% endblock %}
+{% block cuoi_trang %}
+<script src="/static/che-ten/loi.js?v=2"></script>
+<script src="/static/che-ten/bang-ma.js?v=1"></script>
+<script src="/static/che-ten/thu-vien/jszip.min.js"></script>
+<script src="/static/che-ten/che-tep.js?v=1"></script>
+<script src="/static/che-ten/trang-bang-ma.js?v=1"></script>
 {% endblock %}

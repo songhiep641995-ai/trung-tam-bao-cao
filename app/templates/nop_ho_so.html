@@ -17,13 +17,18 @@ theo kiểu <b>460-KH-ĐĐ Ke-hoach-…</b>. Tệp đã có trong kho (dù tên 
 </div>
 {% endif %}
 
+<div id="bang-ma-tt" class="bao-vang" hidden></div>
 <form method="post" enctype="multipart/form-data" class="hop" id="form-nop">
   <label class="vung-tha" id="vung-tha">
     <span><b>Kéo thả tệp vào đây</b> hoặc bấm để chọn (chọn được nhiều tệp)</span>
-    <input type="file" name="tep" multiple id="o-tep"
+    <input type="file" multiple id="o-tep"
       accept=".docx,.xlsx,.pptx,.pdf,.doc,.xls,.ppt,.jpg,.jpeg,.png,.tif,.tiff,.txt,.md,.csv,.html,.htm">
     <span class="mo" id="ds-chon">Chưa chọn tệp nào</span>
   </label>
+  <div id="kiem-tra" hidden>
+    <b>Kiểm tra trước khi gửi</b> <span class="mo" id="kt-mo"></span>
+    <table class="bang kiem-tra" style="margin-top:10px"><thead><tr><th>Tệp</th><th>Đã che</th><th>Cần xem</th></tr></thead><tbody></tbody></table>
+  </div>
   <label>Hoặc dán đường link (mỗi dòng một link, tối đa 20)
     <textarea name="link" rows="3" placeholder="https://..."></textarea></label>
   <fieldset class="pham-vi"><legend>Ai được xem</legend>
@@ -32,47 +37,10 @@ theo kiểu <b>460-KH-ĐĐ Ke-hoach-…</b>. Tệp đã có trong kho (dù tên 
   </fieldset>
   <button class="chinh" id="nut-nop">Nộp hồ sơ</button>
 </form>
-<script>
-{
-  const o = document.getElementById('o-tep'), ds = document.getElementById('ds-chon'), vung = document.getElementById('vung-tha');
-  const hien = () => { const n = o.files.length; ds.textContent = n ? n + ' tệp: ' + [...o.files].map(f => f.name).join(', ') : 'Chưa chọn tệp nào'; };
-  o.addEventListener('change', hien);
-  ['dragenter', 'dragover'].forEach(e => vung.addEventListener(e, ev => { ev.preventDefault(); vung.classList.add('dang-tha'); }));
-  ['dragleave', 'drop'].forEach(e => vung.addEventListener(e, ev => { ev.preventDefault(); vung.classList.remove('dang-tha'); }));
-  vung.addEventListener('drop', ev => { o.files = ev.dataTransfer.files; hien(); });
-  // Tệp gửi từng mảnh 4 MB: cổng vào VPS cắt mọi lần tải lên dài quá 60 giây.
-  const MANH = 4 * 1024 * 1024, form = document.getElementById('form-nop'), b = document.getElementById('nut-nop');
-  let dang_gui = false;
-  async function gui_tep(f, pham_vi) {
-    const ma = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)).replace(/[^A-Za-z0-9-]/g, '');
-    const tong = Math.max(1, Math.ceil(f.size / MANH));
-    for (let i = 0; i < tong; i++) {
-      const fd = new FormData();
-      fd.append('manh', f.slice(i * MANH, (i + 1) * MANH), 'manh');
-      fd.append('ma', ma); fd.append('stt', i); fd.append('tong', tong); fd.append('ten', f.name); fd.append('pham_vi', pham_vi);
-      let tl = null;
-      for (let lan = 0; lan < 3 && !tl; lan++) {
-        try { const r = await fetch('/nop-ho-so/manh', {method: 'POST', body: fd}); tl = await r.json(); if (!r.ok) throw new Error(tl.loi || r.status); }
-        catch (e) { if (lan == 2) throw e; tl = null; await new Promise(x => setTimeout(x, 2000)); }
-      }
-      ds.textContent = 'Đang tải lên ' + f.name + ': ' + Math.round((i + 1) * 100 / tong) + '%';
-    }
-  }
-  form.addEventListener('submit', async ev => {
-    ev.preventDefault();
-    if (dang_gui) return;
-    const tep = [...o.files];
-    const lon = tep.filter(f => f.size > 50 * 1024 * 1024);
-    if (lon.length) { ds.textContent = 'Tệp quá lớn (tối đa 50 MB): ' + lon.map(f => f.name + ' (' + (f.size / 1048576).toFixed(1).replace('.', ',') + ' MB)').join(', ') + '. Hãy nén ảnh trong tệp hoặc chia nhỏ rồi nộp lại.'; ds.className = 'loi'; return; }
-    dang_gui = true; b.disabled = true; b.textContent = 'Đang tải lên…'; ds.className = 'mo';
-    const pham_vi = form.querySelector('input[name=pham_vi]:checked').value;
-    for (const f of tep) {
-      try { await gui_tep(f, pham_vi); }
-      catch (e) { ds.textContent = 'Lỗi khi tải ' + f.name + ': ' + e.message + '. Hãy kiểm tra mạng rồi nộp lại.'; ds.className = 'loi'; dang_gui = false; b.disabled = false; b.textContent = 'Nộp hồ sơ'; return; }
-    }
-    o.value = '';   // tệp đã gửi xong, form chỉ còn link + báo kết quả
-    form.submit();
-  });
-}
-</script>
+<noscript><p class="loi">Trình duyệt đang tắt JavaScript: không che được tên học sinh, đừng nộp tệp có tên HS.</p></noscript>
+<script src="/static/che-ten/loi.js?v=2"></script>
+<script src="/static/che-ten/bang-ma.js?v=1"></script>
+<script src="/static/che-ten/thu-vien/jszip.min.js"></script>
+<script src="/static/che-ten/che-tep.js?v=1"></script>
+<script src="/static/che-ten/nop-ho-so.js?v=2"></script>
 {% endblock %}

@@ -108,38 +108,29 @@ kt(r["ket_luan"] in ("co", "gan_giong") and r["chinh"] and "52/BB" in r["chinh"]
 print("— GĐ7: che tên học sinh trước khi gửi AI")
 kt(gv.get("/danh-sach-hs").status_code == 403, "Giáo viên không vào được trang Danh sách HS")
 kt(bgh.get("/danh-sach-hs").status_code == 403, "BGH cũng không (chỉ quản trị)")
-import csv, unicodedata
+import csv
 with open(os.path.join(THU_MUC, "mau", "danh-sach-hs-mau.csv"), "rb") as f:
     CSV = f.read()
-r = qt.post("/danh-sach-hs", files=[("tep", ("danh-sach-hs-mau.csv", CSV, "text/csv"))])
 DONG = list(csv.DictReader(io.StringIO(CSV.decode("utf-8-sig"))))
-TEN1, TEN2 = DONG[0]["Họ và tên"], DONG[1]["Họ và tên"]
-KHONG_DAU = lambda x: "".join(c for c in unicodedata.normalize("NFD", x.replace("đ", "d").replace("Đ", "D"))
-                              if unicodedata.category(c) != "Mn")
-TEN2_HOA = KHONG_DAU(TEN2).upper()
-HO1 = TEN1.split()[0]
-kt('id="so-hs">40<' in r.text, "Nạp danh sách mẫu: 40 học sinh")
-tep_enc = os.path.join(DU_LIEU, "kho", "hoc-sinh.enc")
-noi = open(tep_enc, "rb").read() if os.path.exists(tep_enc) else b""
-kt(noi.startswith(b"gAAAA") and TEN1.encode() not in noi and KHONG_DAU(TEN1).encode() not in noi, "Tệp danh sách trên máy chủ đã mã hóa (không đọc được tên)")
-CHE1 = TEN1.split()[0] + " " + " ".join(x[0] + "." for x in TEN1.split()[1:])
-kt(TEN1 not in r.text and CHE1 in r.text, f"Trang chỉ hiện tên che bớt ({CHE1})")
-r = qt.post("/danh-sach-hs/thu", data={"chu": f"Khen thưởng em {TEN1} lớp 1A và em {TEN2_HOA}."})
-kq = re.search(r'id="ket-qua-thu"[^>]*>(.*?)</pre>', r.text, re.S).group(1)
-kt("HS-0001" in kq and TEN1 not in kq, "Che tên có dấu: " + kq.strip())
-kt(TEN2_HOA not in kq and kq.count("HS-") == 2, "Che cả tên viết hoa không dấu")
+TEN1 = DONG[0]["Họ và tên"]
+r = qt.get("/danh-sach-hs")
+kt("Máy chủ không giữ danh sách học sinh nào" in r.text and "/static/che-ten/bang-ma.js" in r.text,
+   "Trang Mã hóa danh sách HS: bảng mã nằm trong trình duyệt, máy chủ không giữ danh sách")
+kt(qt.post("/danh-sach-hs", files=[("tep", ("ds.csv", CSV, "text/csv"))]).status_code in (404, 405),
+   "Máy chủ không còn nhận tệp danh sách học sinh")
+kt("/static/che-ten/nop-ho-so.js" in gv.get("/nop-ho-so").text, "Trang Nộp hồ sơ che tên trên máy trước khi gửi")
+MA1 = "HS-7K3Q"   # trình duyệt đã thay tên bằng mã trước khi gửi (xem kiem-thu/test_che_ten_trinh_duyet.py)
 
 gv.post("/nop-ho-so", data={"pham_vi": "chung"}, files=[("tep", ("khen.docx", van_ban([
-    f"Số: 9{DUOI[-2:]}/QĐ-ĐĐ", "QUYẾT ĐỊNH", f"Khen thưởng học sinh {TEN1} đạt giải vẽ tranh {DUOI} năm học 2025-2026",
-    f"Em {TEN1} lớp 1A đạt giải Nhất."])))])
+    f"Số: 9{DUOI[-2:]}/QĐ-ĐĐ", "QUYẾT ĐỊNH", f"Khen thưởng học sinh {MA1} đạt giải vẽ tranh {DUOI} năm học 2025-2026",
+    f"Em {MA1} lớp 1A đạt giải Nhất."])))])
 cho_nap(gv)
 d0 = httpx.get(GIA + "/").json()["dem"]
-r = bgh.get("/tro-ly/hoi", params={"q": f"khen thưởng {TEN1} vẽ tranh {DUOI}"}).json()
-ai = bgh.get("/hoi-kho/ai", params={"q": f"khen thưởng {TEN1} vẽ tranh {DUOI}", "n": r["nk_id"]}).json()
+r = bgh.get("/tro-ly/hoi", params={"q": f"khen thưởng {MA1} vẽ tranh {DUOI}"}).json()
+ai = bgh.get("/hoi-kho/ai", params={"q": f"khen thưởng {MA1} vẽ tranh {DUOI}", "n": r["nk_id"]}).json()
 gia = httpx.get(GIA + "/").json()
-kt(gia["dem"] == d0 + 1, "Hỏi về hồ sơ có tên học sinh: AI được gọi 1 lần")
-kt(TEN1 not in gia["cuoi"] and KHONG_DAU(TEN1) not in gia["cuoi"] and "HS-0001" in gia["cuoi"],
-   "Chữ gửi cho AI KHÔNG có tên học sinh, chỉ có mã HS-0001")
+kt(gia["dem"] == d0 + 1, "Hỏi về hồ sơ đã che tên: AI được gọi 1 lần")
+kt(TEN1 not in gia["cuoi"] and MA1 in gia["cuoi"], "Chữ gửi cho AI chỉ có mã HS, không có tên")
 kt(ai.get("trang_thai") == "xong", "AI vẫn trả lời được sau khi che tên")
 
 # ---------------- GĐ8: lấy số liệu ----------------

@@ -137,9 +137,12 @@
     nghiTen(chu) {
       const ra = [], nhom = [];
       const dong = () => {
-        if (nhom.length >= 2 && nhom.length <= 4) {
-          const cum = nhom.join(" "), c = chuan(cum);
-          if (HO_PHO_BIEN.has(c.split(" ")[0]) && !this.boQua.has(c) && !this.theoTen.has(c) && !ra.includes(cum)) ra.push(cum);
+        // "Em Phạm Gia Hân": bỏ các chữ viết hoa đứng trước họ (Em, Học sinh…)
+        const dau = nhom.findIndex(w => HO_PHO_BIEN.has(chuan(w)));
+        const ten = dau < 0 ? [] : nhom.slice(dau, dau + 4);
+        if (ten.length >= 2) {
+          const cum = ten.join(" "), c = chuan(cum);
+          if (!this.boQua.has(c) && !this.theoTen.has(c) && !ra.includes(cum)) ra.push(cum);
         }
         nhom.length = 0;
       };
