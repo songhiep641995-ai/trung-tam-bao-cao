@@ -2,7 +2,7 @@
 (function () {
   const hop = document.getElementById('gemma');
   if (!hop) return;
-  const TEN = hop.dataset.ten || 'Trợ lý số';
+  const TEN = hop.dataset.ten || 'Bé Mây - Trợ Lý';
   const tao = (the, lop, chu) => { const e = document.createElement(the); if (lop) e.className = lop; if (chu) e.textContent = chu; return e; };
   const lienKet = (hs) => { const a = tao('a', '', hs.ten); a.href = '/ho-so/' + hs.id; return a; };
   function hien(kq) {

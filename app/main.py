@@ -55,7 +55,7 @@ mau.env.globals["TRANG_THAI"] = db.TRANG_THAI
 mau.env.globals["BAY_BUOC"] = BAY_BUOC
 mau.env.globals["co_quyen"] = phan_quyen.co_quyen
 # Tên trợ lý hiện trên giao diện; bộ não AI bên trong (Gemma...) đổi được mà không phải sửa giao diện
-mau.env.globals["TEN_TRO_LY"] = os.environ.get("TEN_TRO_LY", "Trợ lý số")
+mau.env.globals["TEN_TRO_LY"] = os.environ.get("TEN_TRO_LY", "Bé Mây - Trợ Lý")
 mau.env.globals["DONG_PHU_TRO_LY"] = os.environ.get("DONG_PHU_TRO_LY", "Truy vấn dữ liệu tức thời")
 mau.env.globals["ten_vai_tro"] = phan_quyen.ten_vai_tro
 mau.env.globals["VAI_TRO"] = phan_quyen.VAI_TRO
@@ -187,7 +187,7 @@ def tong_quan(request: Request):
         return trang(request, "tong_quan_gv.html")
     thu = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"]
     bay_gio = datetime.now(GIO_VN)
-    return trang(request, "tong_quan.html", dem_kho=kho_db.dem_tong_quan(),
+    return trang(request, "tong_quan.html", dem_kho=kho_db.dem_tong_quan(), gan_day=kho_db.nhat_ky_gan_day(3),
                  hom_nay=f"{thu[bay_gio.weekday()]}, {bay_gio:%d/%m/%Y}")
 
 
@@ -371,7 +371,9 @@ def _kiem_mat_khau(mk: str, mk2: str) -> str | None:
 
 
 def _trang_tai_khoan(request: Request, loi=None, bao=None, status_code=200):
-    r = trang(request, "tai_khoan.html", ds=db.danh_sach_tai_khoan(), loi=loi, bao=bao,
+    ts = request.query_params.get("trang_so", "1")
+    t = _cat_trang(list(db.danh_sach_tai_khoan()), int(ts) if ts.isdigit() else 1, TAI_KHOAN_MOT_TRANG)
+    r = trang(request, "tai_khoan.html", ds=t.pop("phan"), loi=loi, bao=bao, goc="?", **t,
               cac_to=sorted({t["to_chuyen_mon"] for t in db.danh_sach_tai_khoan() if t["to_chuyen_mon"]}))
     r.status_code = status_code
     return r
@@ -690,7 +692,7 @@ def quan_ly_kho(request: Request, trang_so: int = 1, bao: str = ""):
     from urllib.parse import urlencode
     chuoi_loc = urlencode({k: v for k, v in loc.items() if v})
     return trang(request, "quan_ly_kho.html", ds=ds, tong=tong, loc=loc, gtl=kho_db.gia_tri_loc(),
-                 dem=kho_db.dem_tong_quan(), trang_so=max(trang_so, 1), so_trang=max(1, -(-tong // kho_db.TRANG_MOT_LAN)),
+                 dem=kho_db.dem_tong_quan(), trang_so=max(trang_so, 1), mot_trang=kho_db.TRANG_MOT_LAN, so_trang=max(1, -(-tong // kho_db.TRANG_MOT_LAN)),
                  chuoi_loc=chuoi_loc, hanh_dong=HANH_DONG_HANG_LOAT, bao=bao[:200] or None,
                  drive=dong_bo_drive.TRANG_THAI, drive_da_cai=dong_bo_drive.da_cai())
 
@@ -725,12 +727,29 @@ def quan_ly_hang_loat(request: Request, ids: list[int] = Form(default=[]), hanh_
     return RedirectResponse(f"{quay_lai}{noi}bao={quote(f'{HANH_DONG_HANG_LOAT[hanh_dong]}: {so} hồ sơ.')}", status_code=303)
 
 
+NHAT_KY_MOT_TRANG = 20
+TAI_KHOAN_MOT_TRANG = 10
+
+
+def _cat_trang(ds: list, trang_so: int, mot_trang: int) -> dict:
+    """Cắt danh sách theo trang; trả kèm số liệu cho thanh phân trang (_thanh_trang.html)."""
+    tong = len(ds)
+    so_trang = max(1, -(-tong // mot_trang))
+    trang_so = min(max(trang_so, 1), so_trang)
+    return {"phan": ds[(trang_so - 1) * mot_trang: trang_so * mot_trang], "trang_so": trang_so,
+            "so_trang": so_trang, "tong": tong, "mot_trang": mot_trang}
+
+
 @app.get("/nhat-ky", response_class=HTMLResponse)
-def nhat_ky(request: Request, hanh_dong: str = ""):
+def nhat_ky(request: Request, hanh_dong: str = "", trang_so: int = 1):
     yeu_cau(request, "xem_nhat_ky")
+    from urllib.parse import urlencode
+    goc = "?" + (urlencode({"hanh_dong": hanh_dong}) + "&" if hanh_dong else "")
     if hanh_dong == "hoi":
-        return trang(request, "nhat_ky.html", ds=[], ds_hoi=kho_tim.nhat_ky_hoi(300), hanh_dong=hanh_dong)
-    return trang(request, "nhat_ky.html", ds=kho_db.nhat_ky_gan_day(300, hanh_dong.strip()), hanh_dong=hanh_dong)
+        t = _cat_trang(list(kho_tim.nhat_ky_hoi(300)), trang_so, NHAT_KY_MOT_TRANG)
+        return trang(request, "nhat_ky.html", ds=[], ds_hoi=t.pop("phan"), hanh_dong=hanh_dong, goc=goc, **t)
+    t = _cat_trang(list(kho_db.nhat_ky_gan_day(300, hanh_dong.strip())), trang_so, NHAT_KY_MOT_TRANG)
+    return trang(request, "nhat_ky.html", ds=t.pop("phan"), hanh_dong=hanh_dong, goc=goc, **t)
 
 
 # ---------- GĐ7: danh sách học sinh để che tên trước khi gửi AI (chỉ quản trị) ----------

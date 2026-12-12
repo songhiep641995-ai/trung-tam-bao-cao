@@ -46,7 +46,7 @@
   <label>Số hiệu<input name="so_hieu" value="{{ h.so_hieu or '' }}" maxlength="45" placeholder="vd: 460/KH-ĐĐ (để trống nếu không có)"></label>
   <label>Tiêu đề<input name="tieu_de" value="{{ h.tieu_de or '' }}" required maxlength="250"></label>
   <label>Năm học<input name="nam_hoc" value="{{ h.nam_hoc or '' }}" maxlength="9" placeholder="vd: 2025-2026"></label>
-  <fieldset class="pham-vi"><legend>Ai được xem</legend>
+  <fieldset class="pham-vi"><legend>Ai được xem hồ sơ này</legend>
   {% for ma, ten in PHAM_VI.items() %}<label class="dong"><input type="radio" name="pham_vi" value="{{ ma }}" {% if h.pham_vi == ma %}checked{% endif %}> {{ ten }}</label>{% endfor %}
   </fieldset>
   <button class="chinh">Lưu và đặt lại tên</button>

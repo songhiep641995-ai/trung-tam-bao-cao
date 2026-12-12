@@ -18,7 +18,7 @@ Quản trị: thêm quyền quản lý tài khoản. Khóa tài khoản thay cho
 </form>
 <datalist id="ds-to">{% for t in cac_to %}<option value="{{ t }}">{% endfor %}</datalist>
 
-<h2>Danh sách ({{ ds|length }})</h2>
+<h2>Danh sách ({{ tong }})</h2>
 <div class="cuon"><table class="bang">
 <tr><th>Tên đăng nhập</th><th>Họ tên, vai trò, tổ</th><th>Trạng thái</th><th>Đặt lại mật khẩu</th></tr>
 {% for t in ds %}
@@ -44,4 +44,5 @@ Quản trị: thêm quyền quản lý tài khoản. Khóa tài khoản thay cho
 </tr>
 {% endfor %}
 </table></div>
+{% with don_vi="tài khoản" %}{% include "_thanh_trang.html" %}{% endwith %}
 {% endblock %}

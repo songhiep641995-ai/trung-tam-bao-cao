@@ -5,7 +5,12 @@
   <div><h1>Hồ sơ của tôi</h1><span class="mo">{{ ds|length }} hồ sơ{% if dang_cho %} · đang nạp, trang tự cập nhật mỗi 5 giây{% endif %}</span></div>
   <a class="nut-lien" href="/nop-ho-so">+ Nộp hồ sơ</a>
 </div>
-{% if not ds %}<p class="mo">Chưa nộp hồ sơ nào.</p>{% else %}
+{% if not ds %}
+<div class="hop trong">
+  <b>Chưa nộp hồ sơ nào.</b>
+  <p class="mo">Bắt đầu bằng cách nộp hồ sơ đầu tiên để lưu trữ và quản lý tài liệu.</p>
+  <a class="nut-lien" href="/nop-ho-so">+ Nộp hồ sơ</a>
+</div>{% else %}
 <div class="cuon"><table class="bang">
 <tr><th>Tệp</th><th>Năm học</th><th>Nộp lúc</th><th>Ai xem</th><th>Trạng thái</th></tr>
 {% for h in ds %}

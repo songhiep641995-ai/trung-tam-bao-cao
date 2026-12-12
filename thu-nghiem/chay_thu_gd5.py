@@ -102,7 +102,7 @@ kt(httpx.get(GOC + "/hoi-kho/ai", params={"q": q}, follow_redirects=False).statu
 
 # Bong bóng Trợ lý số
 tq = bgh.get("/").text
-kt('id="tro-ly"' in tq and 'data-ten="Trợ lý số"' in tq and 'class="o-hoi"' not in tq, "Tổng quan: có bong bóng Trợ lý số, bỏ ô hỏi cũ")
+kt('id="tro-ly"' in tq and 'data-ten="Bé Mây - Trợ Lý"' in tq and 'class="o-hoi"' not in tq, "Tổng quan: có bong bóng Trợ lý số, bỏ ô hỏi cũ")
 kt('id="tro-ly"' in a.get("/ho-so-cua-toi").text, "Giáo viên thấy bong bóng ở trang khác")
 kt('id="tro-ly"' not in bgh.get("/hoi-kho").text, "Trang Hỏi kho không hiện thêm bong bóng")
 j = bgh.get("/tro-ly/hoi", params={"q": f"Thống kê LMS {MA} tháng 10"}).json()

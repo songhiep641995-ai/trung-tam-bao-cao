@@ -4,7 +4,7 @@
 <title>{% block tieu_de %}Trung tâm báo cáo{% endblock %} – TH Đống Đa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/static/kieu.css?v=7">
+<link rel="stylesheet" href="/static/kieu.css?v=8">
 </head><body>
 {% if toi %}
 {% macro muc(href, ten, dem=0, mau="") -%}
@@ -17,7 +17,7 @@
     {{ muc("/", "Tổng quan") }}
     {% if co_quyen(toi, "nop_ho_so") %}
     <span class="nhom-menu">Kho hồ sơ</span>
-    {{ muc("/hoi-kho", "Hỏi kho") }}
+    {{ muc("/hoi-kho", "Tra cứu kho tài liệu") }}
     {{ muc("/nop-ho-so", "Nộp hồ sơ") }}
     {{ muc("/ho-so-cua-toi", "Hồ sơ của tôi") }}
     {% endif %}
@@ -30,7 +30,7 @@
     {% if co_quyen(toi, "quan_ly_tai_khoan") %}
     <span class="nhom-menu">Hệ thống</span>
     {{ muc("/tai-khoan", "Tài khoản") }}
-    {{ muc("/danh-sach-hs", "Danh sách HS") }}
+    {{ muc("/danh-sach-hs", "Mã hóa danh sách HS") }}
     {% endif %}
   </nav>
   <div class="toi">
@@ -47,6 +47,10 @@
 {% if toi and co_quyen(toi, "hoi_kho") and duong_dan != "/hoi-kho" %}
 <div id="tro-ly" data-ten="{{ TEN_TRO_LY }}" data-phu="{{ DONG_PHU_TRO_LY }}" data-nguoi="{{ toi.ho_ten }}"></div>
 <script src="/static/tro_ly.js?v=4"></script>
+{% endif %}
+{% if not toi %}
+<button type="button" class="bb-nut" onclick="var o=document.querySelector('input[name=ten]');if(o)o.focus();var g=document.getElementById('goi-y-bb');if(g)g.hidden=false;"><span class="tron">✦</span><span>{{ TEN_TRO_LY }}</span></button>
+<p id="goi-y-bb" class="bb-goi-y" hidden>Thầy cô đăng nhập để hỏi {{ TEN_TRO_LY }} nhé.</p>
 {% endif %}
 {% block cuoi_trang %}{% endblock %}
 </body></html>
