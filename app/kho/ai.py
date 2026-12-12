@@ -11,6 +11,11 @@ Biến môi trường:
   OPENROUTER_API_KEY     khóa dự phòng (không bắt buộc)
   KHO_MO_HINH_DU_PHONG   mặc định google/gemma-4-31b-it:free
   KHO_AI_GIAY            thời gian chờ tối đa mỗi lần gọi, mặc định 40 giây (Gemma lúc bình thường mất ~20 giây)
+
+13/12/2026 anh chọn não Claude Haiku (nhanh 1–3 giây, hiểu tiếng Việt tốt, ~0,0005 USD/câu).
+Khóa Claude do quản trị dán ở trang "Cài đặt AI" (lưu /data/kho/cai-dat-ai.json, không hiện lại),
+hoặc biến môi trường ANTHROPIC_API_KEY. Có khóa Claude thì Claude chạy trước, Gemma làm dự phòng.
+  KHO_AI_CLAUDE_URL      mặc định https://api.anthropic.com/v1 (chạy thử thì trỏ sang máy giả)
 """
 import json
 import os
@@ -24,12 +29,56 @@ class LoiAI(RuntimeError):
     pass
 
 
+MO_HINH_CLAUDE = {"claude-haiku-5-5": "Claude Haiku 5.5 (nhanh, rẻ)", "claude-sonnet-5-5": "Claude Sonnet 5.5 (giỏi hơn, ~20 lần giá)"}
+
+
+def _tep_cai_dat():
+    from .csdl import THU_MUC_KHO
+    return os.path.join(THU_MUC_KHO, "cai-dat-ai.json")
+
+
+def cai_dat() -> dict:
+    try:
+        with open(_tep_cai_dat(), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def luu_cai_dat(**moi) -> None:
+    cd = cai_dat()
+    cd.update({k: v for k, v in moi.items() if v is not None})
+    duong = _tep_cai_dat()
+    os.makedirs(os.path.dirname(duong), exist_ok=True)
+    tam = duong + ".tam"
+    with open(os.open(tam, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        json.dump(cd, f, ensure_ascii=False)
+    os.replace(tam, duong)
+
+
+def _khoa_claude():
+    return cai_dat().get("khoa_claude") or os.environ.get("ANTHROPIC_API_KEY")
+
+
+def mo_hinh_claude() -> str:
+    m = cai_dat().get("mo_hinh_claude") or os.environ.get("KHO_MO_HINH_CLAUDE", "claude-haiku-5-5")
+    return m if m in MO_HINH_CLAUDE else "claude-haiku-5-5"
+
+
+def dung_claude() -> bool:
+    return bool(_khoa_claude()) and cai_dat().get("nao", "claude") == "claude"
+
+
+def mo_ta_nao() -> str:
+    return MO_HINH_CLAUDE[mo_hinh_claude()] if dung_claude() else os.environ.get("KHO_MO_HINH", "gemma-4-31b-it")
+
+
 # Gemma vừa bận thì 5 phút sau mới thử lại, trong lúc đó đi thẳng sang mô hình phụ (khỏi bắt người hỏi chờ)
 _CHINH_BAN_DEN = 0.0
 
 
 def co_ai() -> bool:
-    return bool(_khoa_google() or os.environ.get("OPENROUTER_API_KEY"))
+    return bool(dung_claude() or _khoa_google() or os.environ.get("OPENROUTER_API_KEY"))
 
 
 def _khoa_google():
@@ -53,6 +102,36 @@ def _goi_google(loi_nhac, giay, mo_hinh):
     return van_ban, {"mo_hinh": mo_hinh, "token_vao": u.get("promptTokenCount"), "token_ra": u.get("candidatesTokenCount")}
 
 
+def _goi_claude(loi_nhac, giay, mo_hinh=None):
+    mo_hinh = mo_hinh or mo_hinh_claude()
+    goc = os.environ.get("KHO_AI_CLAUDE_URL", "https://api.anthropic.com/v1").rstrip("/")
+    kq = _post(f"{goc}/messages",
+               {"model": mo_hinh, "max_tokens": 1500,
+                "thinking": {"type": "adaptive"}, "output_config": {"effort": "low"},
+                "messages": [{"role": "user", "content": loi_nhac}]},
+               {"x-api-key": _khoa_claude(), "anthropic-version": "2023-06-01", "Content-Type": "application/json"}, giay)
+    if kq.get("stop_reason") == "refusal":
+        raise LoiAI("Claude từ chối câu hỏi")
+    van_ban = "".join(b.get("text", "") for b in kq.get("content", []) if b.get("type") == "text")
+    u = kq.get("usage", {})
+    return van_ban, {"mo_hinh": mo_hinh, "token_vao": u.get("input_tokens"), "token_ra": u.get("output_tokens")}
+
+
+def thu_claude(khoa: str, mo_hinh: str) -> str:
+    """Thử khóa mới trước khi lưu. Trả '' nếu được, ngược lại là lời báo lỗi dễ hiểu."""
+    goc = os.environ.get("KHO_AI_CLAUDE_URL", "https://api.anthropic.com/v1").rstrip("/")
+    try:
+        _post(f"{goc}/messages", {"model": mo_hinh, "max_tokens": 16, "messages": [{"role": "user", "content": "Chào"}]},
+              {"x-api-key": khoa, "anthropic-version": "2023-06-01", "Content-Type": "application/json"}, 30)
+        return ""
+    except urllib.error.HTTPError as e:
+        return {401: "Khóa không đúng (401).", 403: "Khóa không có quyền (403).",
+                400: "Tài khoản hết tiền hoặc yêu cầu sai (400).", 429: "Đang bị giới hạn lượt (429), thử lại sau.",
+                529: "Claude đang quá tải (529), thử lại sau."}.get(e.code, f"Lỗi {e.code}.")
+    except Exception as e:
+        return f"Không kết nối được ({type(e).__name__})."
+
+
 def _goi_openrouter(loi_nhac, giay):
     mo_hinh = os.environ.get("KHO_MO_HINH_DU_PHONG", "google/gemma-4-31b-it:free")
     kq = _post("https://openrouter.ai/api/v1/chat/completions",
@@ -73,6 +152,8 @@ def goi(loi_nhac: str, phu: str | None = None) -> tuple[str, dict]:
         phu = os.environ.get("KHO_MO_HINH_PHU", "")   # anh chọn 11/12: chỉ dùng Gemma (mã nguồn mở)
     global _CHINH_BAN_DEN
     cach = []
+    if dung_claude():
+        cach.append(("claude", lambda l, g: _goi_claude(l, min(g, 30))))
     if _khoa_google():
         if time.time() >= _CHINH_BAN_DEN or not (phu and phu != chinh):
             cach.append(("google", lambda l, g: _goi_google(l, g, chinh)))
@@ -92,6 +173,8 @@ def goi(loi_nhac: str, phu: str | None = None) -> tuple[str, dict]:
             return van_ban, tt
         except urllib.error.HTTPError as e:
             loi = f"{nguon} báo lỗi {e.code}"
+            if nguon == "claude":
+                print(f"[ai] claude lỗi {e.code}: {e.read()[:300]!r}", flush=True)
             if nguon == "google" and e.code in (429, 500, 502, 503, 504):
                 _CHINH_BAN_DEN = time.time() + 300
             if e.code not in (429, 500, 502, 503, 504):

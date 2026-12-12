@@ -11,10 +11,10 @@
   try { tt = JSON.parse(sessionStorage.getItem(KHOA)) || {}; } catch (e) { tt = {}; }
   tt.tin = tt.tin || [];
   const luu = () => sessionStorage.setItem(KHOA, JSON.stringify({ mo: tt.mo, tin: tt.tin.slice(-30) }));
-  const GOI_Y = ['Báo cáo sơ kết thư viện 2025-2026', '460/KH-ĐĐ', 'Số lượng sách giáo khoa'];
+  const GOI_Y = ['Trường có bao nhiêu giáo viên nam?', 'Báo cáo sơ kết thư viện 2025-2026', '460/KH-ĐĐ'];
 
   const tao = (the, lop, chu) => { const e = document.createElement(the); if (lop) e.className = lop; if (chu != null) e.textContent = chu; return e; };
-  const tr = m => (m.truoc ? '&truoc=' + encodeURIComponent(m.truoc) : '');
+  const tr = m => (m.truoc ? '&truoc=' + encodeURIComponent(m.truoc) : '') + (m.truoc_sql ? '&truoc_sql=' + encodeURIComponent(m.truoc_sql) : '');
   const lk = (href, chu) => { const a = tao('a', '', chu); a.href = href; return a; };
 
   function theHoSo(hs) {
@@ -65,11 +65,25 @@
     const dl = m.dl || m.kq.dl, d = tao('div', 'so-lieu');
     if (m.dl_cho) { const p = tao('p', 'nho'); const c = tao('span', 'cham'); c.append(tao('i'), tao('i'), tao('i')); p.append(c, ' Đang hiểu câu hỏi…'); d.append(p); return d; }
     if (dl.trang_thai === 'ai_ban') { d.append(tao('p', '', TEN + ' đang bận, thầy cô hỏi lại sau ít phút, hoặc hỏi gọn hơn (vd "lớp 3A có bao nhiêu em nữ").')); return d; }
+    if (dl.trang_thai === 'hoi_lai' || dl.trang_thai === 'khong_co') { d.append(tao('p', '', dl.cau_tra_loi)); return d; }
+    if (dl.trang_thai === 'loi_sql') { d.append(tao('p', '', 'Em hiểu câu hỏi nhưng chưa tra được (' + (dl.ly_do || 'lỗi') + '). Thầy cô hỏi cách khác giúp em nhé.')); return d; }
+    if (dl.trang_thai === 'xong' && dl.sql) {          // GĐ10: AI hiểu câu hỏi, chương trình chạy và đếm
+      const p = tao('p'); p.append(tao('b', '', dl.cau_tra_loi)); d.append(p);
+      if (dl.ghi_chu) d.append(tao('p', 'nho', dl.ghi_chu));
+      if (dl.bang_kq && dl.bang_kq.hang.length) {
+        const t = tao('table', 'bang-so'), th = tao('tr');
+        dl.bang_kq.tieu_de.forEach(c => th.append(tao('th', '', c))); t.append(th);
+        dl.bang_kq.hang.slice(0, 60).forEach(h => { const r = tao('tr'); h.forEach(v => r.append(tao('td', '', v))); t.append(r); });
+        d.append(t);
+      }
+      d.append(tao('p', 'nho', 'Nguồn: ' + dl.nguon + ' · ' + TEN + ' hiểu câu hỏi, chương trình đếm' + (dl.cach === 'da_luu' ? ' (câu đã hỏi trước đó).' : '.')));
+      return d;
+    }
     if (dl.trang_thai === 'chua_nap') { d.append(tao('p', '', 'Chưa nạp danh sách ' + dl.bang.toLowerCase() + ' năm học ' + dl.nam_hoc + '.')); return d; }
     if (dl.trang_thai !== 'xong') { d.append(tao('p', '', 'Em chưa hiểu câu này theo dữ liệu đang có' + (dl.ly_do ? ' (' + dl.ly_do + ')' : '') + '. Danh sách hiện chỉ có các cột đã nạp ở trang Dữ liệu trường.')); return d; }
     const p = tao('p'); p.append(tao('b', '', dl.cau_tra_loi)); d.append(p);
-    dl.gvcn.forEach(g => d.append(tao('p', '', 'GVCN lớp ' + g.lop + ': ' + g.gvcn)));
-    if (dl.nhom.length) {
+    (dl.gvcn || []).forEach(g => d.append(tao('p', '', 'GVCN lớp ' + g.lop + ': ' + g.gvcn)));
+    if (dl.nhom && dl.nhom.length) {
       const t = tao('table', 'bang-so'), cot = dl.nhom_theo;
       dl.nhom.forEach(h => {
         const tr = tao('tr');
@@ -122,7 +136,7 @@
   function veTin() {
     if (!tt.mo || !than) return;
     than.replaceChildren();
-    than.append(tao('div', 'tn bot', 'Chào ' + NGUOI + '. Thầy cô cần tìm hồ sơ nào? Gõ tên, số hiệu hoặc vài chữ, có dấu hay không dấu đều được.'));
+    than.append(tao('div', 'tn bot', 'Chào ' + NGUOI + '. Thầy cô hỏi về hồ sơ, học sinh, giáo viên hay lớp học đều được, có dấu hay không dấu cũng được.'));
     if (!tt.tin.length) {
       const g = tao('div', 'goi-y-bb');
       GOI_Y.forEach(c => { const n = tao('button', '', c); n.type = 'button'; n.onclick = () => hoi(c); g.append(n); });
@@ -170,17 +184,23 @@
     m.dl_cho = true; luu(); veTin();
     return fetch('/tro-ly/du-lieu?q=' + encodeURIComponent(m.cau) + tr(m))
       .then(r => r.ok ? r.json() : { trang_thai: 'ai_ban' }).catch(() => ({ trang_thai: 'ai_ban' }))
-      .then(dl => { delete m.dl_cho; m.dl = dl; luu(); veTin(); });
+      .then(dl => {
+        delete m.dl_cho;
+        if (dl.trang_thai === 've_kho') { m.kho = 1; m.cho = true; delete m.kq; luu(); veTin(); return chay(m); }   // câu về hồ sơ: hỏi kho
+        m.dl = dl; luu(); veTin();
+      });
   }
   function chay(m) {
-    fetch('/tro-ly/hoi?q=' + encodeURIComponent(m.cau) + tr(m)).then(r => r.ok ? r.json() : Promise.reject())
+    fetch('/tro-ly/hoi?q=' + encodeURIComponent(m.cau) + tr(m) + (m.kho ? '&kho=1' : '')).then(r => r.ok ? r.json() : Promise.reject())
       .then(kq => { delete m.cho; m.kq = kq; luu(); veTin(); if (kq.ket_luan === 'du_lieu') { if (kq.dl.trang_thai === 'can_ai') return hoiDL(m); return; } if (kq.ket_luan === 'so_lieu') return hoiSo(m); if (kq.ket_luan !== 'khong') return hoiAI(m); })
       .catch(() => { delete m.cho; m.loi = true; luu(); veTin(); });
   }
   function hoi(cau) {
-    const cu = tt.tin.filter(x => x.ai_hoi).pop();       // câu hỏi ngay trước, để hiểu "đó", "họ", "vậy"
+    const cu = tt.tin.filter(x => !x.ai_hoi).pop();      // câu trả lời ngay trước, để hiểu "đó", "họ", "còn lớp 5/3?"
+    const dl = cu ? (cu.dl || (cu.kq && cu.kq.dl) || {}) : {};
     tt.tin.push({ ai_hoi: true, cau });
-    const m = { cau, cho: true, truoc: cu ? cu.cau : '' }; tt.tin.push(m); luu(); veTin(); chay(m);
+    const m = { cau, cho: true, truoc: cu ? cu.cau + (dl.trang_thai === 'hoi_lai' ? ' [' + TEN + ' hỏi lại: ' + dl.cau_tra_loi + ']' : '') : '',
+                truoc_sql: dl.sql || '' }; tt.tin.push(m); luu(); veTin(); chay(m);
   }
   ve();
   // chuyển trang giữa lúc đang chờ: hỏi tiếp (câu đã hỏi thì máy chủ trả lại ngay, không gọi AI lần nữa)
