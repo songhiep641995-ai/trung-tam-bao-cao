@@ -229,3 +229,11 @@ mark { background:#fef08a; color:inherit; padding:0 1px; border-radius:3px; }
 .nut-nho { min-height:32px; padding:4px 10px; font-size:13px; }
 .ten-ra { display:block; font-size:13px; color:var(--mo); }
 .kiem-tra td .nut { margin-top:6px; }
+/* Dữ liệu trường */
+.ba-o{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:16px 0}.ba-o .the{display:flex;flex-direction:column;gap:4px}
+.ba-o b.so{font-size:32px;line-height:1.1}.ba-o .the label.nut-tep{margin-top:6px;align-self:flex-start}
+.tab{display:flex;gap:6px;margin:18px 0 10px}.tab button{padding:8px 14px;border-radius:10px;border:1px solid #d1d5db;background:#fff;cursor:pointer}
+.tab button.mo-tab{background:#111827;color:#fff;border-color:#111827}
+@media (max-width:800px){.ba-o{grid-template-columns:1fr}}
+.nut-tep span{display:inline-block;padding:8px 14px;border-radius:10px;border:1px solid #d1d5db;background:#fff;cursor:pointer;font-weight:500}
+.nut-tep span.chinh{background:var(--xanh);color:#fff;border-color:var(--xanh);font-weight:600}

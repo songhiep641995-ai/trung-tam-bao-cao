@@ -1,0 +1,34 @@
+{% extends "nen.html" %}{% block tieu_de %}Dữ liệu trường{% endblock %}
+{% block noi_dung %}
+<div class="dau-trang"><div><h1>Dữ liệu trường</h1>
+<p class="mo">Học sinh, giáo viên, lớp học của năm học <b>{{ nam_hoc }}</b>. {{ TEN_TRO_LY.split(" - ")[0] }} đếm thẳng trên các bảng này, đúng từng con số.</p></div>
+<form method="get"><label>Năm học<select name="nam_hoc" onchange="this.form.submit()">
+  {% for n in cac_nam %}<option {% if n == nam_hoc %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label></form></div>
+<p class="bao-xanh" id="tt-bang-ma">Máy chủ chỉ giữ mã HS, không có tên, ngày sinh, mã định danh học sinh.</p>
+<p class="loi" id="loi" hidden></p><p class="tot" id="bao" hidden></p>
+<form class="hop hep" id="f-mo" hidden><b>Bảng mã trên máy này đang khóa.</b> Mở để thấy tên và để nạp danh sách học sinh.
+  <div class="khoa-o"><input type="password" name="mk" placeholder="Mật khẩu bảng mã" required autocomplete="current-password"><button class="chinh">Mở khóa</button></div></form>
+<div class="ba-o" data-nam="{{ nam_hoc }}" id="ba-o">
+  {% for b, ten, nut in [("hoc_sinh", "Học sinh", "Nạp Excel học sinh"), ("giao_vien", "Giáo viên", "Nạp Excel giáo viên"), ("lop", "Lớp học", "Nạp Excel lớp")] %}
+  {% set l = tq[b] %}
+  <div class="the">{{ ten }}<b class="so">{{ l.so_dong if l else "–" }}</b>
+    <span class="mo">{% if l %}nạp {{ l.luc | gio }} · {{ l.nguoi }}{% else %}chưa nạp{% endif %}</span>
+    <label class="nut-tep"><span class="{% if loop.first %}chinh{% endif %}">{{ nut }}</span>
+      <input type="file" accept=".xlsx,.csv" data-bang="{{ b }}" hidden></label></div>
+  {% endfor %}
+</div>
+<div class="tab" id="tab"><button type="button" data-bang="hoc_sinh" class="mo-tab">Học sinh</button><button type="button" data-bang="giao_vien">Giáo viên</button><button type="button" data-bang="lop">Lớp học</button></div>
+<p id="dem" class="mo"></p>
+<table class="bang" id="bang"><thead></thead><tbody></tbody></table>
+<div class="phan-trang" id="phan-trang"></div>
+<p class="mo"><small>Nạp lại một bảng sẽ thay toàn bộ bảng đó của năm học {{ nam_hoc }}. Học sinh: họ tên, ngày sinh, mã định danh Bộ, số định danh cá nhân ở lại bảng mã trên máy này.
+Giáo viên: không gửi điện thoại, mã định danh; ngày sinh chỉ gửi năm sinh.</small></p>
+{% endblock %}
+{% block cuoi_trang %}
+<script src="/static/che-ten/loi.js?v=2"></script>
+<script src="/static/che-ten/bang-ma.js?v=2"></script>
+<script src="/static/che-ten/thu-vien/jszip.min.js"></script>
+<script src="/static/che-ten/che-tep.js?v=1"></script>
+<script src="/static/che-ten/du-lieu-truong.js?v=1"></script>
+<script src="/static/che-ten/trang-du-lieu.js?v=1"></script>
+{% endblock %}
