@@ -15,7 +15,7 @@ def kt(dk, ten):
 
 r = c.get("/tien-do"); kt("Đăng nhập" in r.text, "Chưa đăng nhập thì bị đưa về trang đăng nhập")
 r = c.post("/dang-nhap", data={"ten": "hiep", "mk": "sai-mat-khau"}); kt("Sai tên đăng nhập" in r.text, "Sai mật khẩu bị từ chối")
-r = c.post("/dang-nhap", data={"ten": "hiep", "mk": MK}); kt("Tiến độ" in r.text and "Thầy Hiệp" in r.text, "1. Đăng nhập đúng")
+r = c.post("/dang-nhap", data={"ten": "hiep", "mk": MK}); kt("Tổng quan" in r.text and "Thầy Hiệp" in r.text, "1. Đăng nhập đúng")
 
 mau = io.BytesIO(); d = Document(); d.add_paragraph("Mẫu thống kê LMS"); d.save(mau)
 r = c.post("/giao-viec", data={"tieu_de": "Thống kê LMS tháng 12", "ky_so_lieu": "Tháng 12/2026", "loi_dan": "Thiếu số thì hỏi"},
