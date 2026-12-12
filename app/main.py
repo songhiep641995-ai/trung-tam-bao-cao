@@ -752,46 +752,21 @@ def nhat_ky(request: Request, hanh_dong: str = "", trang_so: int = 1):
     return trang(request, "nhat_ky.html", ds=t.pop("phan"), hanh_dong=hanh_dong, goc=goc, **t)
 
 
-# ---------- GĐ7: danh sách học sinh để che tên trước khi gửi AI (chỉ quản trị) ----------
-
-def _trang_ds_hs(request, bao=None, loi=None, thu="", ket_qua_thu=None):
-    ds = che_ten.danh_sach()
-    mau = [{"ma": x["ma"], "ten": che_ten.an_ten(x["ten"]), "lop": x["lop"]} for x in ds[:8]]
-    return trang(request, "danh_sach_hs.html", so=len(ds), mau=mau, bao=bao, loi=loi, thu=thu, ket_qua_thu=ket_qua_thu,
-                 khoa_rieng=bool(os.environ.get("KHOA_HS")))
-
+# ---------- Mã hóa danh sách HS: bảng tên ↔ mã nằm trong trình duyệt của máy trường (static/che-ten/) ----------
+# Máy chủ không nhận danh sách nữa. Danh sách cũ (cách làm GĐ7, mã hóa trên máy chủ) chỉ còn nút xóa.
 
 @app.get("/danh-sach-hs", response_class=HTMLResponse)
 def danh_sach_hs(request: Request, bao: str = ""):
     yeu_cau(request, "quan_ly_tai_khoan")
-    return _trang_ds_hs(request, bao=bao[:200] or None)
-
-
-@app.post("/danh-sach-hs")
-async def danh_sach_hs_nap(request: Request, tep: UploadFile = File(...)):
-    toi = yeu_cau(request, "quan_ly_tai_khoan")
-    du_lieu = await tep.read(20 * 1048576)
-    try:
-        so = che_ten.nap_danh_sach(du_lieu, tep.filename or "")
-    except Exception as e:  # tệp hỏng, sai cột...
-        return _trang_ds_hs(request, loi=f"Không nạp được: {e}")
-    kho_db.ghi_thao_tac(toi, "ds_hs", None, f"nạp {so} học sinh")
-    return RedirectResponse(f"/danh-sach-hs?bao={quote(f'Đã nạp {so} học sinh, lưu mã hóa.')}", status_code=303)
+    return trang(request, "danh_sach_hs.html", so_may_chu=len(che_ten.danh_sach()), bao=bao[:200] or None)
 
 
 @app.post("/danh-sach-hs/xoa")
 def danh_sach_hs_xoa(request: Request):
     toi = yeu_cau(request, "quan_ly_tai_khoan")
     che_ten.xoa_danh_sach()
-    kho_db.ghi_thao_tac(toi, "ds_hs", None, "xóa danh sách")
-    return RedirectResponse(f"/danh-sach-hs?bao={quote('Đã xóa danh sách học sinh.')}", status_code=303)
-
-
-@app.post("/danh-sach-hs/thu")
-def danh_sach_hs_thu(request: Request, chu: str = Form("")):
-    yeu_cau(request, "quan_ly_tai_khoan")
-    chu = chu[:2000]
-    return _trang_ds_hs(request, thu=chu, ket_qua_thu=che_ten.che(chu))
+    kho_db.ghi_thao_tac(toi, "ds_hs", None, "xóa danh sách cũ trên máy chủ")
+    return RedirectResponse(f"/danh-sach-hs?bao={quote('Đã xóa danh sách cũ khỏi máy chủ.')}", status_code=303)
 
 
 # ---------- GĐ9: cập nhật từ Google Drive (BGH, quản trị) ----------

@@ -218,3 +218,14 @@ mark { background:#fef08a; color:inherit; padding:0 1px; border-radius:3px; }
 .thanh-trang .so-trang a.o { background:#fff; border:1px solid var(--vien); }
 .thanh-trang .so-trang span.dang { background:#2563eb; color:#fff; font-weight:600; }
 .thanh-trang .so-trang .mo { color:var(--mo, #6b7280); }
+
+/* ---- Che tên HS trong trình duyệt ---- */
+.bao-vang { background:#fff7ed; border:1px solid #fed7aa; border-radius:12px; padding:10px 14px; margin:10px 0; }
+.bao-xanh { background:#ecfdf5; border:1px solid #a7f3d0; border-radius:12px; padding:10px 14px; margin:10px 0; color:#065f46; }
+.hai-o { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:14px; }
+.hai-o .hop { margin:0; }
+.ma { font-family:Consolas, "DejaVu Sans Mono", monospace; font-weight:600; }
+.khoa-o { display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap; }
+.nut-nho { min-height:32px; padding:4px 10px; font-size:13px; }
+.ten-ra { display:block; font-size:13px; color:var(--mo); }
+.kiem-tra td .nut { margin-top:6px; }
