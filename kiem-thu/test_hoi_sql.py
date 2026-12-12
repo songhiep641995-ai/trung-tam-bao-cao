@@ -1,7 +1,11 @@
 """GĐ10: Bé Mây hỏi dữ liệu trường bằng SQL do AI viết. Kiểm phần chương trình (không gọi AI thật)."""
+import os
+import sys
+
 import pytest
 
-from app.kho import hoi_sql
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from app.kho import hoi_sql  # noqa: E402
 
 N = "2026-2027"
 
