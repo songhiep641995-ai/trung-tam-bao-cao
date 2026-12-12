@@ -6,6 +6,7 @@ Mỗi việc là một lần "giao cho Hermes lập một báo cáo".
 import json
 import os
 import sqlite3
+import secrets
 import time
 from contextlib import contextmanager
 
@@ -50,6 +51,11 @@ CREATE TABLE IF NOT EXISTS viec (
     cap_nhat_luc REAL NOT NULL,
     duyet_luc REAL
 );
+CREATE TABLE IF NOT EXISTS phien (
+    ma TEXT PRIMARY KEY,            -- chuỗi ngẫu nhiên, nằm trong cookie
+    tk_id INTEGER NOT NULL,
+    tao_luc REAL NOT NULL           -- quá 8 giờ thì hết hạn
+);
 CREATE TABLE IF NOT EXISTS nhat_ky (
     id INTEGER PRIMARY KEY,
     viec_id INTEGER NOT NULL,
@@ -90,6 +96,35 @@ def ghi_nhat_ky(viec_id: int, ai: str, noi_dung: str):
             "INSERT INTO nhat_ky (viec_id, luc, ai, noi_dung) VALUES (?,?,?,?)",
             (viec_id, time.time(), ai, noi_dung),
         )
+
+
+# ---------- phiên đăng nhập (lưu ở máy chủ để đăng xuất là hết hiệu lực ngay) ----------
+
+PHIEN_TOI_DA = 8 * 3600
+
+
+def tao_phien(tk_id: int) -> str:
+    ma = secrets.token_urlsafe(32)
+    with ket_noi() as c:
+        c.execute("DELETE FROM phien WHERE tao_luc < ?", (time.time() - PHIEN_TOI_DA,))
+        c.execute("INSERT INTO phien (ma, tk_id, tao_luc) VALUES (?,?,?)", (ma, tk_id, time.time()))
+    return ma
+
+
+def tk_cua_phien(ma: str):
+    """id tài khoản của phiên còn hạn, hoặc None (đã đăng xuất, hết hạn, hoặc không có)."""
+    if not ma:
+        return None
+    with ket_noi() as c:
+        r = c.execute("SELECT tk_id FROM phien WHERE ma=? AND tao_luc >= ?",
+                      (ma, time.time() - PHIEN_TOI_DA)).fetchone()
+    return r["tk_id"] if r else None
+
+
+def xoa_phien(ma: str):
+    if ma:
+        with ket_noi() as c:
+            c.execute("DELETE FROM phien WHERE ma=?", (ma,))
 
 
 def tao_viec(tieu_de, ky_so_lieu, loi_dan, tep, nguoi_tao) -> int:
