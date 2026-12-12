@@ -1,0 +1,19 @@
+{% extends "nen.html" %}{% block tieu_de %}{% if lan_dau %}Đặt mật khẩu{% else %}Mở khóa{% endif %}{% endblock %}
+{% block noi_dung %}
+<div class="hop hep">
+  <h1>Che tên tại trường</h1>
+  {% if lan_dau %}
+  <p class="mo">Lần đầu dùng: đặt mật khẩu cho <b>bảng tên ↔ mã học sinh</b>. Bảng chỉ nằm trên máy này và bị khóa bằng mật khẩu.</p>
+  <p class="bao-vang"><b>Quên mật khẩu thì không mở lại được bảng.</b> Đề nghị BGH giữ mật khẩu, và sao lưu tệp bảng mã ra USB (mục Cài đặt).</p>
+  {% else %}
+  <p class="mo">Nhập mật khẩu để mở bảng mã học sinh.</p>
+  {% endif %}
+  {% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+  <form method="post" action="{% if lan_dau %}/tao-mat-khau{% else %}/mo-khoa{% endif %}">
+    <label>Mật khẩu{% if lan_dau %} (ít nhất 8 ký tự){% endif %}
+      <input type="password" name="mat_khau" required autofocus {% if lan_dau %}minlength="8"{% endif %}></label>
+    {% if lan_dau %}<label>Nhập lại mật khẩu<input type="password" name="nhap_lai" required minlength="8"></label>{% endif %}
+    <button class="chinh">{% if lan_dau %}Đặt mật khẩu{% else %}Mở khóa{% endif %}</button>
+  </form>
+</div>
+{% endblock %}

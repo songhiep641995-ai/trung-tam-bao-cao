@@ -1,0 +1,36 @@
+{% extends "nen.html" %}{% block tieu_de %}Học sinh & mã{% endblock %}
+{% block noi_dung %}
+<div class="dau-trang">
+  <div><h1>Học sinh & mã</h1>
+  <p class="mo">Mỗi em một mã ngẫu nhiên, giữ nguyên suốt những năm học ở trường. Bảng này chỉ nằm trên máy này.</p></div>
+</div>
+{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
+{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+
+<div class="hop">
+  <form method="get" action="/hoc-sinh" class="nut" style="margin:0;align-items:end">
+    <label style="flex:1;margin:0">Tra mã hoặc tên<input name="q" value="{{ q }}" placeholder="Vd: HS-7K3Q hoặc Nguyễn Văn An"></label>
+    <button class="chinh">Tra</button>{% if q %}<a class="nut-vien" href="/hoc-sinh">Xem tất cả</a>{% endif %}
+  </form>
+  <p class="mo" style="margin-bottom:0"><small>Trợ lý số trên web chỉ biết mã. Muốn biết <span class="ma">HS-7K3Q</span> là em nào thì tra ở đây.</small></p>
+</div>
+
+<p>{% if q %}Tìm thấy <b>{{ tong }}</b> em.{% else %}Bảng có <b>{{ so_hs }}</b> em{% if lop %}, {{ lop|length }} lớp{% endif %}.{% endif %}
+{% if trung %} <span class="nhan can_hoi">{{ trung|length }} nhóm trùng họ tên</span>{% endif %}</p>
+{% if ds %}
+<table class="bang">
+<tr><th>Mã</th><th>Họ và tên</th><th>Ngày sinh</th><th>Lớp</th></tr>
+{% for h in ds %}<tr><td class="ma">{{ h.ma }}</td><td>{{ h.ten }}</td><td>{{ h.ngay_sinh or "–" }}</td><td>{{ h.lop or "–" }}</td></tr>{% endfor %}
+</table>
+{% if so_trang > 1 %}<div class="phan-trang">{% for i in range(1, so_trang + 1) %}
+<a class="nut-vien{% if i == trang_so %} dang-mo{% endif %}" href="?q={{ q }}&trang_so={{ i }}" {% if i == trang_so %}style="font-weight:700"{% endif %}>{{ i }}</a>{% endfor %}</div>{% endif %}
+{% elif not q %}<p class="bao-vang">Chưa có học sinh nào. Nạp danh sách ở dưới.</p>{% endif %}
+
+<h2>Nạp danh sách (đầu năm học, hoặc khi có học sinh mới)</h2>
+<form method="post" action="/hoc-sinh/nap" enctype="multipart/form-data" class="hop">
+  <p class="mo" style="margin-top:0">Excel <b>.xlsx</b> hoặc .csv có cột <b>Họ và tên</b> (hoặc hai cột Họ đệm + Tên), <b>Ngày sinh</b>, <b>Lớp</b>.
+  Em đã có trong bảng (cùng họ tên + ngày sinh) <b>giữ mã cũ</b>; em mới được cấp mã mới. Không em nào bị xóa.</p>
+  <input type="file" name="tep" accept=".xlsx,.csv" required>
+  <button class="chinh">Nạp</button>
+</form>
+{% endblock %}

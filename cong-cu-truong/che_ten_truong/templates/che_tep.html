@@ -1,0 +1,81 @@
+{% extends "nen.html" %}{% block tieu_de %}Che tệp{% endblock %}
+{% block noi_dung %}
+<div class="dau-trang">
+  <div><h1>Che tên tệp</h1>
+  <p class="mo">Tên học sinh được thay bằng mã ngay trên máy này. Bản đã che lưu vào:<br>
+    <b>{{ cd.thu_muc_ra }}</b> · <a href="/cai-dat">Đổi</a></p></div>
+  <form method="post" action="/mo-thu-muc"><button>Mở thư mục</button></form>
+</div>
+
+{% if not so_hs %}<p class="bao-vang">Chưa có danh sách học sinh nên chưa che được tên nào. <a href="/hoc-sinh">Nạp danh sách</a> trước.</p>{% endif %}
+{% if not co_ocr %}<p class="bao-vang">Máy chưa có bộ đọc chữ trong ảnh (Tesseract tiếng Việt): ảnh scan và PDF scan sẽ chưa che được. Xem <a href="/cai-dat">Cài đặt</a>.</p>{% endif %}
+
+<form method="post" action="/che" enctype="multipart/form-data" id="bieu-mau">
+  <div class="vung-tha" id="vung-tha">
+    <p><b>Kéo thả tệp vào đây</b></p>
+    <p class="mo">Word, Excel, PowerPoint, PDF, ảnh scan (JPG, PNG, TIFF…)</p>
+    <div class="nut" style="justify-content:center">
+      <label class="nut-vien" style="margin:0;font-weight:400">Chọn tệp<input type="file" name="tep" id="o-tep" multiple accept="{{ nhan }}" hidden></label>
+      <label class="nut-vien" style="margin:0;font-weight:400">Chọn cả thư mục<input type="file" id="o-thu-muc" webkitdirectory hidden></label>
+    </div>
+    <div class="ds-chon" id="ds-chon"></div>
+  </div>
+  <div class="nut"><button class="chinh" id="nut-che" disabled>Che tên</button></div>
+  <p class="dang-che" id="dang-che">Đang che… Ảnh scan mất vài giây mỗi trang, đừng tắt cửa sổ.</p>
+</form>
+
+{% if ket_qua %}
+{% set xong = ket_qua|selectattr("da_dua")|list|length %}
+{% set loi = ket_qua|rejectattr("ten_ra")|list|length %}
+<h2 id="ket-qua">Kết quả lần che vừa rồi</h2>
+<div class="tom-tat">
+  <span class="nhan da_duyet">{{ xong }} tệp đã vào kho</span>
+  {% if ket_qua|length - xong - loi %}<span class="nhan can_hoi">{{ ket_qua|length - xong - loi }} tệp chờ cô xem lại</span>{% endif %}
+  {% if loi %}<span class="nhan loi">{{ loi }} tệp không che được</span>{% endif %}
+</div>
+<table class="bang">
+<tr><th>Tệp</th><th>Đã che</th><th>Cần xem lại</th></tr>
+{% for k in ket_qua %}{% set bc = k.bao_cao %}
+<tr class="{% if k.ten_ra and not k.da_dua %}noi{% endif %}">
+  <td>{{ k.ten_goc }}{% if k.ten_ra %}<span class="ten-ra">→ {{ k.ten_ra }}</span>{% endif %}</td>
+  <td>{% if k.ten_ra %}{{ bc.so_ten }} tên{% if bc.so_ngay %}, {{ bc.so_ngay }} ngày sinh{% endif %}{% else %}–{% endif %}</td>
+  <td>
+    {% if k.loi %}<span class="loi" style="display:inline-block">{{ k.loi }}</span>
+    {% elif k.da_dua %}<span class="nhan da_duyet">Đã vào kho</span>
+    {% else %}
+      {% if bc.trung_ten %}<div>{{ bc.trung_ten }} chỗ trùng tên không rõ em nào, đang ghi <span class="ma">HS-????</span>. Sửa tay trong tệp nếu cần.</div>{% endif %}
+      {% for t in bc.nghi %}<div>Có thể là tên người chưa có trong danh sách: <b>{{ t }}</b>
+        <form method="post" action="/bo-qua" class="chen"><input type="hidden" name="ten" value="{{ t }}"><button class="nut-nho" title="Ví dụ tên giáo viên">Không phải HS</button></form></div>{% endfor %}
+      {% for g in bc.ghi_chu %}<div>{{ g }}</div>{% endfor %}
+      <div class="nut">
+        <form method="post" action="/che/{{ loop.index0 }}/xem" class="chen"><button class="nut-nho">Mở bản đã che</button></form>
+        <form method="post" action="/che/{{ loop.index0 }}/dua-len" class="chen"><button class="nut-nho duyet">Đã xem, đưa lên kho</button></form>
+        <form method="post" action="/che/{{ loop.index0 }}/bo" class="chen"><button class="nut-nho phu">Bỏ</button></form>
+      </div>
+    {% endif %}
+  </td>
+</tr>
+{% endfor %}
+</table>
+<p class="mo"><small>Tệp cần xem lại được giữ trên máy này (ngoài thư mục Drive) cho tới khi cô bấm "Đã xem, đưa lên kho". Bản gốc không bị sửa.</small></p>
+{% endif %}
+
+<script>
+const o = document.getElementById("o-tep"), td = document.getElementById("o-thu-muc"),
+      vung = document.getElementById("vung-tha"), ds = document.getElementById("ds-chon"),
+      nut = document.getElementById("nut-che"), duoi = "{{ nhan }}".split(",");
+function hien(files) {
+  const dt = new DataTransfer();
+  for (const f of files) if (duoi.some(d => f.name.toLowerCase().endsWith(d))) dt.items.add(f);
+  o.files = dt.files;
+  nut.disabled = !dt.files.length;
+  ds.textContent = dt.files.length ? `Đã chọn ${dt.files.length} tệp: ` + [...dt.files].slice(0, 6).map(f => f.name).join(", ") + (dt.files.length > 6 ? "…" : "") : "Không có tệp nào đúng loại";
+}
+o.onchange = () => hien(o.files);
+td.onchange = () => hien(td.files);
+vung.ondragover = e => { e.preventDefault(); vung.classList.add("dang-keo"); };
+vung.ondragleave = () => vung.classList.remove("dang-keo");
+vung.ondrop = e => { e.preventDefault(); vung.classList.remove("dang-keo"); hien(e.dataTransfer.files); };
+document.getElementById("bieu-mau").onsubmit = () => { nut.disabled = true; document.getElementById("dang-che").style.display = "block"; };
+</script>
+{% endblock %}

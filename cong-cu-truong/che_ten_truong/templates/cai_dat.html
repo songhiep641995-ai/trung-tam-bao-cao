@@ -1,0 +1,40 @@
+{% extends "nen.html" %}{% block tieu_de %}Cài đặt{% endblock %}
+{% block noi_dung %}
+<h1>Cài đặt</h1>
+{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
+{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+
+<form method="post" action="/cai-dat" class="hop">
+  <label>Thư mục lưu bản đã che
+    <input name="thu_muc_ra" value="{{ cd.thu_muc_ra }}" required></label>
+  <p class="mo" style="margin-top:-6px"><small>Nên chọn một thư mục trong <b>Google Drive</b> của máy (ổ G:). Drive tự tải lên, website kho lấy về bằng nút "Cập nhật từ Drive".</small></p>
+  <label>Tên không cần che (mỗi dòng một tên: giáo viên, cán bộ… để công cụ thôi báo "cần xem lại")
+    <textarea name="bo_qua" rows="4">{{ bo_qua }}</textarea></label>
+  <button class="chinh">Lưu</button>
+</form>
+
+<h2>Bảng mã học sinh</h2>
+<div class="hop">
+  <p style="margin-top:0">Tệp bảng mã (đã khóa bằng mật khẩu): <code>{{ du_lieu }}</code></p>
+  <div class="nut">
+    <a class="nut-vien" href="/cai-dat/sao-luu">Tải bản sao lưu (cất USB)</a>
+    <details><summary>In bảng tên ↔ mã cho BGH</summary>
+      <p class="bao-vang">Tệp tải về là <b>bản rõ</b>, ai mở cũng đọc được. In xong hãy xóa ngay, không lưu vào Drive.</p>
+      <a class="nut-vien" href="/cai-dat/in-bang">Tải bản để in (.csv)</a></details>
+  </div>
+</div>
+
+<form method="post" action="/cai-dat/mat-khau" class="hop">
+  <b>Đổi mật khẩu</b>
+  <label>Mật khẩu hiện tại<input type="password" name="cu" required></label>
+  <label>Mật khẩu mới (ít nhất 8 ký tự)<input type="password" name="moi" required minlength="8"></label>
+  <label>Nhập lại mật khẩu mới<input type="password" name="nhap_lai" required minlength="8"></label>
+  <button>Đổi mật khẩu</button>
+</form>
+
+<h2>Bộ đọc chữ trong ảnh</h2>
+<div class="hop">
+  {% if co_ocr %}<p class="tot" style="margin:0">Đã có Tesseract tiếng Việt: <code>{{ tesseract }}</code></p>
+  {% else %}<p class="bao-vang" style="margin:0">Chưa có Tesseract tiếng Việt. Bản đóng gói <b>CheTen.zip</b> đã kèm sẵn; nếu vẫn báo thiếu, giải nén lại cả thư mục (giữ thư mục con <code>tesseract</code> cạnh CheTen.exe).</p>{% endif %}
+</div>
+{% endblock %}

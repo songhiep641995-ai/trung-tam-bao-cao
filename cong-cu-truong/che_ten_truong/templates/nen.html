@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block tieu_de %}Che tên{% endblock %} – Che tên tại trường</title>
+<link rel="stylesheet" href="/static/kieu.css?v={{ phien_ban }}">
+</head><body>
+{% if dang_mo %}
+{% macro muc(href, ten) -%}
+<a href="{{ href }}" class="{% if duong_dan == href %}dang-mo{% endif %}">{{ ten }}</a>
+{%- endmacro %}
+<div class="khung">
+<aside class="menu">
+  <div class="ten-web">Che tên tại trường<small>Chạy trên máy này, không lên mạng</small></div>
+  <nav>
+    {{ muc("/", "Che tệp") }}
+    {{ muc("/hoc-sinh", "Học sinh & mã") }}
+    {{ muc("/cai-dat", "Cài đặt") }}
+  </nav>
+  <form method="post" action="/khoa" class="khoa-may"><button title="Khóa bảng mã khi rời máy">Khóa lại</button></form>
+</aside>
+<div class="noi-dung"><main>{% block noi_dung %}{% endblock %}</main></div>
+</div>
+{% else %}
+<main>{{ self.noi_dung() }}</main>
+{% endif %}
+</body></html>
