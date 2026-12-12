@@ -4,7 +4,7 @@
 <title>{% block tieu_de %}Trung tâm báo cáo{% endblock %} – TH Đống Đa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/static/kieu.css?v=10">
+<link rel="stylesheet" href="/static/kieu.css?v=11">
 </head><body>
 {% if toi %}
 {% macro muc(href, ten, dem=0, mau="") -%}
@@ -31,7 +31,6 @@
     {% if co_quyen(toi, "quan_ly_tai_khoan") %}
     <span class="nhom-menu">Hệ thống</span>
     {{ muc("/tai-khoan", "Tài khoản") }}
-    {{ muc("/danh-sach-hs", "Mã hóa danh sách HS") }}
     {% endif %}
   </nav>
   <div class="toi">
