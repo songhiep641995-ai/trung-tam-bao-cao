@@ -14,12 +14,17 @@
   function bao(chu, loi) { $("loi").hidden = !loi; $("bao").hidden = !!loi; (loi ? $("loi") : $("bao")).textContent = chu; }
   const moBangMa = () => BM.daCo() && BM.dangMo();
 
+  // Khung bảng mã (chìa khóa tên ↔ mã HS, chỉ nằm trên máy này)
   function trangThai() {
-    const tt = $("tt-bang-ma");
-    if (moBangMa()) { tt.textContent = "Máy này có bảng mã: cột Họ tên hiện tên thật. Máy chủ chỉ giữ mã HS, không có tên, ngày sinh, mã định danh học sinh."; tt.className = "bao-xanh"; }
-    else if (BM.daCo()) { tt.textContent = "Bảng mã trên máy này đang khóa: chỉ thấy mã HS."; tt.className = "bao-vang"; }
-    else { tt.textContent = "Máy này chưa có bảng mã: chỉ thấy mã HS, và không nạp được danh sách học sinh (vào trang Mã hóa danh sách HS)."; tt.className = "bao-vang"; }
-    $("f-mo").hidden = !(BM.daCo() && !BM.dangMo());
+    const co = BM.daCo(), mo = co && BM.dangMo();
+    $("k-chua-co").hidden = co;
+    $("f-mo").hidden = !co || mo;
+    $("k-da-mo").hidden = !mo;
+    if (mo) $("k-tom-tat").textContent = `(${BM.hs.length} em). Cột Họ tên hiện tên thật.`;
+  }
+  async function lam(fn) {
+    $("loi").hidden = true; $("bao").hidden = true;
+    try { await fn(); } catch (e) { bao(e instanceof BM.SaiMatKhau ? "Mật khẩu không đúng." : (e.message || String(e)), true); }
   }
 
   async function ve() {
@@ -51,11 +56,33 @@
   }
 
   document.querySelectorAll("#tab button").forEach(b => b.onclick = () => { bang = b.dataset.bang; trang = 1; ve(); });
-  $("f-mo").onsubmit = async ev => {
-    ev.preventDefault();
-    try { await BM.mo(ev.target.mk.value); ev.target.reset(); trangThai(); ve(); }
-    catch (e) { bao(e instanceof BM.SaiMatKhau ? "Mật khẩu không đúng." : e.message, true); }
+  $("f-tao").onsubmit = ev => { ev.preventDefault(); lam(async () => {
+    const f = ev.target;
+    if (f.mk.value !== f.mk2.value) throw new Error("Hai lần nhập mật khẩu không giống nhau");
+    await BM.taoMoi(f.mk.value); f.reset(); trangThai();
+    bao("Đã tạo bảng mã. Bước tiếp: nạp Excel học sinh, rồi bấm Tải tệp khóa để cất vào USB.");
+  }); };
+  $("f-nhap").onsubmit = ev => { ev.preventDefault(); lam(async () => {
+    const f = ev.target;
+    await BM.mo(f.mk.value, await f.tep.files[0].text()); f.reset(); trangThai(); ve(); bao("Đã mở bảng mã trên máy này.");
+  }); };
+  $("f-mo").onsubmit = ev => { ev.preventDefault(); lam(async () => {
+    await BM.mo(ev.target.mk.value); ev.target.reset(); trangThai(); ve();
+  }); };
+  $("xoa-may").onclick = () => {
+    if (!confirm("Xóa bảng mã khỏi máy này? Chỉ làm trên máy dùng nhờ. Máy chính và tệp khóa trong USB vẫn còn.")) return;
+    BM.xoaKhoiMay(); trangThai(); ve(); bao("Đã xóa bảng mã khỏi máy này.");
   };
+  $("khoa-lai").onclick = () => { BM.khoa(); trangThai(); ve(); bao("Đã khóa bảng mã."); };
+  $("tai-khoa").onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([BM.tepKhoa()], { type: "application/octet-stream" }));
+    a.download = "bang-ma-hs.khoa"; document.body.appendChild(a); a.click(); a.remove();
+  };
+  $("f-doi-mk").onsubmit = ev => { ev.preventDefault(); lam(async () => {
+    await BM.doiMatKhau(ev.target.cu.value, ev.target.moi.value);
+    ev.target.reset(); bao("Đã đổi mật khẩu. Hãy tải lại tệp khóa.");
+  }); };
   document.querySelectorAll("#ba-o input[type=file]").forEach(inp => inp.onchange = async () => {
     const tep = inp.files[0], b = inp.dataset.bang; inp.value = "";
     if (!tep) return;
@@ -66,7 +93,7 @@
       if (kq.nam_hoc && kq.nam_hoc !== NAM && confirm(`Tệp ghi năm học ${kq.nam_hoc}, trang đang mở năm ${NAM}. Nạp vào năm ${kq.nam_hoc}?`)) nam = kq.nam_hoc;
       const so = await DL.gui(b, nam, kq.dong);
       let chu = `Đã nạp ${so} dòng vào năm học ${nam}.`;
-      if (kq.bang_ma) chu += ` Bảng mã: ${kq.bang_ma.moi} em mới, ${kq.bang_ma.giu_ma} em giữ mã cũ (họ tên, ngày sinh, mã định danh ở lại máy này).`;
+      if (kq.bang_ma) chu += ` Bảng mã: ${kq.bang_ma.moi} em mới, ${kq.bang_ma.giu_ma} em giữ mã cũ (họ tên, ngày sinh, mã định danh ở lại máy này). Nhớ tải lại tệp khóa để sao lưu.`;
       if (kq.bo_qua.length) chu += ` Cột không gửi lên: ${kq.bo_qua.join(", ")}.`;
       if (nam !== NAM) { location.href = "?nam_hoc=" + encodeURIComponent(nam); return; }
       sessionStorage.setItem("dl-bao", chu); location.reload();

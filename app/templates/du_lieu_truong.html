@@ -4,10 +4,33 @@
 <p class="mo">Học sinh, giáo viên, lớp học của năm học <b>{{ nam_hoc }}</b>. {{ TEN_TRO_LY.split(" - ")[0] }} đếm thẳng trên các bảng này, đúng từng con số.</p></div>
 <form method="get"><label>Năm học<select name="nam_hoc" onchange="this.form.submit()">
   {% for n in cac_nam %}<option {% if n == nam_hoc %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label></form></div>
-<p class="bao-xanh" id="tt-bang-ma">Máy chủ chỉ giữ mã HS, không có tên, ngày sinh, mã định danh học sinh.</p>
 <p class="loi" id="loi" hidden></p><p class="tot" id="bao" hidden></p>
-<form class="hop hep" id="f-mo" hidden><b>Bảng mã trên máy này đang khóa.</b> Mở để thấy tên và để nạp danh sách học sinh.
-  <div class="khoa-o"><input type="password" name="mk" placeholder="Mật khẩu bảng mã" required autocomplete="current-password"><button class="chinh">Mở khóa</button></div></form>
+<div class="hop" id="khoa">
+  <div id="k-chua-co" hidden>
+    <b>Máy này chưa có bảng mã học sinh</b> <span class="mo">(bảng đổi tên ↔ mã HS, chỉ nằm trên máy này, khóa bằng mật khẩu).</span>
+    <div class="hai-o" style="margin-top:10px">
+      <form id="f-tao"><b>Tạo bảng mã mới</b> <span class="mo">(làm 1 lần, trên máy chính)</span>
+        <div class="khoa-o"><input type="password" name="mk" minlength="8" required placeholder="Mật khẩu (ít nhất 8 ký tự)" autocomplete="new-password">
+        <input type="password" name="mk2" minlength="8" required placeholder="Nhập lại" autocomplete="new-password"><button class="chinh">Tạo</button></div></form>
+      <form id="f-nhap"><b>Mở từ tệp khóa</b> <span class="mo">(tệp bang-ma-hs.khoa tải từ máy chính)</span>
+        <div class="khoa-o"><input type="file" name="tep" accept=".khoa,.json" required>
+        <input type="password" name="mk" required placeholder="Mật khẩu" autocomplete="current-password"><button>Mở</button></div></form>
+    </div>
+  </div>
+  <form id="f-mo" hidden><b>Bảng mã trên máy này đang khóa.</b> Mở để thấy tên học sinh và để nạp danh sách học sinh.
+    <div class="khoa-o"><input type="password" name="mk" placeholder="Mật khẩu bảng mã" required autocomplete="current-password"><button class="chinh">Mở khóa</button>
+    <button type="button" class="phu nut-nho" id="xoa-may">Xóa bảng mã khỏi máy này</button></div></form>
+  <div id="k-da-mo" hidden class="khoa-o" style="align-items:center;flex-wrap:wrap">
+    <span style="flex:1"><b>Bảng mã đang mở trên máy này</b> <span id="k-tom-tat" class="mo"></span><br>
+      <span class="mo"><small>Máy chủ chỉ giữ mã HS, không có tên, ngày sinh, mã định danh học sinh.</small></span></span>
+    <button type="button" id="tai-khoa">Tải tệp khóa (sao lưu, chuyển máy)</button>
+    <button type="button" class="phu" id="khoa-lai">Khóa lại</button>
+    <details style="width:100%"><summary class="mo">Đổi mật khẩu bảng mã</summary>
+      <form id="f-doi-mk" class="khoa-o"><input type="password" name="cu" required placeholder="Mật khẩu hiện tại">
+        <input type="password" name="moi" minlength="8" required placeholder="Mật khẩu mới (ít nhất 8 ký tự)"><button>Đổi</button></form>
+      <p class="mo"><small>Đổi xong nhớ tải lại tệp khóa: tệp khóa cũ vẫn mở bằng mật khẩu cũ.</small></p></details>
+  </div>
+</div>
 <div class="ba-o" data-nam="{{ nam_hoc }}" id="ba-o">
   {% for b, ten, nut in [("hoc_sinh", "Học sinh", "Nạp Excel học sinh"), ("giao_vien", "Giáo viên", "Nạp Excel giáo viên"), ("lop", "Lớp học", "Nạp Excel lớp")] %}
   {% set l = tq[b] %}
@@ -30,5 +53,5 @@ Giáo viên: không gửi điện thoại, mã định danh; ngày sinh chỉ g�
 <script src="/static/che-ten/thu-vien/jszip.min.js"></script>
 <script src="/static/che-ten/che-tep.js?v=1"></script>
 <script src="/static/che-ten/du-lieu-truong.js?v=1"></script>
-<script src="/static/che-ten/trang-du-lieu.js?v=1"></script>
+<script src="/static/che-ten/trang-du-lieu.js?v=2"></script>
 {% endblock %}

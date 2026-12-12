@@ -237,3 +237,4 @@ mark { background:#fef08a; color:inherit; padding:0 1px; border-radius:3px; }
 @media (max-width:800px){.ba-o{grid-template-columns:1fr}}
 .nut-tep span{display:inline-block;padding:8px 14px;border-radius:10px;border:1px solid #d1d5db;background:#fff;cursor:pointer;font-weight:500}
 .nut-tep span.chinh{background:var(--xanh);color:#fff;border-color:var(--xanh);font-weight:600}
+[hidden]{display:none !important}
