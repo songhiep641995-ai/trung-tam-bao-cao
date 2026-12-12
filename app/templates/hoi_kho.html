@@ -1,7 +1,7 @@
-{% extends "nen.html" %}{% block tieu_de %}Hỏi kho{% endblock %}
+{% extends "nen.html" %}{% block tieu_de %}Tra cứu kho tài liệu{% endblock %}
 {% macro chu_to(phan) %}{% for t, to in phan %}{% if to %}<mark>{{ t }}</mark>{% else %}{{ t }}{% endif %}{% endfor %}{% endmacro %}
 {% block noi_dung %}
-<h1>Hỏi kho</h1>
+<h1>Tra cứu kho tài liệu</h1>
 <p class="mo">Gõ tên, số hiệu hoặc vài chữ trong hồ sơ, có dấu hay không dấu đều được.
 {% if not toi.vai_tro in ('bgh', 'quan_tri') %}Kho chỉ tìm trong hồ sơ của bạn và hồ sơ Chung.{% endif %}</p>
 

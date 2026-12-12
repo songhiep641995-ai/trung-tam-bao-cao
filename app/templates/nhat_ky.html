@@ -19,6 +19,7 @@
   <td>{{ n.ms }} ms{% if n.ai_ms %} + {{ '%.1f'|format(n.ai_ms / 1000)|replace('.', ',') }} s{% endif %}</td></tr>
 {% endfor %}
 </table></div>
+{% with don_vi="câu hỏi" %}{% include "_thanh_trang.html" %}{% endwith %}
 {% endif %}
 {% elif not ds %}<p class="mo">Chưa có thao tác nào.</p>{% else %}
 <div class="cuon"><table class="bang">
@@ -29,5 +30,6 @@
   <td>{{ n.chi_tiet or "" }}</td></tr>
 {% endfor %}
 </table></div>
+{% with don_vi="thao tác" %}{% include "_thanh_trang.html" %}{% endwith %}
 {% endif %}
 {% endblock %}

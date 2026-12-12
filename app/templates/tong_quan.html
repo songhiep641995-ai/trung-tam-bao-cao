@@ -10,4 +10,12 @@
   <a href="/quan-ly-kho?trang_thai=cho_ocr" class="the"><span>Đang chờ xử lý</span><b>{{ dem_kho.dang_cho }}</b><span>Đang nạp hoặc chờ đọc ảnh</span></a>
   <a href="/quan-ly-kho?trang_thai=loi" class="the"><span>Bị lỗi</span><b class="cam">{{ dem_kho.loi }}</b><span>Cần xem lại</span></a>
 </div>
+{% if gan_day %}
+<section class="hop hoat-dong">
+  <h2>Hoạt động gần đây</h2>
+  <ul>{% for n in gan_day %}
+    <li>{{ n.luc|gio }} · {{ n.ten }} · {{ TEN_THAO_TAC.get(n.hanh_dong, n.hanh_dong) }}{% if n.ho_so_id %} · {% if n.hanh_dong != 'xoa' %}<a href="/ho-so/{{ n.ho_so_id }}">#{{ n.ho_so_id }}</a>{% else %}#{{ n.ho_so_id }}{% endif %}{% endif %}{% if n.chi_tiet %} · {{ n.chi_tiet }}{% endif %}</li>
+  {% endfor %}</ul>
+</section>
+{% endif %}
 {% endblock %}
