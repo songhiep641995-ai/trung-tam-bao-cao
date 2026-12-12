@@ -64,12 +64,13 @@ def _goi_openrouter(loi_nhac, giay):
                                                      "token_ra": u.get("completion_tokens")}
 
 
-def goi(loi_nhac: str) -> tuple[str, dict]:
+def goi(loi_nhac: str, phu: str | None = None) -> tuple[str, dict]:
     """Trả (văn bản, thông tin). Gemma 1 lần; bận/quá giờ thì sang mô hình phụ của Google, rồi OpenRouter.
     (Đo 11/12 đêm: Gemma gói miễn phí hay báo 503 "nhu cầu cao" hoặc quá 60 giây, thử lại ngay cũng vô ích.)"""
     giay = float(os.environ.get("KHO_AI_GIAY", "40"))
     chinh = os.environ.get("KHO_MO_HINH", "gemma-4-31b-it")
-    phu = os.environ.get("KHO_MO_HINH_PHU", "")   # anh chọn 11/12: chỉ dùng Gemma (mã nguồn mở)
+    if phu is None:
+        phu = os.environ.get("KHO_MO_HINH_PHU", "")   # anh chọn 11/12: chỉ dùng Gemma (mã nguồn mở)
     global _CHINH_BAN_DEN
     cach = []
     if _khoa_google():

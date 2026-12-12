@@ -634,14 +634,14 @@ def hoi_kho(request: Request, q: str = ""):
 
 
 @app.get("/tro-ly/hoi")
-def tro_ly_hoi(request: Request, q: str = ""):
+def tro_ly_hoi(request: Request, q: str = "", truoc: str = ""):
     """Bong bóng Trợ lý số: kết quả của chương trình dạng JSON (dưới 1 giây). Xác nhận AI gọi tiếp /hoi-kho/ai."""
     toi = yeu_cau(request, "hoi_kho")
     q = q.strip()[:300]
     if not q:
         return JSONResponse({"ket_luan": "trong"})
     # Dữ liệu trường (HS, GV, lớp): chương trình đếm, dưới 1 giây; câu khó thì JS gọi tiếp /tro-ly/du-lieu (AI)
-    dl = hoi_du_lieu.tra_loi(q, phan_quyen.co_quyen(toi, "lay_so_lieu"))
+    dl = hoi_du_lieu.tra_loi(q, phan_quyen.co_quyen(toi, "lay_so_lieu"), truoc=truoc)
     if dl and dl["trang_thai"] in ("xong", "can_ai"):
         return JSONResponse({"ket_luan": "du_lieu", "dl": dl})
     kq = kho_tim.hoi(q, toi, phan_quyen.co_quyen(toi, "xem_toan_kho"))
@@ -665,18 +665,18 @@ def tro_ly_hoi(request: Request, q: str = ""):
 
 
 @app.get("/tro-ly/du-lieu")
-def tro_ly_du_lieu(request: Request, q: str = ""):
+def tro_ly_du_lieu(request: Request, q: str = "", truoc: str = ""):
     """Câu hỏi dữ liệu trường mà chương trình chưa hiểu chắc: AI dịch thành điều kiện lọc (không thấy dữ liệu)."""
     toi = yeu_cau(request, "hoi_kho")
-    dl = hoi_du_lieu.tra_loi(q.strip()[:300], phan_quyen.co_quyen(toi, "lay_so_lieu"), dung_ai=True)
+    dl = hoi_du_lieu.tra_loi(q.strip()[:300], phan_quyen.co_quyen(toi, "lay_so_lieu"), dung_ai=True, truoc=truoc)
     return JSONResponse(dl or {"trang_thai": "khong_hieu"})
 
 
 @app.get("/du-lieu-truong/ma")
-def du_lieu_truong_ma(request: Request, q: str = ""):
+def du_lieu_truong_ma(request: Request, q: str = "", truoc: str = ""):
     """Danh sách mã HS khớp câu hỏi (BGH, quản trị). Máy có bảng mã tự đổi mã thành tên."""
     toi = yeu_cau(request, "lay_so_lieu")
-    dl = hoi_du_lieu.tra_loi(q.strip()[:300], True)
+    dl = hoi_du_lieu.tra_loi(q.strip()[:300], True, truoc=truoc)
     if not dl or dl["trang_thai"] != "xong" or dl["bang"] != "hoc_sinh":
         return JSONResponse({"ma": []})
     return JSONResponse({"ma": dlt.ma_hs(dl["nam_hoc"], dl["loc"])})

@@ -14,6 +14,7 @@
   const GOI_Y = ['Báo cáo sơ kết thư viện 2025-2026', '460/KH-ĐĐ', 'Số lượng sách giáo khoa'];
 
   const tao = (the, lop, chu) => { const e = document.createElement(the); if (lop) e.className = lop; if (chu != null) e.textContent = chu; return e; };
+  const tr = m => (m.truoc ? '&truoc=' + encodeURIComponent(m.truoc) : '');
   const lk = (href, chu) => { const a = tao('a', '', chu); a.href = href; return a; };
 
   function theHoSo(hs) {
@@ -83,7 +84,7 @@
       const a = lk('#', 'Xem danh sách ' + dl.tong + ' em'), o = tao('div', 'nho');
       a.onclick = e => {
         e.preventDefault(); a.remove();
-        fetch('/du-lieu-truong/ma?q=' + encodeURIComponent(m.cau)).then(r => r.json()).then(j => {
+        fetch('/du-lieu-truong/ma?q=' + encodeURIComponent(m.cau) + tr(m)).then(r => r.json()).then(j => {
           const bm = window.CheTen && window.CheTen.BangMa;
           const ten = ma => { if (!bm || !bm.dangMo || !bm.dangMo()) return ''; const h = bm.tra(ma)[0]; return h ? ' ' + h.ten : ''; };
           o.textContent = j.ma.map(x => x.ma + ten(x.ma) + ' (' + x.lop + ')').join(', ');
@@ -167,18 +168,19 @@
   }
   function hoiDL(m) {
     m.dl_cho = true; luu(); veTin();
-    return fetch('/tro-ly/du-lieu?q=' + encodeURIComponent(m.cau))
+    return fetch('/tro-ly/du-lieu?q=' + encodeURIComponent(m.cau) + tr(m))
       .then(r => r.ok ? r.json() : { trang_thai: 'ai_ban' }).catch(() => ({ trang_thai: 'ai_ban' }))
       .then(dl => { delete m.dl_cho; m.dl = dl; luu(); veTin(); });
   }
   function chay(m) {
-    fetch('/tro-ly/hoi?q=' + encodeURIComponent(m.cau)).then(r => r.ok ? r.json() : Promise.reject())
+    fetch('/tro-ly/hoi?q=' + encodeURIComponent(m.cau) + tr(m)).then(r => r.ok ? r.json() : Promise.reject())
       .then(kq => { delete m.cho; m.kq = kq; luu(); veTin(); if (kq.ket_luan === 'du_lieu') { if (kq.dl.trang_thai === 'can_ai') return hoiDL(m); return; } if (kq.ket_luan === 'so_lieu') return hoiSo(m); if (kq.ket_luan !== 'khong') return hoiAI(m); })
       .catch(() => { delete m.cho; m.loi = true; luu(); veTin(); });
   }
   function hoi(cau) {
+    const cu = tt.tin.filter(x => x.ai_hoi).pop();       // câu hỏi ngay trước, để hiểu "đó", "họ", "vậy"
     tt.tin.push({ ai_hoi: true, cau });
-    const m = { cau, cho: true }; tt.tin.push(m); luu(); veTin(); chay(m);
+    const m = { cau, cho: true, truoc: cu ? cu.cau : '' }; tt.tin.push(m); luu(); veTin(); chay(m);
   }
   ve();
   // chuyển trang giữa lúc đang chờ: hỏi tiếp (câu đã hỏi thì máy chủ trả lại ngay, không gọi AI lần nữa)
