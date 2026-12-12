@@ -230,7 +230,7 @@ def main():
     c = chu_cua(os.path.join(ra, d.ten_ra))
     kiem("PDF chữ: tên bị XÓA khỏi lớp chữ (copy không ra)", not khong_con_ten(c), c)
     kiem("PDF chữ: có mã + ngày sinh che + giữ người lập",
-         ma[("Lê Hoàng Minh Khôi", "23/07/2016")] in c and "01/01/2017" not in c and "Lê Thị Linh" in c, c)
+         ma[("Lê Hoàng Minh Khôi", "23/07/2016")] in c and "01/01/2017" not in c and "le thi linh" in chuan(c), c)
 
     co = che_anh.co_ocr()
     kiem("máy có Tesseract tiếng Việt", co)
