@@ -1,5 +1,9 @@
 """Đọc số hiệu + tiêu đề từ bản quét OCR (lỗi cần sửa số 4, 5 – hồ sơ 361-KH)."""
-from app.kho.dat_ten import dat_ten, doc
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from app.kho.dat_ten import dat_ten, doc  # noqa: E402
 
 TEN_TEP = "361-KH tổ chức Chuyên đề Em làm quen với thư viện dành cho học sinh lớp 1 năm học 2026-2027.signed.pdf"
 DAU = ("UBND PHƯỜNG TÂN HÒA CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\n"
