@@ -51,11 +51,13 @@ Giải nghĩa của nhà trường (luôn theo đúng):
 {ban_do}
 
 Quy tắc SQL:
-- Chỉ dùng các bảng/cột dưới đây. Mọi bảng dùng tới phải lọc nam_hoc = '{nam_hoc}'.
+- Chỉ dùng các bảng/cột dưới đây. Dữ liệu đã là của năm học {nam_hoc}: KHÔNG cần (và không được) lọc theo năm học.
+- Cột ghi "chưa có dữ liệu" là cột trống: câu hỏi cần cột đó thì trả dạng 3 (khong_co), không được đếm ra 0.
 - Giá trị chữ: dùng đúng giá trị trong danh sách cho sẵn (phân biệt dấu). Tên người trong câu hỏi ("cô Hiền", "thầy Hùng") thì dùng LIKE '%Hiền%' trên ho_ten hoặc gvcn.
 - "bao nhiêu" -> COUNT. "tên gì / là ai / những ai / kể tên" -> trả cột ho_ten (thêm cột liên quan nếu có ích).
 - "nhiều nhất / ít nhất / đông nhất / lớn tuổi nhất": trả TẤT CẢ dòng bằng giá trị cao nhất/thấp nhất (không dùng LIMIT 1, vì có thể nhiều dòng bằng nhau).
-- So sánh tháng/năm sinh giáo viên: ngay_sinh dạng 'YYYY-MM'.
+- So sánh tháng/năm sinh giáo viên: ngay_sinh dạng 'YYYY-MM' (chương trình tự hiển thị thành MM/YYYY).
+- Chỉ lấy cột cần cho câu trả lời (vd hỏi tên thì chỉ ho_ten, không lặp lại cột đã lọc như mon_day).
 - Câu hỏi có nhiều ý (vd "bao nhiêu em nữ, GVCN là ai") -> một SELECT với các truy vấn con, đặt tên cột rõ (AS so_nu, AS gvcn).
 - Không dùng LIMIT nhỏ hơn 200.
 {ngu_canh}
@@ -105,7 +107,7 @@ def luoc_do(nam_hoc: str) -> str:
     with ket_noi() as c:
         for bang in sorted(BANG_DUOC):
             cot = [r[1] for r in c.execute(f"PRAGMA table_info({bang})")]
-            phan = []
+            phan, trong = [], []
             for k in cot:
                 if k == "nam_hoc":
                     continue
@@ -114,9 +116,14 @@ def luoc_do(nam_hoc: str) -> str:
                     continue
                 gt = [r[0] for r in c.execute(
                     f"SELECT DISTINCT {k} FROM {bang} WHERE nam_hoc = ? AND {k} IS NOT NULL AND {k} != '' ORDER BY {k} LIMIT 41", (nam_hoc,))]
+                if not gt:
+                    trong.append(k)
+                    continue
                 vi_du = ", ".join(f"'{g}'" for g in gt[:40]) + (" …" if len(gt) > 40 else "")
-                phan.append(f"{k} [{vi_du or 'trống'}]")
-            dong.append(f"- {bang}: {MO_TA_BANG[bang]}\n  cột: " + "; ".join(phan))
+                phan.append(f"{k} [{vi_du}]")
+            so = c.execute(f"SELECT COUNT(*) FROM {bang} WHERE nam_hoc = ?", (nam_hoc,)).fetchone()[0]
+            dong.append(f"- {bang} ({so} dòng): {MO_TA_BANG[bang]}\n  cột: " + "; ".join(phan)
+                        + (f"\n  chưa có dữ liệu: {', '.join(trong)}" if trong else ""))
     return "\n".join(dong)
 
 
@@ -133,9 +140,20 @@ def kiem_sql(sql: str, nam_hoc: str) -> str:
     cte = {b.lower() for b in re.findall(r"(?i)\b([a-z_][a-z0-9_]*)\s+as\s*\(", s)}
     if not bang or not (bang - cte) <= BANG_DUOC:
         raise ValueError(f"dùng bảng không được phép: {', '.join(sorted(bang - cte - BANG_DUOC))}")
-    if nam_hoc not in s:
-        raise ValueError("thiếu điều kiện năm học")
-    return s
+    return ap_nam_hoc(s, nam_hoc)
+
+
+def ap_nam_hoc(sql: str, nam_hoc: str) -> str:
+    """Chương trình tự lọc năm học: mỗi bảng sau FROM/JOIN thay bằng bảng con chỉ gồm năm học đó
+    (AI hay quên điều kiện năm học, đo 13/12: 6/20 câu). Bí danh giữ nguyên để cột "dl_lop.gvcn" vẫn đúng."""
+    if not re.fullmatch(r"20\d\d-20\d\d", nam_hoc or ""):
+        raise ValueError("năm học không hợp lệ")
+
+    def thay(m):
+        bang, bi_danh = m.group(2).lower(), m.group(4)
+        return f"{m.group(1)} (SELECT * FROM {bang} WHERE nam_hoc = '{nam_hoc}') AS {bi_danh or bang}"
+    return re.sub(r"(?i)(\bfrom|\bjoin|,)\s*(dl_hoc_sinh|dl_giao_vien|dl_lop)\b(?!\.)(\s+(?:as\s+)?(?!where\b|join\b|on\b|group\b|order\b|"
+                  r"left\b|inner\b|cross\b|limit\b|union\b|having\b|natural\b)([a-z_][a-z0-9_]*))?", thay, sql)
 
 
 def chay_sql(sql: str, gioi_han: int = 200) -> tuple[list[str], list[tuple]]:
@@ -226,6 +244,9 @@ def tra_loi(cau: str, nam_hoc: str, truoc: str = "", truoc_sql: str = "", dung_a
     try:
         sql = kiem_sql(sql, nam_hoc)
         cot, hang = chay_sql(sql)
+        # tháng/năm sinh lưu 'YYYY-MM', hiện cho người đọc thành 'MM/YYYY'
+        hang = [tuple(f"{v[5:]}/{v[:4]}" if isinstance(v, str) and re.fullmatch(r"(19|20)\d\d-\d\d", v) else v for v in h)
+                for h in hang]
     except (ValueError, sqlite3.Error) as e:
         _ghi(cau, truoc, "loi_sql", str(e), sql, tt)
         return {"trang_thai": "loi_sql", "nam_hoc": nam_hoc, "ly_do": str(e)[:200], "sql": sql}
