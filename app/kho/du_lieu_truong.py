@@ -10,6 +10,7 @@ Mỗi lần nạp một bảng của một năm học sẽ THAY TOÀN BỘ bản
 """
 import re
 import time
+import unicodedata
 
 from .chu import bo_dau
 from .csdl import ket_noi
@@ -21,7 +22,7 @@ COT_HS = {
     "phuong_xa": "Phường/xã",
 }
 COT_GV = {
-    "ho_ten": "Họ tên", "gioi_tinh": "Giới tính", "nam_sinh": "Năm sinh", "trang_thai": "Trạng thái",
+    "ho_ten": "Họ tên", "gioi_tinh": "Giới tính", "nam_sinh": "Năm sinh", "ngay_sinh": "Tháng/năm sinh", "trang_thai": "Trạng thái",
     "dan_toc": "Dân tộc", "vi_tri": "Vị trí việc làm", "chuc_vu": "Nhóm chức vụ",
     "hop_dong": "Hình thức hợp đồng", "trinh_do": "Trình độ CMNV", "mon_day": "Môn dạy",
 }
@@ -59,6 +60,7 @@ CREATE TABLE IF NOT EXISTS dl_lop (
     ghep_vao TEXT, ban_tru TEXT, so_buoi TEXT, giai_the TEXT, diem_truong TEXT,
     PRIMARY KEY (nam_hoc, ten_lop)
 );
+-- ngay_sinh của GV: dạng 1980-01 (tháng/năm), để lọc "sinh trước tháng 5/1980"
 CREATE TABLE IF NOT EXISTS dl_lan_nap (
     nam_hoc TEXT NOT NULL, bang TEXT NOT NULL, so_dong INTEGER, nguoi TEXT, luc REAL,
     PRIMARY KEY (nam_hoc, bang)
@@ -73,6 +75,8 @@ class LoiNap(ValueError):
 def khoi_tao():
     with ket_noi() as c:
         c.executescript(SCHEMA)
+        if "ngay_sinh" not in {r[1] for r in c.execute("PRAGMA table_info(dl_giao_vien)")}:
+            c.execute("ALTER TABLE dl_giao_vien ADD COLUMN ngay_sinh TEXT")
 
 
 def _gon(v) -> str:
@@ -111,6 +115,8 @@ def kiem_tra(bang: str, nam_hoc: str, dong: list) -> list[dict]:
                 raise LoiNap(f"Dòng {i}: thiếu họ tên giáo viên.")
             if x["nam_sinh"] and not re.fullmatch(r"(19|20)\d\d", x["nam_sinh"]):
                 raise LoiNap(f"Dòng {i}: năm sinh chỉ được 4 chữ số.")
+            if x["ngay_sinh"] and not re.fullmatch(r"(19|20)\d\d-(0[1-9]|1[0-2])", x["ngay_sinh"]):
+                raise LoiNap(f"Dòng {i}: ngày sinh giáo viên chỉ gửi tháng/năm (dạng 1980-01).")
             x["stt"] = i
         ra.append(x)
     khoa = "ma" if bang == "hoc_sinh" else "ten_lop" if bang == "lop" else None
@@ -168,18 +174,43 @@ def danh_sach(bang: str, nam_hoc: str, trang: int = 1, mot_trang: int = 30, loc:
     return {"tong": tong, "hang": [dict(h) for h in hang]}
 
 
+def chuan_i(s: str) -> str:
+    """'quản lý' và 'quản lí' coi như một (y cuối âm tiết sau phụ âm = i)."""
+    s = unicodedata.normalize("NFC", s or "")
+    return re.sub(r"(?<=[bcdđghklmnpqrstvx])([yýỳỷỹỵ])(?!\w)",
+                  lambda m: "iíìỉĩị"["yýỳỷỹỵ".index(m.group(1))], s, flags=re.I)
+
+
 def _so_khop(v: str) -> str:
-    return bo_dau(v or "").lower().replace(" ", "")
+    return bo_dau(chuan_i(v or "")).lower().replace(" ", "")
+
+
+KHONG_CO = ("", "khong", "-", "0", "x0")
+COT_TEN = {"giao_vien": {"ho_ten"}, "lop": {"gvcn", "ten_lop"}, "hoc_sinh": set()}
 
 
 def _dieu_kien(bang: str, loc: dict):
-    """loc: {cot: giá trị hoặc [các giá trị]}; chỉ nhận cột trong COT_DEM (+ ten_lop của bảng lớp).
-    So khớp không phân biệt hoa/thường, dấu, khoảng trắng ("3a" = "3A", "Nu" = "Nữ")."""
-    hop_le = set(COT_DEM[bang]) | ({"ten_lop"} if bang == "lop" else set())
+    """loc: {cot: giá trị | [các giá trị] | {"co": True} | {"chua": "thuy lan"} | {"truoc"/"sau": "1980-05"}}.
+    Chỉ nhận cột trong COT_DEM (+ cột tên/ngày sinh khi cần tra). So khớp không phân biệt hoa/thường,
+    dấu, khoảng trắng, i/y ("3a" = "3A", "Nu" = "Nữ", "quản lí" = "quản lý")."""
+    hop_le = set(COT_DEM[bang]) | COT_TEN[bang] | ({"ngay_sinh"} if bang == "giao_vien" else set())
     dk, ts = "", []
     for cot, gt in loc.items():
         if cot not in hop_le:
             raise LoiNap(f"Không lọc được theo cột {cot}.")
+        if isinstance(gt, dict):
+            if gt.get("co"):
+                dk += f" AND so_khop({cot}) NOT IN ({', '.join('?' * len(KHONG_CO))})"
+                ts += list(KHONG_CO)
+            elif gt.get("chua"):
+                dk += f" AND so_khop({cot}) LIKE ?"
+                ts.append("%" + _so_khop(gt["chua"]) + "%")
+            for k, dau in (("truoc", "<"), ("sau", ">")):
+                if gt.get(k):
+                    # ngày sinh GV dạng 1980-01; dòng cũ chỉ có năm thì so theo năm
+                    dk += f" AND COALESCE(NULLIF(ngay_sinh, ''), nam_sinh) {dau} ?" if cot == "ngay_sinh" else f" AND {cot} {dau} ?"
+                    ts.append(str(gt[k]))
+            continue
         gt = gt if isinstance(gt, list) else [gt]
         gt = [_so_khop(str(g)) for g in gt if str(g).strip()][:50]
         if not gt:
@@ -187,6 +218,20 @@ def _dieu_kien(bang: str, loc: dict):
         dk += f" AND so_khop({cot}) IN ({', '.join('?' * len(gt))})"
         ts += gt
     return dk, ts
+
+
+def ds_giao_vien(nam_hoc: str, loc: dict | None = None, gioi_han: int = 50) -> list[dict]:
+    dk, ts = _dieu_kien("giao_vien", loc or {})
+    with ket_noi() as c:
+        c.create_function("so_khop", 1, _so_khop, deterministic=True)
+        return [dict(r) for r in c.execute(
+            f"SELECT ho_ten, ngay_sinh, nam_sinh, chuc_vu, vi_tri, mon_day FROM dl_giao_vien WHERE nam_hoc = ?{dk} ORDER BY stt LIMIT ?",
+            (nam_hoc, *ts, gioi_han))]
+
+
+def tim_lop_cua_gv(nam_hoc: str, manh_ten: str) -> list[dict]:
+    """Lớp có GVCN chứa mảnh tên ('Thúy Lan' khớp 'Nguyễn Thị Thúy Lan')."""
+    return danh_sach("lop", nam_hoc, 1, 50, {"gvcn": {"chua": manh_ten}})["hang"]
 
 
 def dem(bang: str, nam_hoc: str, loc: dict | None = None, nhom: list | None = None, an_nhom_nho: bool = False):

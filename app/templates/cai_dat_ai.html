@@ -1,0 +1,35 @@
+{% extends "nen.html" %}{% block tieu_de %}Cài đặt AI{% endblock %}
+{% block noi_dung %}
+<h1>Cài đặt AI</h1>
+<p class="nho">Bộ não của {{ ten_tro_ly }}. AI chỉ đọc câu hỏi và mô tả các cột dữ liệu, không thấy danh sách; con số do chương trình đếm.</p>
+{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
+{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+<form method="post" class="hop">
+  <h2>Não đang dùng: {{ nao }}</h2>
+  <label>Chọn não
+    <select name="nao">
+      <option value="claude" {% if cd.get('nao','claude') == 'claude' %}selected{% endif %}>Claude (trả phí theo câu hỏi, nhanh)</option>
+      <option value="gemma" {% if cd.get('nao') == 'gemma' %}selected{% endif %}>Gemma 4 (miễn phí, mã nguồn mở, chậm, hay bận)</option>
+    </select></label>
+  <label>Mô hình Claude
+    <select name="mo_hinh_claude">
+      {% for ma, ten in mo_hinh.items() %}<option value="{{ ma }}" {% if ma == mo_hinh_chon %}selected{% endif %}>{{ ten }}</option>{% endfor %}
+    </select></label>
+  <label>Khóa Claude (API key, bắt đầu bằng sk-ant-)
+    <input type="password" name="khoa" autocomplete="off" placeholder="{% if co_khoa %}Đã có khóa …{{ duoi_khoa }} (để trống nếu không đổi){% else %}Dán khóa từ platform.claude.com{% endif %}"></label>
+  <label>Giải nghĩa chữ riêng của trường (AI luôn làm theo; mỗi dòng một ý)
+    <textarea name="ban_do" rows="9">{{ ban_do }}</textarea></label>
+  <button class="chinh">Lưu</button>
+</form>
+<form method="post" action="/cai-dat-ai/thu" class="hop">
+  <h2>Chạy bộ câu hỏi thử</h2>
+  <p class="nho">Hỏi {{ so_cau }} câu mẫu (đếm, hỏi tên, hỏi nối tiếp, câu mơ hồ). Mất khoảng 1 phút, tốn khoảng 0,01 USD với Haiku.</p>
+  <button>Chạy thử</button>
+</form>
+{% if ket_qua %}
+<table class="bang">
+  <tr><th>#</th><th>Câu hỏi</th><th>{{ ten_tro_ly }} trả lời</th><th>Giây</th></tr>
+  {% for k in ket_qua %}<tr><td>{{ loop.index }}</td><td>{{ k.cau }}</td><td>{{ k.tl }}</td><td>{{ k.giay }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+{% endblock %}
