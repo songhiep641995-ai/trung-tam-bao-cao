@@ -91,7 +91,7 @@ details { margin:12px 0; } summary { cursor:pointer; font-weight:600; padding:6p
 .bang-excel table { border-collapse: collapse; font-size: 13px; }
 .bang-excel td { border: 1px solid #c9ced6; padding: 3px 6px; text-align: center; white-space: nowrap; }
 /* GĐ1: tài khoản và phân quyền */
-.nhom-menu { font-size:12px; color:#6b7280; padding:14px 12px 4px; }
+.nhom-menu { font-size:12px; color:#9ca3af; padding:14px 12px 4px; }
 .toi { flex-wrap:wrap; }
 .toi a.nho { display:block; font-size:13px; color:#93c5fd; margin-top:4px; }
 select { display:block; width:100%; margin-top:4px; padding:10px 12px; border:1px solid #d1d5db; border-radius:10px; font:inherit; background:#fff; min-height:44px; }
@@ -102,7 +102,7 @@ select { display:block; width:100%; margin-top:4px; padding:10px 12px; border:1p
 .dong-form { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
 .dong-form input, .dong-form select { width:auto; flex:1 1 90px; margin:0; min-width:0; }
 .bang form { margin:0; }
-tr.da-khoa td { color:#9ca3af; }
+tr.da-khoa td { color:#4b5563; font-style:italic; }
 /* GĐ2: nộp hồ sơ */
 .vung-tha { display:flex; flex-direction:column; gap:8px; align-items:center; text-align:center; border:2px dashed #93c5fd; border-radius:14px; padding:28px 16px; background:#f8fbff; cursor:pointer; font-weight:400; }
 .vung-tha.dang-tha { background:#eff6ff; border-color:var(--xanh); }

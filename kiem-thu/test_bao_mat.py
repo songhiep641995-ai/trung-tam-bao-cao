@@ -144,7 +144,6 @@ def test_dang_xuat_xoa_phien(web):
 
 
 @tc("BM5")
-@pytest.mark.xfail(strict=True, reason="Phiên lưu trong cookie có chữ ký: ai chép được cookie cũ vẫn dùng được tới 8 giờ dù đã đăng xuất. Cần lưu phiên phía máy chủ.")
 def test_cookie_cu_vo_hieu_sau_dang_xuat(web):
     """Cookie cũ bị chép trước khi đăng xuất thì không dùng lại được"""
     c = httpx.Client(base_url=web["goc"], follow_redirects=True, timeout=30)
@@ -184,7 +183,6 @@ def test_chan_doan_mat_khau(gemma_gia):
 
 
 @tc("BM8")
-@pytest.mark.xfail(strict=True, reason="Đăng nhập sai chưa được ghi vào Nhật ký, quản trị không biết có người dò mật khẩu.")
 def test_dang_nhap_sai_duoc_ghi_nhat_ky(web, qt):
     """Đăng nhập sai được ghi vào Nhật ký để quản trị biết"""
     httpx.post(web["goc"] + "/dang-nhap", data={"ten": "ke-do-mat-khau", "mk": "x"})
