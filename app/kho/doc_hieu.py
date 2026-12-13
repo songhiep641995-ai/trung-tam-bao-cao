@@ -196,6 +196,8 @@ def doc_mot(ho_so_id: int) -> dict:
         c.execute("UPDATE doc_hieu SET trang_thai='xong', so_su_kien=?, so_bo=?, so_cau=?, token_vao=?, token_ra=?, "
                   "usd=?, mo_hinh=?, luc=?, loi=NULL WHERE ho_so_id=?",
                   (len(moi), so_bo, len(ds), vao, ra, usd, mo_hinh, time.time(), ho_so_id))
+    print(f"[doc-hieu] xong hồ sơ {ho_so_id}: {len(ds)} câu có số, {len(moi)} sự kiện, bỏ {so_bo} số sai, "
+          f"{vao}+{ra} token, {usd:.4f} USD ({mo_hinh or 'không gọi AI'})", flush=True)
     return {"so_su_kien": len(moi), "so_bo": so_bo, "usd": usd}
 
 
@@ -214,6 +216,7 @@ def _vong_lap():
                 time.sleep(3)
                 continue
             TRANG_THAI["dang_doc"] = r["ten_hien_thi"] or r["ten_goc"]
+            print(f"[doc-hieu] bắt đầu đọc hồ sơ {r['ho_so_id']}", flush=True)
             try:
                 doc_mot(r["ho_so_id"])
             except Exception as e:
