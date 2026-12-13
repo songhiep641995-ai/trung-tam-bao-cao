@@ -19,6 +19,7 @@ def kho(tmp_path, monkeypatch):
     from app.kho import csdl, web_truong, ghep_anh, doc_hieu, ai
     monkeypatch.setattr(csdl, "THU_MUC_KHO", str(tmp_path))
     monkeypatch.setattr(csdl, "DUONG_DAN_DB", str(tmp_path / "kho.db"))
+    monkeypatch.setattr(web_truong, "THU_MUC_ANH", str(tmp_path / "anh-web"))
     monkeypatch.setattr(ai, "_tep_cai_dat", lambda: str(tmp_path / "cai-dat-ai.json"))
     csdl.khoi_tao()
     web_truong.khoi_tao()
