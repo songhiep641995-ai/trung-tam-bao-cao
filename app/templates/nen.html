@@ -4,40 +4,48 @@
 <title>{% block tieu_de %}Trung tâm báo cáo{% endblock %} – TH Đống Đa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/static/kieu.css?v=11">
+<link rel="stylesheet" href="/static/kieu.css?v=12">
 </head><body>
 {% if toi %}
-{% macro muc(href, ten, dem=0, mau="") -%}
-<a href="{{ href }}" class="{% if duong_dan == href or (href != '/' and duong_dan.startswith(href)) %}dang-mo{% endif %}">{{ ten }}{% if dem %}<span class="dem {{ mau }}">{{ dem }}</span>{% endif %}</a>
+{% set IC = {
+ "tong": '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+ "ho_so": '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+ "du_lieu": '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+ "he_thong": '<circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
+} %}
+{% macro nhom(ten, icon, cac_muc) -%}
+{%- set mo = namespace(co=false) -%}
+{%- for href, _ in cac_muc %}{% if duong_dan == href or (href != '/' and duong_dan.startswith(href)) %}{% set mo.co = true %}{% endif %}{% endfor -%}
+<div class="nhom{% if mo.co %} dang-mo{% endif %}">
+  <a class="nut-nhom" href="{{ cac_muc[0][0] }}"><svg viewBox="0 0 24 24">{{ IC[icon]|safe }}</svg><span>{{ ten }}</span></a>
+  {% if cac_muc|length > 1 %}<div class="bay"><b>{{ ten }}</b>
+    {% for href, nhan in cac_muc %}<a href="{{ href }}" class="{% if duong_dan == href or (href != '/' and duong_dan.startswith(href)) %}dang-mo{% endif %}">{{ nhan }}</a>{% endfor %}
+  </div>{% endif %}
+</div>
 {%- endmacro %}
 <div class="khung">
 <aside class="menu">
-  <div class="ten-web">Đống Đa<small>Trung tâm báo cáo</small></div>
+  <a class="logo" href="/" title="Trung tâm báo cáo – TH Đống Đa">ĐĐ</a>
   <nav>
-    {{ muc("/", "Tổng quan") }}
+    {{ nhom("Tổng quan", "tong", [("/", "Tổng quan")]) }}
     {% if co_quyen(toi, "nop_ho_so") %}
-    <span class="nhom-menu">Kho hồ sơ</span>
-    {{ muc("/hoi-kho", "Tra cứu kho tài liệu") }}
-    {{ muc("/nop-ho-so", "Nộp hồ sơ") }}
-    {{ muc("/ho-so-cua-toi", "Hồ sơ của tôi") }}
+      {% set hs = [("/hoi-kho", "Tra cứu kho tài liệu"), ("/nop-ho-so", "Nộp hồ sơ"), ("/ho-so-cua-toi", "Hồ sơ của tôi")] %}
+      {% if co_quyen(toi, "quan_ly_kho") %}{% set hs = hs + [("/quan-ly-kho", "Quản lý kho")] %}{% endif %}
+      {{ nhom("Hồ sơ", "ho_so", hs) }}
     {% endif %}
     {% if co_quyen(toi, "quan_ly_kho") %}
-    {{ muc("/quan-ly-kho", "Quản lý kho") }}
-    {{ muc("/du-lieu-truong", "Dữ liệu trường") }}
+      {{ nhom("Dữ liệu", "du_lieu", [("/du-lieu-truong", "Dữ liệu trường")]) }}
     {% endif %}
-    {% if co_quyen(toi, "xem_nhat_ky") %}
-    {{ muc("/nhat-ky", "Nhật ký") }}
-    {% endif %}
-    {% if co_quyen(toi, "quan_ly_tai_khoan") %}
-    <span class="nhom-menu">Hệ thống</span>
-    {{ muc("/tai-khoan", "Tài khoản") }}
-    {{ muc("/cai-dat-ai", "Cài đặt AI") }}
-    {% endif %}
+    {% set ht = [] %}
+    {% if co_quyen(toi, "quan_ly_tai_khoan") %}{% set ht = [("/tai-khoan", "Tài khoản"), ("/cai-dat-ai", "Cài đặt AI")] %}{% endif %}
+    {% if co_quyen(toi, "xem_nhat_ky") %}{% set ht = ht + [("/nhat-ky", "Nhật ký")] %}{% endif %}
+    {% if ht %}{{ nhom("Hệ thống", "he_thong", ht) }}{% endif %}
   </nav>
-  <div class="toi">
-    <div>{{ toi.ho_ten }}<small>{{ ten_vai_tro(toi.vai_tro) }}{% if toi.to_chuyen_mon %} · {{ toi.to_chuyen_mon }}{% endif %}</small>
-      <a href="/doi-mat-khau" class="nho">Đổi mật khẩu</a></div>
-    <form method="post" action="/dang-xuat"><button>Đăng xuất</button></form>
+  <div class="nhom toi">
+    <a class="nut-nhom" href="/doi-mat-khau"><span class="avatar">{{ (toi.ho_ten.split()[-1] if toi.ho_ten else "?")[:1]|upper }}</span></a>
+    <div class="bay bay-duoi"><b>{{ toi.ho_ten }}</b><small>{{ ten_vai_tro(toi.vai_tro) }}{% if toi.to_chuyen_mon %} · {{ toi.to_chuyen_mon }}{% endif %}</small>
+      <a href="/doi-mat-khau">Đổi mật khẩu</a>
+      <form method="post" action="/dang-xuat"><button>Đăng xuất</button></form></div>
   </div>
 </aside>
 <div class="noi-dung">{% block day_du %}<main>{% block noi_dung %}{% endblock %}</main>{% endblock %}</div>
