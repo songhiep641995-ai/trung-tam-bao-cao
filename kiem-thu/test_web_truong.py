@@ -256,7 +256,9 @@ def test_doc_hieu_tren_web(web_doc, kho_mau):
     hai báo cáo ghi lượt mượn khác nhau → Cần xem lại; trang hồ sơ có "AI ghi nhớ gì" """
     qt = kho_mau["qt"]
     t = qt.get("/so-su-kien?tab=con-so").text
-    assert "Báo giá trước khi cho AI đọc" in t and "Bắt đầu đọc" in t
+    assert "Báo giá trước khi cho AI đọc" in t and "Bắt đầu đọc" in t and "CHƯA ĐỌC" in t
+    pc = kho_mau["ke_hoach"][1]
+    assert "CHƯA ĐỌC" in qt.get(f"/ho-so/{pc}").text
     bgh = dang_nhap(web_doc["goc"], "bgh")
     assert "Bắt đầu đọc</button>" not in bgh.get("/so-su-kien?tab=con-so").text
     assert bgh.post("/so-su-kien/doc-hieu", data={"bat": 1}).status_code == 403
@@ -271,10 +273,9 @@ def test_doc_hieu_tren_web(web_doc, kho_mau):
     assert db.execute("SELECT SUM(so_bo) FROM doc_hieu").fetchone()[0] >= 1
     t = qt.get("/so-su-kien?tab=con-so").text
     assert "Cần xem lại" in t and "<mark>1.318</mark>" in t and "Ô bảng Excel" in t
-    pc = kho_mau["ke_hoach"][1]
     h = qt.get(f"/ho-so/{pc}").text
-    assert "AI ghi nhớ gì từ hồ sơ này" in h and "AI đã đọc hiểu: 4 sự kiện" in h and "Cho AI đọc lại" in h
-    assert "đã đọc hết" in t
+    assert "AI ghi nhớ gì từ hồ sơ này" in h and "ĐỌC XONG" in h and "ghi nhớ <b>4 con số</b>" in h and "Cho AI đọc lại" in h
+    assert "đã đọc hết" in t and "ĐỌC XONG" in t
     qt.post("/so-su-kien/doc-hieu", data={"bat": 0})
     db.close()
 

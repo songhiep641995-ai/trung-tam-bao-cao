@@ -25,13 +25,20 @@ LOAI_VAN_BAN = {
 _LOAI_SAP = sorted(LOAI_VAN_BAN, key=len, reverse=True)
 
 HOA = "A-ZĐÀ-Ỹ"   # gồm chữ hoa có dấu
+# "Số:" viết kiểu nào cũng nhận (Số, SỐ, sỐ – bản quét OCR hay lẫn hoa thường).
 RE_SO_HIEU = re.compile(
-    rf"S[ốô]\s*(?:hiệu)?\s*[:.]?\s*(\d{{1,5}}[a-z]?)\s*/\s*((?:\d{{4}}\s*/\s*)?[{HOA}][{HOA}a-zđ]{{0,7}}(?:\s*-\s*[{HOA}0-9][{HOA}0-9a-zđ]{{0,14}}){{0,3}})")
+    rf"(?<![\w])[Ss][ốôỐÔoO]\s*(?:hiệu|HIỆU)?\s*[:.]?\s*(\d{{1,5}}[a-z]?)\s*/\s*((?:\d{{4}}\s*/\s*)?[{HOA}][{HOA}a-zđ]{{0,7}}(?:\s*-\s*[{HOA}0-9][{HOA}0-9a-zđ]{{0,14}}){{0,3}})")
+# "Kế hoạch số 302/KH-ĐĐ", "Công văn số ..." là văn bản được NHẮC TỚI, không phải số hiệu của chính văn bản.
+RE_NHAC_TOI = re.compile(r"(hoạch|bản|định|báo|tư|văn|trình|thị|lệnh|quyết|luật|dẫn|mời|kiến)\s*$", re.I)
 RE_SO_HIEU_TEN_TEP = re.compile(rf"^(\d{{1,5}})\s*[-_/]\s*([{HOA}][{HOA}a-z]{{0,7}})\s*[-_]\s*([{HOA}0-9]{{1,15}})(?=[\s_.-]|$)")
+# Tên tệp chỉ có số + loại: "361-KH tổ chức ..." → cơ quan lấy từ văn bản khác cùng loại trong bài (302/KH-ĐĐ).
+RE_SO_HIEU_TEN_TEP_2 = re.compile(rf"^(\d{{1,5}})\s*[-_/]\s*({'|'.join(sorted(set(LOAI_VAN_BAN.values()), key=len, reverse=True))})(?=[\s_.]|$)")
 RE_NGAY = re.compile(r"ngày\s+(\d{1,2})\s+tháng\s+(\d{1,2})\s+năm\s+(\d{4})", re.I)
 RE_NAM_HOC = re.compile(r"năm\s*học\s*:?\s*(\d{4})\s*[-–—/]\s*(\d{4})", re.I)
 RE_NAM_HOC_KHONG_DAU = re.compile(r"(?<!\d)(20\d\d)\s*[-–_]\s*(20\d\d)(?!\d)")
-BO_QUA_SAU_TIEU_DE = re.compile(r"^(Căn cứ|Thực hiện|Kính gửi|Phần|Điều|[IVX]+\.|\d+[.)]|[-–•*+]|Số\b|Hà Nội|TRƯỜNG|UBND)", re.I)
+BO_QUA_SAU_TIEU_DE = re.compile(r"^(Căn cứ|Thực hiện|Kính gửi|Phần|Điều|[IVX]+\.|\d+[.)]|[-–—_•*+]|Số\b|Hà Nội|TRƯỜNG|UBND)", re.I)
+# Câu thân bài dính vào cuối trích yếu ("... năm học 2026-2027 _ Căn cứ Kế hoạch số 302...") → cắt bỏ.
+RE_DUOI_THAN_BAI = re.compile(r"(?:\s*[_–—]+\s*(?:Căn cứ|Thực hiện|Kính gửi|[Cc]ăn cứ|[Tt]hực hiện)|\s+Căn cứ)\b.*$")
 
 
 def _cau(s: str) -> str:
@@ -53,17 +60,20 @@ def doc(chu: str, ten_goc: str, goi_y: str = "") -> dict:
     goc_ten = os.path.splitext(ten_goc)[0]
     kq = {"so_hieu": None, "loai": None, "co_quan": None, "ngay": None, "nam_hoc": None, "tieu_de": None}
 
-    m = RE_SO_HIEU.search(dau)
+    m = next((m for m in RE_SO_HIEU.finditer(dau) if not RE_NHAC_TOI.search(dau[max(0, m.start() - 15):m.start()])), None)
     if m:
         ky_hieu = re.sub(r"\s+", "", m.group(2))
         kq["so_hieu"] = f"{m.group(1)}/{ky_hieu}"
         phan = [p for p in ky_hieu.split("/") if not p.isdigit()][-1].split("-")
         kq["loai"], kq["co_quan"] = phan[0], "-".join(phan[1:]) or None
-    else:
-        m = RE_SO_HIEU_TEN_TEP.match(goc_ten.strip())
-        if m:
-            kq["so_hieu"] = f"{m.group(1)}/{m.group(2)}-{m.group(3)}"
-            kq["loai"], kq["co_quan"] = m.group(2), m.group(3)
+    elif m := RE_SO_HIEU_TEN_TEP.match(goc_ten.strip()):
+        kq["so_hieu"] = f"{m.group(1)}/{m.group(2)}-{m.group(3)}"
+        kq["loai"], kq["co_quan"] = m.group(2), m.group(3)
+    elif m := RE_SO_HIEU_TEN_TEP_2.match(goc_ten.strip()):
+        so, loai = m.group(1), m.group(2)
+        cq = re.search(rf"\d{{1,5}}\s*/\s*{loai}\s*-\s*([{HOA}][{HOA}0-9]{{0,14}})", dau)
+        kq["so_hieu"] = f"{so}/{loai}-{cq.group(1)}" if cq else f"{so}/{loai}"
+        kq["loai"], kq["co_quan"] = loai, cq.group(1) if cq else None
 
     m = RE_NGAY.search(dau)
     if m:
@@ -139,7 +149,7 @@ def _tim_tieu_de(chu: str) -> tuple[str | None, str | None]:
             return _cau(loai), loai
         # Dòng viết HOA → chữ thường; dòng thường chỉ hạ chữ cái đầu ("Về việc" → "về việc").
         phan = [_ha_chu(p) if _la_hoa(p) else p for p in phan]
-        trich_yeu = " ".join(phan).strip()
+        trich_yeu = RE_DUOI_THAN_BAI.sub("", " ".join(phan)).strip(" _–—-")
         trich_yeu = trich_yeu[:1].lower() + trich_yeu[1:]
         return f"{_cau(loai)} {trich_yeu}", loai
     return None, None
@@ -147,6 +157,8 @@ def _tim_tieu_de(chu: str) -> tuple[str | None, str | None]:
 
 def _tieu_de_tu_ten_tep(goc_ten: str) -> str:
     t = RE_SO_HIEU_TEN_TEP.sub("", goc_ten.strip()).strip(" -_")
+    t = RE_SO_HIEU_TEN_TEP_2.sub("", t).strip(" -_")
+    t = re.sub(r"\.signed$", "", t, flags=re.I)
     t = re.sub(r"(?<!\d)[-_]+|[-_]+(?!\d)", " ", t)   # giữ gạch nối giữa hai số (2026-2027)
     t = chuan(t)
     return t[:1].upper() + t[1:] if t else goc_ten

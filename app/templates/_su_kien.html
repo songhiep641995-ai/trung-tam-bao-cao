@@ -7,8 +7,8 @@
 {%- endmacro %}
 
 {% macro nguon(r, co_link=True) -%}
-{% set ten = (r.so_hieu or r.ten_hien_thi or r.ten_goc or "Hồ sơ") %}
-{% if co_link %}<a href="/ho-so/{{ r.ho_so_id }}">{{ ten[:70] }}</a>{% endif %}
+{% set ten = (r.ten_hien_thi or r.so_hieu or r.ten_goc or "Hồ sơ") %}
+{% if co_link %}<a href="/ho-so/{{ r.ho_so_id }}" title="{{ ten }}">{{ ten }}</a>{% endif %}
 <span class="dong-nho">{% if r.nguon == "o_bang" %}{{ r.cau_goc }}{% elif r.trang %}trang {{ r.trang }}{% endif %}</span>
 {%- endmacro %}
 

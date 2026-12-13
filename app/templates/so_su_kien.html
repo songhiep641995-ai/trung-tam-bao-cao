@@ -23,11 +23,24 @@
   <div class="the"><span>Số AI ghi sai đã bỏ</span><b>{{ tq_so.so_bo }}</b><span>không có nguyên văn trong câu gốc</span></div>
 </div>
 
-<div class="dai-tien-do">
-  <b>{% if tq_so.dang_doc %}Đang đọc:{% else %}Đã đọc:{% endif %}</b>
-  <span>{{ tq_so.xong }}/{{ tq_so.tong }} hồ sơ</span>
+{# Ba trạng thái AI đọc hiểu: CHƯA ĐỌC → ĐANG ĐỌC → ĐỌC XONG #}
+{% set dang = tq_so.bat and (tq_so.cho or tq_so.dang_doc) %}
+<div class="dai-tien-do tt-doc-{{ 'dang' if dang else ('cho' if tq_so.cho else ('xong' if tq_so.xong else 'trong')) }}">
+  {% if dang %}
+  <span class="nhan-doc dang">ĐANG ĐỌC</span>
+  <span>hồ sơ {{ [tq_so.xong + 1, tq_so.tong]|min }}/{{ tq_so.tong }}{% if tq_so.dang_doc %}: <b>{{ tq_so.dang_doc[:70] }}</b>{% endif %}</span>
   <span class="thanh"><span style="width:{% if tq_so.tong %}{{ (100 * tq_so.xong / tq_so.tong)|round|int }}{% else %}0{% endif %}%"></span></span>
-  <span class="mo">{% if tq_so.dang_doc %}{{ tq_so.dang_doc[:60] }}{% elif tq_so.bat %}bộ não: {{ bao_gia.nao }}{% else %}AI đọc hiểu đang tạm dừng{% endif %}</span>
+  <span class="mo">trang tự cập nhật mỗi 5 giây</span>
+  {% elif tq_so.cho %}
+  <span class="nhan-doc cho">CHƯA ĐỌC</span>
+  <span>{{ tq_so.cho }} hồ sơ đang chờ · ước tính {{ "%.4f"|format(bao_gia.usd)|replace(".", ",") }} – {{ "%.4f"|format(bao_gia.usd_cao)|replace(".", ",") }} USD{% if ql_ai %} · xem báo giá bên dưới rồi bấm “Bắt đầu đọc”{% else %} · chờ quản trị bấm “Bắt đầu đọc”{% endif %}</span>
+  {% elif tq_so.xong %}
+  <span class="nhan-doc xong">ĐỌC XONG</span>
+  <span>{{ tq_so.xong }}/{{ tq_so.tong }} hồ sơ · lúc {{ tq_so.luc_xong|gio }} · ghi nhớ {{ tq_so.su_kien }} con số · đã tiêu {{ "%.4f"|format(tq_so.da_tieu)|replace(".", ",") }} USD</span>
+  <span class="mo">{% if tq_so.bat %}AI vẫn bật: hồ sơ mới nộp sẽ tự đọc{% else %}AI đang tạm dừng{% endif %}</span>
+  {% else %}
+  <span class="nhan-doc trong">CHƯA CÓ HỒ SƠ</span><span class="mo">Nộp hồ sơ ở trang Hồ sơ, rồi quay lại đây xem báo giá.</span>
+  {% endif %}
   {% if ql_ai and tq_so.bat %}<form method="post" action="/so-su-kien/doc-hieu"><input type="hidden" name="bat" value="0"><button class="nut-vien">Tạm dừng</button></form>{% endif %}
 </div>
 
@@ -62,7 +75,10 @@
 
 {% if not ds %}
 <div class="hop trong"><b>{% if tq_so.su_kien %}Không có sự kiện nào khớp.{% else %}AI chưa đọc hiểu hồ sơ nào.{% endif %}</b>
-  {% if not tq_so.su_kien %}<p class="mo">Xem báo giá ở trên rồi bấm “Bắt đầu đọc”. Hồ sơ mới nộp sẽ được đọc tự động khi AI đang bật.</p>{% endif %}</div>
+  {% if not tq_so.su_kien %}<p class="mo">{% if not tq_so.tong %}Kho chưa có hồ sơ nào để đọc. Nộp hồ sơ ở trang Hồ sơ, rồi quay lại đây xem báo giá.
+    {% elif tq_so.bat and tq_so.cho %}AI đang đọc, trang tự cập nhật. Hồ sơ mới nộp sẽ được đọc tự động.
+    {% elif tq_so.xong %}AI đã đọc {{ tq_so.xong }} hồ sơ nhưng chưa thấy câu nào có số liệu (số lượng, tỉ lệ, số tiền…).
+    {% else %}Xem báo giá ở trên rồi bấm “Bắt đầu đọc”. Hồ sơ mới nộp sẽ được đọc tự động khi AI đang bật.{% endif %}</p>{% endif %}</div>
 {% else %}
 {% set quay_lai = "/so-su-kien?tab=con-so&tim=" ~ (tim|urlencode) ~ "&nam_hoc=" ~ (nam_hoc|urlencode) ~ "&chu_de=" ~ (chu_de|urlencode) ~ "&trang_thai=" ~ trang_thai ~ ("&ho_so=" ~ ho_so if ho_so else "") ~ "&trang_so=" ~ trang_so %}
 <div class="cuon"><table class="bang bang-sk">
@@ -168,6 +184,10 @@
 {% block cuoi_trang %}
 <script>
 document.querySelectorAll('#bo-loc select').forEach(s => s.addEventListener('change', () => s.form.submit()));
+{% if tab == "con-so" and tq_so.bat and (tq_so.cho or tq_so.dang_doc) %}
+// AI đang đọc: tải lại trang mỗi 5 giây tới khi đọc hết (giữ bộ lọc, bỏ lời báo cũ)
+setTimeout(() => location.replace(location.pathname + location.search.replace(/([?&])bao=[^&]*/, '$1')), 5000);
+{% endif %}
 {% if tab != "con-so" and tt.dang_chay %}
 (function hoi() {
   fetch('/so-su-kien/trang-thai').then(r => r.json()).then(t => {
