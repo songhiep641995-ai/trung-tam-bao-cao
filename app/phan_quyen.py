@@ -15,9 +15,7 @@ TAT_CA = set(VAI_TRO)
 QUAN_LY = {"bgh", "quan_tri"}
 
 QUYEN = {
-    # Lập báo cáo bằng Hermes (giao việc, tiến độ, chờ duyệt, báo cáo đã duyệt)
-    "bao_cao": QUAN_LY,
-    # Kho hồ sơ (xây ở các giai đoạn sau)
+    # Kho hồ sơ
     "nop_ho_so": TAT_CA,
     "hoi_kho": TAT_CA,
     "xem_toan_kho": QUAN_LY,       # giáo viên chỉ xem hồ sơ mình nộp và hồ sơ chung

@@ -96,7 +96,7 @@ t = ai(bgh, f"Sơ kết thư viện {MA} gemmaban")
 kt(t.get("trang_thai") == "xong" and t.get("mo_hinh") != "gemma-4-31b-it", f"Chỉ Gemma bận: mô hình phụ trả lời thay ({t.get('mo_hinh')})")
 
 nk = qt.get("/nhat-ky", params={"hanh_dong": "hoi"}).text
-kt("AI xác nhận" in nk and ">Đúng<" in nk and ">Bận<" in nk, "Nhật ký Câu hỏi kho có cột Gemma (Đúng / Bận)")
+kt("AI: Đúng" in nk and "AI: Bận" in nk, "Nhật ký Câu hỏi kho ghi kết quả AI (Đúng / Bận)")
 kt(httpx.get(GOC + "/hoi-kho/ai", params={"q": q}, follow_redirects=False).status_code in (302, 303, 307, 401),
    "Chưa đăng nhập thì không gọi được AI")
 

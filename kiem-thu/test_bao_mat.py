@@ -12,10 +12,9 @@ from conftest import GOC_REPO, MK, TAI_KHOAN, dung_web
 tc = pytest.mark.tieu_chi
 
 # Trang chỉ BGH/quản trị được vào (giáo viên phải bị chặn)
-CHI_QUAN_LY = ["/giao-viec", "/tien-do", "/cho-duyet", "/kho", "/quan-ly-kho", "/nhat-ky",
-               "/tro-ly/so-lieu?q=so+luong"]
+CHI_QUAN_LY = ["/quan-ly-kho", "/nhat-ky", "/du-lieu-truong", "/tro-ly/so-lieu?q=so+luong"]
 # Trang chỉ quản trị được vào (BGH cũng bị chặn)
-CHI_QUAN_TRI = ["/tai-khoan", "/danh-sach-hs"]
+CHI_QUAN_TRI = ["/tai-khoan", "/cai-dat-ai"]
 # Mọi trang cần đăng nhập
 CAN_DANG_NHAP = ["/", "/nop-ho-so", "/ho-so-cua-toi", "/hoi-kho", "/doi-mat-khau", "/tro-ly/hoi?q=a"] \
     + CHI_QUAN_LY + CHI_QUAN_TRI
@@ -111,7 +110,7 @@ TAN_CONG = ["' OR 1=1 --", "\" OR \"1\"=\"1", "'; DROP TABLE tai_khoan; --", "<s
 @pytest.mark.parametrize("chuoi", TAN_CONG)
 def test_o_tim_kiem_khong_bi_loi_dung(bgh, qt, chuoi):
     """Gõ chuỗi phá CSDL / chèn mã vào ô tìm kiếm: không lỗi, không lộ dữ liệu, không chạy mã"""
-    for duong_dan, ten in [("/hoi-kho", "q"), ("/kho", "tim"), ("/quan-ly-kho", "tim"), ("/nhat-ky", "hanh_dong")]:
+    for duong_dan, ten in [("/hoi-kho", "q"), ("/quan-ly-kho", "tim"), ("/nhat-ky", "hanh_dong")]:
         r = bgh.get(duong_dan, params={ten: chuoi})
         assert r.status_code == 200, f"{duong_dan} trả {r.status_code}"
         assert "Traceback" not in r.text and "sqlite3" not in r.text

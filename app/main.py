@@ -28,15 +28,14 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import db, kho_tep, mat_khau, phan_quyen, tho_lam, tho_nap
+from . import db, mat_khau, phan_quyen, tho_nap
 from .kho import csdl as kho_db
 from .kho import nap as kho_nap, nhan_tep
 from .kho import chu as kho_chu
 from .kho import tim as kho_tim
 from .kho import hoi as kho_hoi
-from .kho import che_ten, so_lieu as kho_so_lieu, dong_bo_drive
+from .kho import so_lieu as kho_so_lieu, dong_bo_drive
 from .kho import du_lieu_truong as dlt, hoi_du_lieu, hoi_sql, ai as kho_ai
-from .hermes import BAY_BUOC
 
 THU_MUC = os.path.dirname(__file__)
 GIO_VN = timezone(timedelta(hours=7))
@@ -52,8 +51,6 @@ app.add_middleware(
 app.mount("/static", StaticFiles(directory=os.path.join(THU_MUC, "static")), name="static")
 mau = Jinja2Templates(directory=os.path.join(THU_MUC, "templates"))
 mau.env.filters["gio"] = lambda t: datetime.fromtimestamp(t, GIO_VN).strftime("%H:%M %d/%m/%Y") if t else ""
-mau.env.globals["TRANG_THAI"] = db.TRANG_THAI
-mau.env.globals["BAY_BUOC"] = BAY_BUOC
 mau.env.globals["co_quyen"] = phan_quyen.co_quyen
 # Tên trợ lý hiện trên giao diện; bộ não AI bên trong (Gemma...) đổi được mà không phải sửa giao diện
 mau.env.globals["TEN_TRO_LY"] = os.environ.get("TEN_TRO_LY", "Bé Mây - Trợ Lý")
@@ -85,8 +82,6 @@ def _bat_dau():
     kho_db.khoi_tao()
     dlt.khoi_tao()
     hoi_sql.khoi_tao()
-    if os.environ.get("TAT_THO_LAM") != "1":
-        tho_lam.khoi_dong()
     if os.environ.get("TAT_THO_NAP") != "1":
         tho_nap.khoi_dong()
 
@@ -133,26 +128,12 @@ def _khong_du_quyen(request: Request, exc):
 
 def trang(request: Request, ten: str, **du_lieu):
     du_lieu.setdefault("toi", nguoi_dung(request))
-    if phan_quyen.co_quyen(du_lieu["toi"], "bao_cao"):
-        du_lieu["so_cho_duyet"] = len(db.danh_sach_viec(["cho_duyet"]))
-        du_lieu["so_can_hoi"] = len(db.danh_sach_viec(["can_hoi", "loi"]))
     du_lieu["duong_dan"] = request.url.path
     return mau.TemplateResponse(request, ten, du_lieu)
 
 
 def ve_dang_nhap():
     return RedirectResponse("/dang-nhap", status_code=303)
-
-
-def can_viec(viec_id: int):
-    viec = db.lay_viec(viec_id)
-    if not viec:
-        raise_404()
-    return viec
-
-
-def raise_404():
-    raise HTTPException(404, "Không tìm thấy việc")
 
 
 # ---------- 1. Đăng nhập ----------
@@ -199,175 +180,6 @@ def tong_quan(request: Request):
     bay_gio = datetime.now(GIO_VN)
     return trang(request, "tong_quan.html", dem_kho=kho_db.dem_tong_quan(), gan_day=kho_db.nhat_ky_gan_day(3),
                  hom_nay=f"{thu[bay_gio.weekday()]}, {bay_gio:%d/%m/%Y}")
-
-
-# ---------- 2. Giao việc ----------
-
-@app.get("/giao-viec", response_class=HTMLResponse)
-def giao_viec_form(request: Request):
-    yeu_cau(request, "bao_cao")
-    return trang(request, "giao_viec.html", loi=None, so_lieu=ds_so_lieu())
-
-
-def ds_so_lieu():
-    ra = []
-    for khoa, vid in kho_tep.so_lieu_co_san():
-        v = db.lay_viec(int(vid))
-        ra.append((khoa, f"{khoa.split('/', 1)[1]} (từ việc {vid}: {v['tieu_de'] if v else ''})"))
-    return ra
-
-
-@app.post("/giao-viec")
-async def giao_viec(request: Request, tieu_de: str = Form(...), ky_so_lieu: str = Form(""),
-                    loi_dan: str = Form(""), xac_nhan_an_danh: str = Form(""), so_lieu_co_san: str = Form(""),
-                    tep: list[UploadFile] = File(default=[])):
-    toi = yeu_cau(request, "bao_cao")
-    tep = [t for t in tep if t.filename]
-    loi = None
-    if not tep and not so_lieu_co_san:
-        loi = "Cần tải lên ít nhất một tệp, hoặc chọn số liệu có sẵn."
-    elif not tep and not loi_dan.strip():
-        loi = "Không có mẫu thì ghi rõ yêu cầu ở ô Lời dặn (ví dụ: lập danh sách các lớp có tỉ lệ trên 50%)."
-    elif xac_nhan_an_danh != "co":
-        loi = "Cần xác nhận tệp đã ẩn danh (không có tên học sinh, giáo viên)."
-    if loi:
-        return trang(request, "giao_viec.html", loi=loi, so_lieu=ds_so_lieu())
-    viec_id = db.tao_viec(tieu_de.strip()[:200], ky_so_lieu.strip()[:100], loi_dan.strip()[:4000], [], toi["id"])
-    ten_tep = []
-    try:
-        for t in tep:
-            ten_tep.append(kho_tep.luu_dau_vao(viec_id, t.filename, await t.read()))
-        if so_lieu_co_san:
-            ten_tep.append(kho_tep.chep_so_lieu(viec_id, so_lieu_co_san))
-    except ValueError as e:
-        db.cap_nhat_viec(viec_id, trang_thai="loi", cau_hoi=str(e))
-        return trang(request, "giao_viec.html", loi=str(e), so_lieu=ds_so_lieu())
-    kho_tep.luu_yeu_cau(viec_id, tieu_de.strip(), loi_dan.strip())
-    db.cap_nhat_viec(viec_id, tep_dau_vao=json.dumps(ten_tep, ensure_ascii=False))
-    db.ghi_nhat_ky(viec_id, toi["ho_ten"], f"Giao việc, {len(ten_tep)} tệp: {', '.join(ten_tep)}")
-    return RedirectResponse(f"/tien-do/{viec_id}", status_code=303)
-
-
-# ---------- 3. Tiến độ ----------
-
-@app.get("/tien-do", response_class=HTMLResponse)
-def tien_do_ds(request: Request):
-    yeu_cau(request, "bao_cao")
-    ds = db.danh_sach_viec(["cho_chay", "dang_chay", "can_hoi", "tra_lai", "loi"])
-    return trang(request, "tien_do_ds.html", ds=ds)
-
-
-def _buoc(viec):
-    tt = kho_tep.tien_do(viec["id"]) if viec["trang_thai"] == "dang_chay" else None
-    if tt:
-        return tt
-    if viec["buoc_hien_tai"]:
-        so, ten, mo_ta = (viec["buoc_hien_tai"].split("|", 2) + ["", ""])[:3]
-        return int(so), ten, mo_ta
-    return 0, "", "Đang chờ đến lượt"
-
-
-@app.get("/tien-do/{viec_id}", response_class=HTMLResponse)
-def tien_do(request: Request, viec_id: int):
-    yeu_cau(request, "bao_cao")
-    viec = can_viec(viec_id)
-    if viec["trang_thai"] == "cho_duyet":
-        return RedirectResponse(f"/cho-duyet/{viec_id}", status_code=303)
-    return trang(request, "tien_do.html", v=viec, buoc=_buoc(viec), nhat_ky=db.nhat_ky_cua(viec_id))
-
-
-@app.get("/tien-do/{viec_id}/trang-thai")
-def tien_do_json(request: Request, viec_id: int):
-    """Trang tiến độ hỏi lại mỗi 5 giây để cập nhật mà không phải tải lại."""
-    yeu_cau(request, "bao_cao")
-    viec = can_viec(viec_id)
-    so, ten, mo_ta = _buoc(viec)
-    return {"trang_thai": viec["trang_thai"], "buoc": so, "ten_buoc": ten, "mo_ta": mo_ta}
-
-
-@app.post("/tien-do/{viec_id}/tra-loi")
-def tra_loi(request: Request, viec_id: int, noi_dung: str = Form(...)):
-    toi = yeu_cau(request, "bao_cao")
-    viec = can_viec(viec_id)
-    if viec["trang_thai"] not in ("can_hoi", "loi"):
-        return RedirectResponse(f"/tien-do/{viec_id}", status_code=303)
-    hoi_thoai = json.loads(viec["hoi_thoai"])
-    if hoi_thoai:
-        hoi_thoai.append({"role": "user", "content": f"{toi['ho_ten']} trả lời: {noi_dung.strip()[:4000]}"})
-    db.cap_nhat_viec(viec_id, trang_thai="cho_chay", cau_hoi=None,
-                     hoi_thoai=json.dumps(hoi_thoai, ensure_ascii=False))
-    kho_tep.them_tra_loi(viec_id, noi_dung.strip()[:4000])
-    db.ghi_nhat_ky(viec_id, toi["ho_ten"], "Trả lời: " + noi_dung.strip()[:500])
-    return RedirectResponse(f"/tien-do/{viec_id}", status_code=303)
-
-
-# ---------- 4. Chờ duyệt ----------
-
-@app.get("/cho-duyet", response_class=HTMLResponse)
-def cho_duyet_ds(request: Request):
-    yeu_cau(request, "bao_cao")
-    return trang(request, "cho_duyet_ds.html", ds=db.danh_sach_viec(["cho_duyet"]))
-
-
-@app.get("/cho-duyet/{viec_id}", response_class=HTMLResponse)
-def cho_duyet(request: Request, viec_id: int):
-    yeu_cau(request, "bao_cao")
-    viec = can_viec(viec_id)
-    return trang(request, "cho_duyet.html", v=viec, html=kho_tep.xem_truoc_html(viec_id),
-                 kq=kho_tep.ket_qua(viec_id), nhat_ky=db.nhat_ky_cua(viec_id))
-
-
-@app.post("/cho-duyet/{viec_id}")
-def quyet_dinh(request: Request, viec_id: int, hanh_dong: str = Form(...), ghi_chu: str = Form("")):
-    toi = yeu_cau(request, "bao_cao")
-    viec = can_viec(viec_id)
-    if viec["trang_thai"] != "cho_duyet":
-        return RedirectResponse(f"/tien-do/{viec_id}", status_code=303)
-    ghi_chu = ghi_chu.strip()[:4000]
-    if hanh_dong == "duyet":
-        kho_tep.duyet(viec_id)
-        db.cap_nhat_viec(viec_id, trang_thai="da_duyet", nguoi_duyet=toi["id"], ghi_chu_duyet=ghi_chu,
-                         duyet_luc=time.time(), buoc_hien_tai="7|Ghi nhớ|Đã duyệt và lưu kho")
-        db.ghi_nhat_ky(viec_id, toi["ho_ten"], "Duyệt bản nháp. " + ghi_chu)
-        return RedirectResponse(f"/kho/{viec_id}", status_code=303)
-    if hanh_dong == "tra_lai":
-        if not ghi_chu:
-            return RedirectResponse(f"/cho-duyet/{viec_id}?can_ghi_chu=1", status_code=303)
-        hoi_thoai = json.loads(viec["hoi_thoai"])
-        hoi_thoai.append({"role": "user", "content":
-                          f"{toi['ho_ten']} TRẢ LẠI bản nháp, yêu cầu sửa: {ghi_chu}. Hãy sửa và nộp lại."})
-        db.cap_nhat_viec(viec_id, trang_thai="tra_lai", hoi_thoai=json.dumps(hoi_thoai, ensure_ascii=False))
-        db.ghi_nhat_ky(viec_id, toi["ho_ten"], "Trả lại: " + ghi_chu)
-        return RedirectResponse(f"/tien-do/{viec_id}", status_code=303)
-    return RedirectResponse(f"/cho-duyet/{viec_id}", status_code=303)
-
-
-# ---------- 5. Kho hồ sơ ----------
-
-@app.get("/kho", response_class=HTMLResponse)
-def kho(request: Request, tim: str = ""):
-    yeu_cau(request, "bao_cao")
-    return trang(request, "kho.html", ds=db.danh_sach_viec(["da_duyet"], tim.strip()), tim=tim)
-
-
-@app.get("/kho/{viec_id}", response_class=HTMLResponse)
-def kho_chi_tiet(request: Request, viec_id: int):
-    yeu_cau(request, "bao_cao")
-    viec = can_viec(viec_id)
-    return trang(request, "kho_chi_tiet.html", v=viec, kq=kho_tep.ket_qua(viec_id),
-                 nhat_ky=db.nhat_ky_cua(viec_id))
-
-
-@app.get("/tai/{viec_id}/{loai}")
-def tai_ve(request: Request, viec_id: int, loai: str):
-    yeu_cau(request, "bao_cao")
-    viec = can_viec(viec_id)
-    p = kho_tep.duong_dan_tai(viec_id, loai)
-    if not p:
-        raise_404()
-    hau_to = "da-duyet" if loai == "duyet" else "ban-nhap"
-    duoi = kho_tep.loai_that(p)
-    return FileResponse(p, filename=f"viec-{viec['id']}-{hau_to}{duoi}")
 
 
 # ---------- Tài khoản (chỉ quản trị) ----------
@@ -841,24 +653,7 @@ def nhat_ky(request: Request, hanh_dong: str = "", trang_so: int = 1):
     return trang(request, "nhat_ky.html", ds=t.pop("phan"), hanh_dong=hanh_dong, goc=goc, **t)
 
 
-# ---------- Mã hóa danh sách HS: bảng tên ↔ mã nằm trong trình duyệt của máy trường (static/che-ten/) ----------
-# Máy chủ không nhận danh sách nữa. Danh sách cũ (cách làm GĐ7, mã hóa trên máy chủ) chỉ còn nút xóa.
-
-@app.get("/danh-sach-hs", response_class=HTMLResponse)
-def danh_sach_hs(request: Request, bao: str = ""):
-    yeu_cau(request, "quan_ly_tai_khoan")
-    return trang(request, "danh_sach_hs.html", so_may_chu=len(che_ten.danh_sach()), bao=bao[:200] or None)
-
-
-@app.post("/danh-sach-hs/xoa")
-def danh_sach_hs_xoa(request: Request):
-    toi = yeu_cau(request, "quan_ly_tai_khoan")
-    che_ten.xoa_danh_sach()
-    kho_db.ghi_thao_tac(toi, "ds_hs", None, "xóa danh sách cũ trên máy chủ")
-    return RedirectResponse(f"/danh-sach-hs?bao={quote('Đã xóa danh sách cũ khỏi máy chủ.')}", status_code=303)
-
-
-# ---------- Dữ liệu trường: HS (chỉ mã + cột thống kê), giáo viên, lớp. Chưa có trên menu (chờ duyệt giao diện) ----------
+# ---------- Dữ liệu trường: HS (chỉ mã + cột thống kê), giáo viên, lớp ----------
 
 @app.get("/du-lieu-truong", response_class=HTMLResponse)
 def du_lieu_truong(request: Request, nam_hoc: str = ""):

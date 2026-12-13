@@ -106,18 +106,7 @@ kt(r["ket_luan"] in ("co", "gan_giong") and r["chinh"] and "52/BB" in r["chinh"]
 
 # ---------------- GĐ7: che tên học sinh ----------------
 print("— GĐ7: che tên học sinh trước khi gửi AI")
-kt(gv.get("/danh-sach-hs").status_code == 403, "Giáo viên không vào được trang Danh sách HS")
-kt(bgh.get("/danh-sach-hs").status_code == 403, "BGH cũng không (chỉ quản trị)")
-import csv
-with open(os.path.join(THU_MUC, "mau", "danh-sach-hs-mau.csv"), "rb") as f:
-    CSV = f.read()
-DONG = list(csv.DictReader(io.StringIO(CSV.decode("utf-8-sig"))))
-TEN1 = DONG[0]["Họ và tên"]
-r = qt.get("/danh-sach-hs")
-kt("Máy chủ không giữ danh sách học sinh nào" in r.text and "/static/che-ten/bang-ma.js" in r.text,
-   "Trang Mã hóa danh sách HS: bảng mã nằm trong trình duyệt, máy chủ không giữ danh sách")
-kt(qt.post("/danh-sach-hs", files=[("tep", ("ds.csv", CSV, "text/csv"))]).status_code in (404, 405),
-   "Máy chủ không còn nhận tệp danh sách học sinh")
+kt(qt.get("/danh-sach-hs").status_code == 404, "Máy chủ không còn trang/nhận danh sách học sinh (bảng mã nằm trong trình duyệt)")
 kt("/static/che-ten/nop-ho-so.js" in gv.get("/nop-ho-so").text, "Trang Nộp hồ sơ che tên trên máy trước khi gửi")
 MA1 = "HS-7K3Q"   # trình duyệt đã thay tên bằng mã trước khi gửi (xem kiem-thu/test_che_ten_trinh_duyet.py)
 
@@ -130,7 +119,7 @@ r = bgh.get("/tro-ly/hoi", params={"q": f"khen thưởng {MA1} vẽ tranh {DUOI}
 ai = bgh.get("/hoi-kho/ai", params={"q": f"khen thưởng {MA1} vẽ tranh {DUOI}", "n": r["nk_id"]}).json()
 gia = httpx.get(GIA + "/").json()
 kt(gia["dem"] == d0 + 1, "Hỏi về hồ sơ đã che tên: AI được gọi 1 lần")
-kt(TEN1 not in gia["cuoi"] and MA1 in gia["cuoi"], "Chữ gửi cho AI chỉ có mã HS, không có tên")
+kt(MA1 in gia["cuoi"], "Chữ gửi cho AI chỉ có mã HS (tên đã che trong trình duyệt)")
 kt(ai.get("trang_thai") == "xong", "AI vẫn trả lời được sau khi che tên")
 
 # ---------------- GĐ8: lấy số liệu ----------------
