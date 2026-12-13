@@ -6,8 +6,22 @@
 <h1>{{ h.ten_hien_thi or h.ten_goc }}</h1>
 <p><span class="nhan tt-{{ h.trang_thai }}">{{ TT_HO_SO[h.trang_thai] }}</span>
   {% if h.an %}<span class="nhan loi">Đang ẩn</span>{% endif %}
-  {% if su_kien %}<span class="nhan sk-ai">AI đã đọc hiểu: {{ su_kien|length }} sự kiện</span>
-  {% elif doc_hieu and doc_hieu.trang_thai in ("cho", "dang") %}<span class="nhan">AI chưa đọc hiểu (đang chờ)</span>{% endif %}</p>
+</p>
+{% if doc_hieu and h.trang_thai == "xong" %}{% set dh = doc_hieu %}
+{# Ba trạng thái AI đọc hiểu hồ sơ này: CHƯA ĐỌC → ĐANG ĐỌC → ĐỌC XONG #}
+<div class="trang-thai-doc {{ dh.trang_thai }}">
+  <b>AI đọc hiểu:</b>
+  {% if dh.trang_thai == "dang" %}<span class="nhan-doc dang">ĐANG ĐỌC</span><span>AI đang đọc hồ sơ này · trang tự cập nhật</span>
+  {% elif dh.trang_thai == "xong" %}<span class="nhan-doc xong">ĐỌC XONG</span>
+    <span>lúc {{ dh.luc|gio }} · đọc {{ dh.so_cau or 0 }} câu có chữ số, ghi nhớ <b>{{ dh.so_su_kien or 0 }} con số</b>{% if dh.so_bo %}, bỏ {{ dh.so_bo }} số không có nguyên văn{% endif %} · {{ "%.4f"|format(dh.usd or 0)|replace(".", ",") }} USD</span>
+  {% elif dh.trang_thai == "loi" %}<span class="nhan-doc loi">LỖI</span><span>{{ dh.loi }}</span>
+  {% else %}<span class="nhan-doc cho">CHƯA ĐỌC</span>
+    <span>{% if dh.bat %}đang xếp hàng, thứ {{ dh.thu_tu or 1 }} · trang tự cập nhật{% else %}chờ quản trị bấm “Bắt đầu đọc” ở Sổ sự kiện{% endif %}
+    {% if dh.uoc %} · {{ dh.uoc.so_cau }} câu có số, ước tính {{ "%.4f"|format(dh.uoc.usd)|replace(".", ",") }} – {{ "%.4f"|format(dh.uoc.usd_cao)|replace(".", ",") }} USD{% endif %}</span>
+  {% endif %}
+</div>
+{% if dh.trang_thai == "dang" or (dh.trang_thai == "cho" and dh.bat) %}<meta http-equiv="refresh" content="5">{% endif %}
+{% endif %}
 {% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
 {% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
 {% if h.loi %}<p class="loi">{{ h.loi }}</p>{% endif %}
@@ -78,13 +92,10 @@
 
 {% if su_kien %}
 <h2>AI ghi nhớ gì từ hồ sơ này</h2>
-{% if doc_hieu and doc_hieu.trang_thai == "xong" %}<p class="mo"><small>AI đọc {{ doc_hieu.so_cau }} câu có chữ số, ghi nhớ {{ doc_hieu.so_su_kien }} con số{% if doc_hieu.so_bo %}, bỏ {{ doc_hieu.so_bo }} số không có nguyên văn{% endif %} · {{ doc_hieu.luc|gio }} · {{ "%.4f"|format(doc_hieu.usd or 0)|replace(".", ",") }} USD</small></p>{% endif %}
 <div class="cuon"><table class="bang bang-sk">
 {% for r in su_kien[:4] %}{{ dong(r, "/ho-so/" ~ h.id, co_quyen(toi, "quan_ly_kho"), False) }}{% endfor %}
 </table></div>
 {% if su_kien|length > 4 %}<p class="mo">+{{ su_kien|length - 4 }} sự kiện khác · {% if co_quyen(toi, "quan_ly_kho") %}<a href="/so-su-kien?tab=con-so&ho_so={{ h.id }}">Xem tất cả trong Sổ sự kiện</a>{% endif %}</p>{% endif %}
-{% elif doc_hieu and doc_hieu.trang_thai == "loi" %}<p class="loi">AI đọc hiểu lỗi: {{ doc_hieu.loi }}</p>
-{% elif doc_hieu and doc_hieu.trang_thai == "xong" %}<p class="mo"><small>AI đã đọc {{ doc_hieu.so_cau }} câu có chữ số trong hồ sơ này, không câu nào là số liệu (số lượng, tỉ lệ, số tiền…) · {{ "%.4f"|format(doc_hieu.usd or 0)|replace(".", ",") }} USD</small></p>
 {% endif %}
 
 {% if h.mo_dau %}

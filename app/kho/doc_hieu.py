@@ -240,15 +240,10 @@ def khoi_dong():
 
 # ---------- báo giá, trang web ----------
 
-def bao_gia() -> dict:
-    """Ước tính tiền đọc các hồ sơ đang chờ, chỉ bằng chương trình (không gọi AI)."""
-    with csdl.ket_noi() as c:
-        cho = [r[0] for r in c.execute("SELECT d.ho_so_id FROM doc_hieu d JOIN ho_so h ON h.id=d.ho_so_id "
-                                       "WHERE d.trang_thai IN ('cho','loi') AND h.trang_thai='xong'")]
-        da = c.execute("SELECT COUNT(*), COALESCE(SUM(usd),0), COALESCE(SUM(token_vao),0), COALESCE(SUM(token_ra),0) "
-                       "FROM doc_hieu WHERE trang_thai='xong'").fetchone()
+def uoc_tinh(ids) -> dict:
+    """Đếm câu có số, lần gọi, token, tiền cho các hồ sơ (chỉ chương trình đếm, không gọi AI)."""
     so_cau = so_ky_tu = lan_goi = 0
-    for i in cho:
+    for i in ids:
         cs = cau_co_so(i)[:CAU_TOI_DA]
         so_cau += len(cs)
         so_ky_tu += sum(len(x[1]) for x in cs)
@@ -256,8 +251,18 @@ def bao_gia() -> dict:
     vao = int(so_ky_tu / 2.5 + lan_goi * 450)          # tiếng Việt ~2,5 ký tự/token + lời dặn mỗi lần gọi
     ra = int(so_cau * 45 + lan_goi * 300)               # ~45 token mỗi câu có số + phần suy nghĩ ngắn
     usd = (vao * GIA_VAO + ra * GIA_RA) / 1e6
-    return {"ho_so": len(cho), "so_cau": so_cau, "lan_goi": lan_goi, "token_vao": vao, "token_ra": ra,
-            "usd": usd, "usd_cao": usd * 2, "da_doc": da[0], "da_tieu": da[1], "nao": ai.mo_ta_nao(),
+    return {"so_cau": so_cau, "lan_goi": lan_goi, "token_vao": vao, "token_ra": ra, "usd": usd, "usd_cao": usd * 2}
+
+
+def bao_gia() -> dict:
+    """Ước tính tiền đọc các hồ sơ đang chờ, chỉ bằng chương trình (không gọi AI)."""
+    with csdl.ket_noi() as c:
+        cho = [r[0] for r in c.execute("SELECT d.ho_so_id FROM doc_hieu d JOIN ho_so h ON h.id=d.ho_so_id "
+                                       "WHERE d.trang_thai IN ('cho','loi') AND h.trang_thai='xong'")]
+        da = c.execute("SELECT COUNT(*), COALESCE(SUM(usd),0), COALESCE(SUM(token_vao),0), COALESCE(SUM(token_ra),0) "
+                       "FROM doc_hieu WHERE trang_thai='xong'").fetchone()
+    u = uoc_tinh(cho)
+    return {"ho_so": len(cho), **u, "da_doc": da[0], "da_tieu": da[1], "nao": ai.mo_ta_nao(),
             "co_claude": ai.dung_claude()}
 
 
@@ -271,12 +276,13 @@ def tong_quan() -> dict:
         dh = {r[0]: r[1] for r in c.execute("SELECT d.trang_thai, COUNT(*) FROM doc_hieu d JOIN ho_so h ON h.id=d.ho_so_id "
                                            "WHERE h.trang_thai='xong' GROUP BY d.trang_thai")}
         bo = c.execute("SELECT COALESCE(SUM(so_bo),0), COALESCE(SUM(usd),0) FROM doc_hieu").fetchone()
+        luc_xong = c.execute("SELECT MAX(luc) FROM doc_hieu WHERE trang_thai='xong'").fetchone()[0]
         mau = _mau_thuan(c)
     tong = sum(dh.values())
     return {"su_kien": sk[0], "ho_so": sk[1], "cho": dh.get("cho", 0) + dh.get("dang", 0), "loi": dh.get("loi", 0),
             "xong": dh.get("xong", 0), "tong": tong, "so_bo": bo[0], "da_tieu": bo[1], "mau_thuan": len(mau),
             "ho_so_mau_thuan": len({h for k in mau.values() for h in k["ho_so"]}),
-            "bat": dang_bat(), "dang_doc": TRANG_THAI["dang_doc"]}
+            "bat": dang_bat(), "dang_doc": TRANG_THAI["dang_doc"], "luc_xong": luc_xong}
 
 
 def _gia_tri(r) -> str:
@@ -340,7 +346,17 @@ def cua_ho_so(ho_so_id: int) -> tuple[list[dict], dict | None]:
     ds, _ = danh_sach(ho_so_id=ho_so_id, mot_trang=10000)
     with csdl.ket_noi() as c:
         d = c.execute("SELECT * FROM doc_hieu WHERE ho_so_id=?", (ho_so_id,)).fetchone()
-    return ds, dict(d) if d else None
+        if d and d["trang_thai"] == "cho":
+            d = dict(d)
+            d["thu_tu"] = 1 + c.execute("SELECT COUNT(*) FROM doc_hieu x JOIN ho_so h ON h.id=x.ho_so_id WHERE "
+                                        "x.trang_thai='cho' AND h.trang_thai='xong' AND x.luc < ?", (d["luc"] or 0,)).fetchone()[0]
+    if not d:
+        return ds, None
+    d = dict(d)
+    d["bat"] = dang_bat()
+    if d["trang_thai"] in ("cho", "loi"):
+        d["uoc"] = uoc_tinh([ho_so_id])
+    return ds, d
 
 
 def quyet(su_kien_id: int, chon: str, nguoi: str, gia_tri: str = "") -> tuple[int, str]:

@@ -6,6 +6,8 @@ Luật giả: hồ sơ nào có ĐỦ các chữ (bỏ dấu, dài > 2 hoặc l�
 Câu hỏi có chữ "quatai" thì trả lỗi 503 (Google bận); có chữ "gemmaban" thì chỉ Gemma báo 503 (mô hình phụ vẫn trả lời). GET /dem cho biết đã bị gọi bao nhiêu lần.
 """
 import json
+import os
+import time
 import re
 import sys
 import unicodedata
@@ -36,6 +38,7 @@ class May(BaseHTTPRequestHandler):
         loi_nhac = body["contents"][0]["parts"][0]["text"]
         CUOI = loi_nhac
         if '"su_kien"' in loi_nhac:   # GĐ11 đọc hiểu: lấy con số đầu tiên (không phải năm) của mỗi câu
+            time.sleep(float(os.environ.get("GEMMA_GIA_CHAM", "0")))   # chụp ảnh lúc "ĐANG ĐỌC"
             return self._doc_hieu(loi_nhac)
         cau = re.search(r"«(.*?)»", loi_nhac).group(1)
         if "quatai" in bo_dau(cau) or ("gemmaban" in bo_dau(cau) and "/models/gemma" in self.path):
