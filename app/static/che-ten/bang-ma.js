@@ -14,7 +14,12 @@
   const LAP = 310000;
   const KY_TU = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
-  const b64 = u8 => btoa(String.fromCharCode(...new Uint8Array(u8)));
+  // Chia nhỏ: String.fromCharCode(...mảng lớn) vượt giới hạn ngăn xếp khi bảng mã có ~900 em (lỗi 13/12)
+  const b64 = u8 => {
+    const a = new Uint8Array(u8); let s = "";
+    for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
+    return btoa(s);
+  };
   const tuB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const ngauNhien = n => crypto.getRandomValues(new Uint8Array(n));
 
