@@ -1,26 +1,5 @@
-{% extends "nen.html" %}{% block tieu_de %}Tra cứu kho tài liệu{% endblock %}
+{# Kết quả tra cứu kho (trang Hồ sơ). Cần: kq, ten_loai. #}
 {% macro chu_to(phan) %}{% for t, to in phan %}{% if to %}<mark>{{ t }}</mark>{% else %}{{ t }}{% endif %}{% endfor %}{% endmacro %}
-{% block noi_dung %}
-<h1>Tra cứu kho tài liệu</h1>
-<p class="mo">Gõ tên, số hiệu hoặc vài chữ trong hồ sơ, có dấu hay không dấu đều được.
-{% if not toi.vai_tro in ('bgh', 'quan_tri') %}Kho chỉ tìm trong hồ sơ của bạn và hồ sơ Chung.{% endif %}</p>
-
-<form method="get" class="o-hoi">
-  <label for="q" class="an-chu">Câu hỏi</label>
-  <input id="q" name="q" value="{{ q }}" placeholder="Ví dụ: Báo cáo sơ kết thư viện 2025-2026, hoặc 460/KH-ĐĐ" autocomplete="off" {% if not q %}autofocus{% endif %}>
-  <button class="chinh">Hỏi</button>
-</form>
-
-{% if not kq %}
-<div class="hop">
-  <b>Cách hỏi</b>
-  <ul class="goi-y">
-    <li><a href="?q=B%C3%A1o%20c%C3%A1o%20s%C6%A1%20k%E1%BA%BFt%20th%C6%B0%20vi%E1%BB%87n%202025-2026">Báo cáo sơ kết thư viện 2025-2026</a>: tên hồ sơ, kèm năm học nếu cần</li>
-    <li><a href="?q=460%2FKH-%C4%90%C4%90">460/KH-ĐĐ</a>: số hiệu văn bản</li>
-    <li><a href="?q=ke%20hoach%20ngay%20sach">ke hoach ngay sach</a>: gõ không dấu cũng được</li>
-  </ul>
-</div>
-{% else %}
 {% set ds = kq.ung_vien %}
 <div class="ket-luan {{ kq.ket_luan }}">
   {% if kq.ket_luan == 'co' %}
@@ -31,7 +10,7 @@
     <span>Không có hồ sơ khớp hẳn, dưới đây là các hồ sơ gần giống nhất</span>
   {% else %}
     <span class="nhan loi">Không có trong kho</span>
-    <span>Kho chưa có hồ sơ nào khớp “{{ kq.cau }}”. Thử từ khóa khác, bỏ bớt chữ, hoặc <a href="/nop-ho-so">nộp hồ sơ</a>.</span>
+    <span>Kho chưa có hồ sơ nào khớp “{{ kq.cau }}”. Thử từ khóa khác, bỏ bớt chữ, hoặc <a href="/nop-ho-so" class="mo-nop">nộp hồ sơ</a>.</span>
   {% endif %}
   <span class="mo thoi-gian">{% if kq.ms < 10 %}trả lời trong chưa tới 0,01 giây{% else %}trả lời trong {{ '%.2f'|format(kq.ms / 1000)|replace('.', ',') }} giây{% endif %}</span>
 </div>
@@ -69,8 +48,3 @@
 </section>
 {% endif %}
 {% endif %}
-{% endif %}
-{% endblock %}
-{% block cuoi_trang %}
-<script src="/static/hoi_kho.js?v=6"></script>
-{% endblock %}

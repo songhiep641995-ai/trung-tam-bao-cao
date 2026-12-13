@@ -5,10 +5,10 @@
   <a class="nut-lien" href="/nop-ho-so">+ Nộp hồ sơ</a>
 </div>
 <div class="o-dem">
-  <a href="/quan-ly-kho" class="the"><span>Tổng số hồ sơ</span><b>{{ dem_kho.tong }}</b><span>Toàn trường</span></a>
-  <a href="/quan-ly-kho" class="the"><span>Mới 7 ngày qua</span><b class="xanh">{{ dem_kho.moi_tuan }}</b><span>Giáo viên vừa nộp</span></a>
-  <a href="/quan-ly-kho?trang_thai=cho_ocr" class="the"><span>Đang chờ xử lý</span><b>{{ dem_kho.dang_cho }}</b><span>Đang nạp hoặc chờ đọc ảnh</span></a>
-  <a href="/quan-ly-kho?trang_thai=loi" class="the"><span>Bị lỗi</span><b class="cam">{{ dem_kho.loi }}</b><span>Cần xem lại</span></a>
+  <a href="/ho-so?tab=toan-kho" class="the"><span>Tổng số hồ sơ</span><b>{{ dem_kho.tong }}</b><span>Toàn trường</span></a>
+  <a href="/ho-so?tab=toan-kho" class="the"><span>Mới 7 ngày qua</span><b class="xanh">{{ dem_kho.moi_tuan }}</b><span>Giáo viên vừa nộp</span></a>
+  <a href="/ho-so?tab=toan-kho&trang_thai=cho_ocr" class="the"><span>Đang chờ xử lý</span><b>{{ dem_kho.dang_cho }}</b><span>Đang nạp hoặc chờ đọc ảnh</span></a>
+  <a href="/ho-so?tab=toan-kho&trang_thai=loi" class="the"><span>Bị lỗi</span><b class="cam">{{ dem_kho.loi }}</b><span>Cần xem lại</span></a>
 </div>
 {% if gan_day %}
 <section class="hop hoat-dong">

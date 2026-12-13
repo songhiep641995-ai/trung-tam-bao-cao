@@ -41,15 +41,6 @@ def chay(item, kich_ban, *doi_so, env_web=None, truoc=None):
             p.terminate()
 
 
-def hermes_gia(env):
-    cong = cong_trong()
-    env.update(HERMES_URL=f"http://127.0.0.1:{cong}", TAT_THO_LAM="0")
-    p = subprocess.Popen([sys.executable, "-m", "uvicorn", "--app-dir", TN, "hermes_gia:app", "--port", str(cong)],
-                         env=dict(os.environ, HERMES_API_KEY="thu"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    cho(f"http://127.0.0.1:{cong}/", 30)
-    return [p]
-
-
 MAU = os.path.join("/tmp", f"mau-kiem-thu-{os.getpid()}")
 
 
@@ -65,12 +56,6 @@ def ho_so_mau(env):
 
 
 tc = pytest.mark.tieu_chi
-
-
-@tc("CL1")
-def test_gd0_nam_man_hinh(request):
-    """Kịch bản cũ: đủ 5 màn hình giao việc → tiến độ → chờ duyệt → kho (Hermes giả)"""
-    chay(request.node, "chay_thu.py", truoc=hermes_gia)
 
 
 @tc("BM1")

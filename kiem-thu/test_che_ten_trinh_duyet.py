@@ -246,3 +246,39 @@ def test_anh_va_tep_cu_can_xem(ket_qua):
 def test_may_chua_co_bang_ma_van_do_ten(ket_qua):
     """Máy chưa có bảng mã: vẫn dò ra cụm giống tên người để không cho gửi"""
     assert "Nguyễn Văn An" in ket_qua["may_khac"] and "Đỗ Quang Huy" in ket_qua["may_khac"]
+
+
+CHAY_900 = """async (n) => {
+  const BM = window.CheTen.BangMa;
+  localStorage.clear(); sessionStorage.clear();
+  await BM.taoMoi("mat-khau-bang-ma-900");
+  const ho = ["Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Võ", "Đặng", "Bùi"], dem = ["Văn", "Thị", "Minh", "Gia", "Ngọc"];
+  const dong = [];
+  for (let i = 0; i < n; i++) dong.push({ ten: `${ho[i % 8]} ${dem[i % 5]} Học Sinh ${i}`, ngay_sinh: `${1 + i % 28}/0${1 + i % 9}/2018`,
+                                          lop: `${1 + i % 5}A${i % 6}`, ma_dinh_danh: String(7900000000 + i), so_dinh_danh: String(79218000000 + i) });
+  const nap = await BM.napDanhSach(dong);
+  await BM.luu(); BM.khoa();
+  await BM.mo("mat-khau-bang-ma-900");
+  return { nap, mo_lai: BM.hs.length, co_kb: Math.round(localStorage.getItem("che-ten:bang-ma").length / 1024) };
+}"""
+
+
+@tc("BM7")
+def test_bang_ma_1500_em(web):
+    """Chặn tái phát sổ lỗi mục 1: bảng mã 1.500 em (lớn hơn trường thật 858 em) lưu, khóa, mở lại không tràn ngăn xếp"""
+    with pw.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception:
+            b = p.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        t = b.new_page()
+        loi = []
+        t.on("pageerror", lambda e: loi.append(str(e)))
+        t.goto(web["goc"] + "/dang-nhap")
+        for s in ("loi.js", "bang-ma.js"):
+            t.add_script_tag(url=f"/static/che-ten/{s}")
+        kq = t.evaluate(CHAY_900, 1500)
+        b.close()
+    assert not loi, loi
+    assert kq["nap"]["moi"] == 1500 and kq["mo_lai"] == 1500, kq
+    assert kq["co_kb"] > 200, f"bảng mã chỉ {kq['co_kb']} KB, chưa đủ lớn để thử lỗi cũ"

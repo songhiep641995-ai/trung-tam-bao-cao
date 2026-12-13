@@ -16,7 +16,7 @@ import json
 import re
 import time
 
-from . import ai, che_ten, csdl, tim
+from . import ai, csdl, tim
 from .chu import bo_dau
 
 RE_HOI_SO = re.compile(r"(?<![a-z])(so luong|bao nhieu|ti le|ty le|tong so|so lieu|lay so|may cuon|may lop|may hoc sinh|so hs)(?![a-z])")
@@ -112,7 +112,7 @@ def _dong(i, x):
         mo_ta = f"ô bảng tính, {x['noi']}, hàng/cột: {x['nhan']}"
     else:
         mo_ta = f"câu trong văn bản: «{x['nhan']}»"
-    return che_ten.che(f"{i}. [{x['ten'][:100]} | năm học {x['nam_hoc'] or 'chưa rõ'}] {mo_ta}")
+    return (f"{i}. [{x['ten'][:100]} | năm học {x['nam_hoc'] or 'chưa rõ'}] {mo_ta}")
 
 
 def _ket_qua(chon: list[dict], xac_nhan: bool, nhan_xet: str = "", mo_hinh: str | None = None, ms: int = 0) -> dict:
@@ -124,7 +124,7 @@ def _ket_qua(chon: list[dict], xac_nhan: bool, nhan_xet: str = "", mo_hinh: str 
         for x in theo_nam[nam][:3]:
             hang.append({"nam_hoc": nam, "gia_tri": x["gia_tri"], "nhan": x["nhan"][:140], "ho_so_id": x["ho_so_id"],
                          "nguon": f"{x['ten'][:80]} · {x['noi']}"})
-    return {"trang_thai": "xong", "xac_nhan": xac_nhan, "hang": hang, "nhan_xet": che_ten.mo(nhan_xet),
+    return {"trang_thai": "xong", "xac_nhan": xac_nhan, "hang": hang, "nhan_xet": (nhan_xet),
             "mo_hinh": mo_hinh, "ms": ms}
 
 
@@ -154,7 +154,7 @@ def lay(cau: str, toi, xem_toan_kho: bool, dung_ai: bool = True) -> dict:
     if cu:
         tho, mo_hinh = json.loads(cu["ket_qua"]), cu["mo_hinh"]
     else:
-        loi_nhac = LOI_NHAC.format(cau=che_ten.che(cau[:300]), ds="\n".join(_dong(i, x) for i, x in enumerate(cho, 1)))
+        loi_nhac = LOI_NHAC.format(cau=(cau[:300]), ds="\n".join(_dong(i, x) for i, x in enumerate(cho, 1)))
         try:
             van_ban, tt = ai.goi(loi_nhac)
             tho = ai.lay_json(van_ban)
