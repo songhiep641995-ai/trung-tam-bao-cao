@@ -16,7 +16,6 @@ N = "2026-2027"
     f"SELECT * FROM tai_khoan WHERE nam_hoc = '{N}'",
     f"SELECT * FROM dl_giao_vien WHERE nam_hoc = '{N}'; DROP TABLE dl_lop",
     f"SELECT * FROM sqlite_master WHERE nam_hoc = '{N}'",
-    "SELECT COUNT(*) FROM dl_giao_vien",                      # thiếu năm học
     f"SELECT * FROM dl_lop WHERE nam_hoc = '{N}' -- chú thích",
 ])
 def test_chan_sql_nguy_hiem(sql):
@@ -43,3 +42,13 @@ def test_dien_mau_cau_tra_loi():
 ])
 def test_phan_biet_cau_ho_so(cau, ho_so):
     assert hoi_sql.la_cau_ho_so(cau) is ho_so
+
+
+def test_chuong_trinh_tu_loc_nam_hoc():
+    """AI quên năm học thì chương trình tự thêm (13/12: Haiku quên 6/20 câu)."""
+    s = hoi_sql.kiem_sql("SELECT COUNT(*) FROM dl_giao_vien WHERE gioi_tinh = 'Nam'", N)
+    assert f"(SELECT * FROM dl_giao_vien WHERE nam_hoc = '{N}') AS dl_giao_vien" in s
+    s = hoi_sql.kiem_sql("SELECT h.lop, l.gvcn FROM dl_hoc_sinh h JOIN dl_lop AS l ON l.ten_lop = h.lop", N)
+    assert "AS h JOIN" in s and s.endswith("AS l ON l.ten_lop = h.lop")
+    s = hoi_sql.kiem_sql("SELECT dl_lop.gvcn FROM dl_lop, dl_hoc_sinh WHERE dl_lop.ten_lop = dl_hoc_sinh.lop", N)
+    assert s.count(f"nam_hoc = '{N}'") == 2 and s.startswith("SELECT dl_lop.gvcn FROM")

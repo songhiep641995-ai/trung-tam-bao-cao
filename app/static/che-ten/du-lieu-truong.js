@@ -24,6 +24,8 @@
       "ho ten": "ho_ten", "ho va ten": "ho_ten", "ngay sinh": "_ngay_sinh", "gioi tinh": "gioi_tinh",
       "trang thai": "trang_thai", "dan toc": "dan_toc", "vi tri viec lam": "vi_tri", "nhom chuc vu": "chuc_vu",
       "hinh thuc hop dong": "hop_dong", "trinh do chuyen mon nghiep vu": "trinh_do", "trinh do cmnv": "trinh_do",
+      // tệp cổng Sở ghi tắt "T.Độ chuyên môn nghiệp vụ" (dấu chấm thành dấu cách) -> 13/12 web bỏ sót cột này
+      "t do chuyen mon nghiep vu": "trinh_do", "t do cmnv": "trinh_do", "trinh do chuyen mon": "trinh_do",
       "mon day": "mon_day",
       // cố ý KHÔNG có: điện thoại, mã định danh -> không bao giờ rời máy này
     },
@@ -77,6 +79,16 @@
     return "";
   }
 
+  /** Tệp HS của từng lớp không có cột Lớp, tên lớp ghi ở dòng tiêu đề "DANH SÁCH HỌC SINH LỚP 1/1". */
+  function doanLop(hang) {
+    for (const d of hang.slice(0, 15)) for (const x of d || []) {
+      const t = " " + CT.chuan(x instanceof Date ? "" : x) + " ";      // chuan() đổi "1/1" thành "1 1"
+      const m = t.match(/ lop (\d{1,2}) (\d{1,2}) /) || t.match(/ lop (\d{1,2}[a-z]) /);
+      if (m) return m[2] ? `${m[1]}/${m[2]}` : m[1].toUpperCase();
+    }
+    return "";
+  }
+
   /** Đọc tệp + tách cột. HS cần bảng mã đang mở (bm). Trả {dong (để gửi), xem (vài dòng xem trước), bo_qua, nam_hoc}. */
   async function chuanBi(bang, tep, bm) {
     const hang = await CT.docBangTinh(tep);
@@ -84,11 +96,15 @@
     const lay = (d, k) => (vi[k] != null ? CT.gon(d[vi[k]] instanceof Date ? CT.docNgay(d[vi[k]]) : d[vi[k]]) : "");
     const truong = Object.values(COT[bang]).filter((v, i, a) => !v.startsWith("_") && a.indexOf(v) === i && vi[v] != null);
     const ra = [], rieng = [];
+    const lopTieuDe = bang === "hoc_sinh" && vi.lop == null ? doanLop(hang) : "";
+    if (lopTieuDe) truong.push("lop");
+    if (lopTieuDe && vi.khoi == null) truong.push("khoi");
     for (const d of hang.slice(batDau)) {
       const chinh = lay(d, COT_CAN[bang]);
       if (!chinh || (bang !== "lop" && /\d/.test(chinh))) continue;
       const x = {};
       for (const k of truong) x[k] = lay(d, k);
+      if (lopTieuDe) { x.lop = lopTieuDe; if (vi.khoi == null) x.khoi = "Khối " + lopTieuDe.match(/^\d+/)[0]; }
       if (bang === "hoc_sinh") {
         rieng.push({ ten: chinh, ngay_sinh: CT.docNgay(d[vi._ngay_sinh]) || "", lop: x.lop || "",
                      ma_dinh_danh: lay(d, "_ma_dinh_danh"), so_dinh_danh: lay(d, "_so_dinh_danh") });
@@ -117,5 +133,5 @@
     return j.so_dong;
   }
 
-  goc.CheTen = Object.assign(goc.CheTen || {}, { DuLieuTruong: { chuanBi, gui, doanNamHoc, COT } });
+  goc.CheTen = Object.assign(goc.CheTen || {}, { DuLieuTruong: { chuanBi, gui, doanNamHoc, doanLop, COT } });
 })(typeof window !== "undefined" ? window : globalThis);
