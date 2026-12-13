@@ -91,22 +91,22 @@ def _post(url, body, headers, giay):
         return json.loads(r.read())
 
 
-def _goi_google(loi_nhac, giay, mo_hinh):
+def _goi_google(loi_nhac, giay, mo_hinh, toi_da=600):
     goc = os.environ.get("KHO_AI_GOOGLE_URL", "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
     kq = _post(f"{goc}/models/{mo_hinh}:generateContent",
                {"contents": [{"role": "user", "parts": [{"text": loi_nhac}]}],
-                "generationConfig": {"temperature": 0, "maxOutputTokens": 600}},
+                "generationConfig": {"temperature": 0, "maxOutputTokens": toi_da}},
                {"x-goog-api-key": _khoa_google(), "Content-Type": "application/json"}, giay)
     van_ban = "".join(p.get("text", "") for p in kq["candidates"][0]["content"]["parts"] if not p.get("thought"))
     u = kq.get("usageMetadata", {})
     return van_ban, {"mo_hinh": mo_hinh, "token_vao": u.get("promptTokenCount"), "token_ra": u.get("candidatesTokenCount")}
 
 
-def _goi_claude(loi_nhac, giay, mo_hinh=None):
+def _goi_claude(loi_nhac, giay, mo_hinh=None, toi_da=1500):
     mo_hinh = mo_hinh or mo_hinh_claude()
     goc = os.environ.get("KHO_AI_CLAUDE_URL", "https://api.anthropic.com/v1").rstrip("/")
     kq = _post(f"{goc}/messages",
-               {"model": mo_hinh, "max_tokens": 1500,
+               {"model": mo_hinh, "max_tokens": toi_da,
                 "thinking": {"type": "adaptive"}, "output_config": {"effort": "low"},
                 "messages": [{"role": "user", "content": loi_nhac}]},
                {"x-api-key": _khoa_claude(), "anthropic-version": "2023-06-01", "Content-Type": "application/json"}, giay)
@@ -143,7 +143,7 @@ def _goi_openrouter(loi_nhac, giay):
                                                      "token_ra": u.get("completion_tokens")}
 
 
-def goi(loi_nhac: str, phu: str | None = None) -> tuple[str, dict]:
+def goi(loi_nhac: str, phu: str | None = None, toi_da: int | None = None) -> tuple[str, dict]:
     """Trả (văn bản, thông tin). Gemma 1 lần; bận/quá giờ thì sang mô hình phụ của Google, rồi OpenRouter.
     (Đo 11/12 đêm: Gemma gói miễn phí hay báo 503 "nhu cầu cao" hoặc quá 60 giây, thử lại ngay cũng vô ích.)"""
     giay = float(os.environ.get("KHO_AI_GIAY", "40"))
@@ -153,12 +153,12 @@ def goi(loi_nhac: str, phu: str | None = None) -> tuple[str, dict]:
     global _CHINH_BAN_DEN
     cach = []
     if dung_claude():
-        cach.append(("claude", lambda l, g: _goi_claude(l, min(g, 30))))
+        cach.append(("claude", lambda l, g: _goi_claude(l, min(g, 30) if not toi_da else max(g, 90), toi_da=toi_da or 1500)))
     if _khoa_google():
         if time.time() >= _CHINH_BAN_DEN or not (phu and phu != chinh):
-            cach.append(("google", lambda l, g: _goi_google(l, g, chinh)))
+            cach.append(("google", lambda l, g: _goi_google(l, g, chinh, toi_da or 600)))
         if phu and phu != chinh:
-            cach.append(("google-phu", lambda l, g: _goi_google(l, min(g, 20), phu)))
+            cach.append(("google-phu", lambda l, g: _goi_google(l, min(g, 20), phu, toi_da or 600)))
     if os.environ.get("OPENROUTER_API_KEY"):
         cach.append(("openrouter", _goi_openrouter))
     if not cach:

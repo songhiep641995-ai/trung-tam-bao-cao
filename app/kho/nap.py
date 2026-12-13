@@ -66,6 +66,12 @@ def nap_mot(ho_so_id: int):
             ho_so_id, doan, kq.o, **thong_tin, ten_hien_thi=hien_thi, ten_luu=ten_luu, duong_dan=duong_dan,
             mo_dau=kq.chu[:600], so_trang=kq.so_trang or None, so_doan=len(doan), so_ky_tu=len(kq.chu),
             ghi_chu=kq.ghi_chu or None, trang_thai=trang_thai)
+        if trang_thai == "xong":
+            khau = "xếp hàng đọc hiểu"
+            from . import doc_hieu, ghep_anh
+            doc_hieu.xep_hang(ho_so_id, xoa_cu=True)          # GĐ11.3: AI đọc hiểu khi quản trị đã bật
+            if thong_tin.get("loai") in ghep_anh.LOAI_KE_HOACH:
+                ghep_anh.ghep_lai()                             # GĐ11.2: kế hoạch mới có thể khớp tin ảnh cũ
     except Exception as e:
         traceback.print_exc()
         csdl.cap_nhat(ho_so_id, trang_thai="loi", loi=f"Lỗi ở khâu {khau}: {type(e).__name__}: {e}"[:500])

@@ -63,6 +63,8 @@ def trang_tin(i, goc):
     thang = 1 + i % 12
     ngay = f"Thứ sáu, {1 + i % 28}/{thang}/{2026 - i // 40}, 08:{i % 60:02d} (GMT+7)"
     dai_dien = f"{goc}/anh/{MA0 + i}/dai-dien.jpg?w=800"
+    # tin i % 10 == 3 ghi số hiệu kế hoạch như web thật ("Thực hiện Kế hoạch số 432/KH-ĐĐ ...")
+    can_cu = f"<p>Thực hiện Kế hoạch số {400 + i}/KH-ĐĐ của trường Tiểu học Đống Đa.</p>" if i % 10 == 3 else ""
     if n == 0:
         dai_dien = "https://fileth.hcm.shieldix.app/UploadImages/anh_dai_dien_mau/Thongbao.png?w=1130&format=jpg"
     o, nho = [], []
@@ -84,7 +86,7 @@ def trang_tin(i, goc):
 <div class="action_bar_news"><img src="/htmlib/duan/hp/assets/img/Detail/Group%2027795.svg"></div></div>
 <div class="d-flex flex-column pd-10 content_page"> <strong class="mb-10 qi-ctt-sapo">Ngày {1 + i % 28} tháng {thang}, trường Tiểu học Đống Đa tổ chức {tieu_de(i).lower()}.</strong>
 <figure class="figure"><a class="figure-img" href=""><img class="img-responsive" alt="Ảnh đại diện" src="{dai_dien}"></a></figure>
-<div class="qicontentdetail"><p>Nhằm nâng cao nhận thức, <b>chiều thứ Năm</b>, có 1.318 cuốn sách và 92,35% học sinh tham gia.</p>
+<div class="qicontentdetail">{can_cu}<p>Nhằm nâng cao nhận thức, <b>chiều thứ Năm</b>, có 1.318 cuốn sách và 92,35% học sinh tham gia.</p>
 <p>Sau đây là một số hình ảnh:</p>{anh}{video}<p>Hết bài.</p></div>{tep}</div>
 <div class="qi-tg">Người đăng tin Quản trị hệ thống</div></aside>
 <section><h2 class="qi-tlq-tieude">Tin tức liên quan</h2><img src="{goc}/anh/{MA0 + i + 1}/1_131120269.jpg?w=480"></section>

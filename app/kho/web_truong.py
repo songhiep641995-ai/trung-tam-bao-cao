@@ -361,8 +361,11 @@ def _chay(ai_bam: str, chi_moi: bool):
                         c.execute("UPDATE tin_web SET loi=? WHERE id=?", (str(e)[:200], so))
                 tt["da_doc"] += 1
                 time.sleep(NGHI)
+        from . import ghep_anh
+        g = ghep_anh.ghep_lai()
         tt["thong_bao"] = (f"Xong: {tt['tong']} bài trên web trường, {tt['bai_moi']} bài mới, "
-                           f"lưu thêm {tt['anh_moi']} ảnh" + (f", {len(tt['loi'])} lỗi." if tt["loi"] else "."))
+                           f"lưu thêm {tt['anh_moi']} ảnh" + (f", {len(tt['loi'])} lỗi" if tt["loi"] else "")
+                           + f". Ghép: {g['tu_dong']} tin tự gắn kế hoạch, {g['cho']} chờ xác nhận.")
     except Exception as e:
         traceback.print_exc()
         tt["thong_bao"] = f"Không đọc được website trường: {e}"[:300]

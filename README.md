@@ -22,7 +22,9 @@ Tên học sinh được che thành mã ngay trong trình duyệt, máy chủ kh
   `dat_ten` (số hiệu, ngày, năm học → tên `460-KH-ĐĐ Ke-hoach-...`), `chia_doan`, `csdl` (`kho.db` + FTS5), `nap`, `tim` (hỏi kho không AI),
   `hoi` (AI xác nhận), `so_lieu` (lấy số trong hồ sơ), `du_lieu_truong` + `hoi_du_lieu` + `hoi_sql` (Bé Mây hỏi dữ liệu trường: AI viết SQL chỉ đọc,
   chương trình kiểm rồi chạy), `ai` (Claude Haiku / Gemma / OpenRouter), `dong_bo_drive`,
-  `web_truong` (đọc tin + tải ảnh từ website trường; web giả để thử: `thu-nghiem/web_truong_gia.py`)
+  `web_truong` (đọc tin + tải ảnh từ website trường; web giả để thử: `thu-nghiem/web_truong_gia.py`),
+  `ghep_anh` (ghép tin ảnh ↔ kế hoạch: số hiệu trong tin hoặc khớp ≥ 90% thì tự gắn, còn lại quản trị xác nhận ở /so-su-kien/xac-nhan),
+  `doc_hieu` (AI đọc hiểu con số: chương trình cắt câu có số, AI chỉ gọi tên, số phải có nguyên văn trong câu; chỉ chạy sau khi quản trị xem báo giá và bấm "Bắt đầu đọc")
 - `app/tho_nap.py` – thợ nạp chạy ngầm, lần lượt nạp từng hồ sơ
 - `app/static/che-ten/` – che tên học sinh trong trình duyệt (bảng mã AES-GCM khóa mật khẩu, che Word/Excel/PPT/PDF)
 - `app/static/tro_ly.js` – bong bóng Bé Mây; `app/templates/` – giao diện (menu trái gọn: rê chuột vào nhóm mới hiện mục con)

@@ -1,6 +1,7 @@
 """GĐ11.1 – Đọc Tin tức sự kiện của website trường, tải ảnh về kho.
 Thử trên website trường GIẢ (thu-nghiem/web_truong_gia.py) dựng theo khung HTML của web thật, to hơn thật:
 96 tin, nhiều tin 60 ảnh (web thật ~65 tin, nhiều nhất 51 ảnh)."""
+import json
 import os
 import sqlite3
 import subprocess
@@ -95,8 +96,9 @@ def test_doc_ca_website_va_luu_anh(web_doc, web_gia):
             with open(os.path.join(web_doc["thu_muc"], "kho", d), "rb") as f:
                 assert f.read(3) == b"\xff\xd8\xff"
     # Trang hiện đúng số và ảnh nhỏ xem được
-    trang = qt.get("/so-su-kien").text
-    assert "Tin có ảnh hoạt động" in trang and "/anh-web/" in trang
+    trang = qt.get("/so-su-kien?tab=tin").text
+    assert "Ảnh minh chứng" in trang and "/anh-web/" in trang
+    assert "Ảnh đã lưu vào kho" in qt.get("/so-su-kien").text
     anh_id = db.execute("SELECT id FROM anh_web WHERE duong_dan IS NOT NULL").fetchone()[0]
     r = qt.get(f"/anh-web/{anh_id}?nho=1")
     assert r.status_code == 200 and r.content[:3] == b"\xff\xd8\xff"
@@ -128,7 +130,7 @@ def test_phan_quyen_so_su_kien(web_doc):
 
 @tc("GD1")
 def test_chup_trang_so_su_kien(web_doc):
-    """Chụp trang Sổ sự kiện (thẻ Kế hoạch & ảnh minh chứng) sau khi đọc web trường giả"""
+    """Chụp danh sách tin đã đọc từ web trường giả (Sổ sự kiện › Xem mọi tin)"""
     from playwright.sync_api import sync_playwright
     os.makedirs(os.path.join(KET_QUA, "anh"), exist_ok=True)
     with sync_playwright() as p:
@@ -140,10 +142,170 @@ def test_chup_trang_so_su_kien(web_doc):
         trang.goto(web_doc["goc"] + "/dang-nhap")
         trang.fill("input[name=ten]", "qt_thu"); trang.fill("input[name=mk]", "mat-khau-thu-123")
         trang.click("button")
-        trang.goto(web_doc["goc"] + "/so-su-kien")
+        trang.goto(web_doc["goc"] + "/so-su-kien?tab=tin")
         trang.evaluate("document.querySelectorAll('img[loading=lazy]').forEach(i => i.loading = 'eager')")
         trang.wait_for_load_state("networkidle")
         trang.wait_for_timeout(500)
-        trang.screenshot(path=os.path.join(KET_QUA, "anh", "so-su-kien-anh-minh-chung.png"), full_page=True)
+        trang.screenshot(path=os.path.join(KET_QUA, "anh", "so-su-kien-danh-sach-tin.png"), full_page=True)
         assert trang.locator("table.bang-tin tr").count() == 21   # 20 tin một trang + tiêu đề
+        b.close()
+
+
+# ---------------- GĐ11.2–3 trên website chạy thật: ghép ảnh, đọc hiểu con số, các trang ----------------
+
+KE_HOACH = [  # (số hiệu, tiêu đề, ngày ký) – năm học 2026-2027, khớp các tin của web trường giả
+    ("423/KH-ĐĐ", "Kế hoạch tổ chức hoạt động giáo dục ngoài nhà trường khối 4, 5 học kì I", "2026-12-01"),
+    (None, "Kế hoạch tập huấn Phòng cháy chữa cháy - Cứu nạn, cứu hộ năm 2026", "2026-09-10"),
+    (None, "Kế hoạch tổ chức Lễ kỷ niệm 44 năm ngày Nhà giáo Việt Nam năm 2026", "2026-10-15"),
+    (None, "Kế hoạch tham gia Đấu trường công nghệ AIROC 2026", "2026-09-01"),
+    (None, "Kế hoạch tổ chức Hội thi Đấu trường công nghệ AIROC cấp trường 2026", "2026-09-03"),
+    ("519/KH-ĐĐ", "Kế hoạch tổ chức giao lưu nghệ thuật “Tiếng đàn em hát – Giai điệu tự hào” chào mừng 82 năm "
+                  "Ngày thành lập QĐNDVN", "2026-12-07"),
+    (None, "Kế hoạch tổ chức kiểm tra định kì cuối học kì I – Khối 5", "2026-12-11"),
+]
+CHU_PCCC = ("Năm 2026, nhà trường tổ chức tập huấn cho 849 học sinh và 51 cán bộ, giáo viên, nhân viên. "
+            "Kinh phí dự kiến 12.500.000 đồng từ nguồn ngân sách. Có 28 lớp tham gia diễn tập thoát hiểm. "
+            "Phấn đấu 100% học sinh biết cách thoát hiểm khi có cháy. Câu saiso có 3 bình chữa cháy mới.")
+
+
+def them_ho_so(db, so_hieu, tieu_de, ngay, loai="KH", nam_hoc="2026-2027", doan=()):
+    cur = db.execute(
+        "INSERT INTO ho_so (ten_goc, duoi, sha256, co_byte, nguon, nguoi_nop, ten_nguoi_nop, pham_vi, trang_thai, so_hieu, "
+        "loai, ngay, nam_hoc, tieu_de, ten_hien_thi, ten_luu, duong_dan, nap_luc, cap_nhat_luc) "
+        "VALUES (?, '.pdf', ?, 250000, 'tai_len', 1, 'Cô Ngô Thị Mỹ Linh', 'chung', 'xong', ?, ?, ?, ?, ?, ?, ?, 'goc/x.pdf', ?, ?)",
+        (f"{tieu_de[:40]}.pdf", f"sha-{tieu_de}", so_hieu, loai, ngay, nam_hoc, tieu_de,
+         f"{so_hieu + ' ' if so_hieu else ''}{tieu_de}", (so_hieu or "").replace("/", "-") + " " + tieu_de[:40],
+         time.time(), time.time()))
+    for k, (trang, nd) in enumerate(doan):
+        db.execute("INSERT INTO doan (ho_so_id, thu_tu, trang, noi_dung) VALUES (?,?,?,?)", (cur.lastrowid, k, trang, nd))
+    db.execute("INSERT OR REPLACE INTO doc_hieu (ho_so_id, trang_thai, luc) VALUES (?, 'cho', ?)", (cur.lastrowid, time.time()))
+    return cur.lastrowid
+
+
+@pytest.fixture(scope="module")
+def kho_mau(web_doc):
+    """Nạp 7 kế hoạch + 2 báo cáo thư viện vào kho rồi cho máy đọc lại web trường (lượt đọc xong thì tự ghép)."""
+    db = csdl(web_doc["thu_muc"])
+    ids = [them_ho_so(db, sh, td, ng, doan=[(1, CHU_PCCC)] if "Phòng cháy" in td else ()) for sh, td, ng in KE_HOACH]
+    bc1 = them_ho_so(db, "125/BC-ĐĐ", "Báo cáo tổng kết thư viện năm học 2025-2026", "2026-05-31", "BC", "2025-2026",
+                     [(2, "Tính đến 31/5/2026, thư viện có 1.318 cuốn sách giáo khoa và nhiều sách tham khảo. "
+                          "Lượt mượn sách cả năm là 4.527 lượt.")])
+    bc2 = them_ho_so(db, "120/BC-ĐĐ", "Sơ kết thư viện học kì 2 năm học 2025-2026", "2026-05-20", "BC", "2025-2026",
+                     [(3, "Lượt mượn sách cả năm là 4.572 lượt.")])
+    db.execute("INSERT INTO o_bang VALUES (?, 'Tổng hợp', 8, 'F', 'Tỉ lệ HS đọc sách tại thư viện', 'Cả năm', '92,35%')", (bc2,))
+    db.commit(); db.close()
+    qt = dang_nhap(web_doc["goc"], "quan_tri")
+    qt.post("/so-su-kien/doc-lai")
+    doc_xong(qt)
+    return {"ke_hoach": ids, "bc": [bc1, bc2], "qt": qt}
+
+
+@tc("CL1")
+def test_ghep_anh_tren_web(web_doc, kho_mau):
+    """Tin có số hiệu 423/KH-ĐĐ tự gắn đúng kế hoạch; trang hồ sơ có dải ảnh + tải zip; quản trị xác nhận ghép;
+    giáo viên lọc Hồ sơ chung theo ảnh, tải được zip nhưng không vào được trang xác nhận"""
+    qt, ids = kho_mau["qt"], kho_mau["ke_hoach"]
+    db = csdl(web_doc["thu_muc"])
+    g = db.execute("SELECT * FROM ghep_anh WHERE ho_so_id=?", (ids[0],)).fetchall()
+    assert [r["tin_id"] for r in g] == [1400023] and g[0]["trang_thai"] == "tu_dong"
+    trang = qt.get("/so-su-kien?tab=anh").text
+    assert "Kế hoạch đã có ảnh" in trang and "423/KH-ĐĐ" in trang
+    assert "Chưa có ảnh" in trang and "519/KH-ĐĐ" in trang
+
+    h = qt.get(f"/ho-so/{ids[0]}").text
+    assert "Ảnh minh chứng từ website trường" in h and f"/ho-so/{ids[0]}/anh/1400023.zip" in h and "Gỡ ghép" in h
+    so_anh = db.execute("SELECT COUNT(*) FROM anh_web WHERE tin_id=1400023 AND duong_dan IS NOT NULL").fetchone()[0]
+    gv = dang_nhap(web_doc["goc"], "giao_vien")
+    r = gv.get(f"/ho-so/{ids[0]}/anh/1400023.zip")
+    import io, zipfile
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    assert r.status_code == 200 and len(z.namelist()) == so_anh and z.read(z.namelist()[0])[:3] == b"\xff\xd8\xff"
+    assert gv.get(f"/ho-so/{ids[0]}/anh/1400001.zip").status_code == 404          # tin không gắn với hồ sơ này
+    assert "Gỡ ghép" not in gv.get(f"/ho-so/{ids[0]}").text
+    assert gv.get("/so-su-kien/xac-nhan").status_code == 403
+    assert gv.post("/so-su-kien/ghep", data={"tin_id": 1400023, "chon": "go"}).status_code == 403
+
+    # Hồ sơ chung của giáo viên: cột Ảnh + lọc "Chỉ hồ sơ có ảnh minh chứng"
+    chung = gv.get("/ho-so?tab=chung").text
+    assert "<th>Ảnh</th>" in chung and f"📷 {so_anh}" in chung
+    co_anh = gv.get("/ho-so?tab=chung&co_anh=1").text
+    co = {r[0] for r in db.execute("SELECT DISTINCT ho_so_id FROM ghep_anh WHERE trang_thai IN ('tu_dong','xac_nhan')")}
+    assert all(f'href="/ho-so/{i}"' in co_anh for i in co) and "kiểm tra định kì" not in co_anh
+    assert "kiểm tra định kì" in chung
+
+    # Quản trị xác nhận: chọn kế hoạch cho một tin đang chờ, giữ chờ một tin chưa thấy
+    xn = qt.get("/so-su-kien/xac-nhan").text
+    assert "Xác nhận ghép ảnh" in xn
+    cho = db.execute("SELECT tin_id, ung_vien FROM ghep_anh WHERE trang_thai='cho'").fetchone()
+    if cho:
+        uv = json.loads(cho["ung_vien"])[0]["id"]
+        r = qt.post("/so-su-kien/ghep", data={"tin_id": cho["tin_id"], "chon": str(uv)})
+        assert "Đã gắn ảnh vào kế hoạch." in r.text
+        assert db.execute("SELECT trang_thai FROM ghep_anh WHERE tin_id=?", (cho["tin_id"],)).fetchone()[0] == "xac_nhan"
+    chua = db.execute("SELECT tin_id FROM ghep_anh WHERE trang_thai='chua_thay'").fetchone()
+    r = qt.post("/so-su-kien/ghep", data={"tin_id": chua[0], "chon": "khac", "khac": f"#{ids[6]} kiểm tra định kì"})
+    assert "Đã gắn ảnh vào kế hoạch." in r.text
+    r = qt.post("/so-su-kien/ghep", data={"tin_id": chua[0], "chon": "khac", "khac": "gõ bừa"})
+    assert "Chọn một kế hoạch trong danh sách" in r.text
+    db.close()
+
+
+@tc("CP1")
+def test_doc_hieu_tren_web(web_doc, kho_mau):
+    """Thẻ Con số: báo giá trước, chỉ quản trị bấm "Bắt đầu đọc"; đọc xong có số đúng nguyên văn, số AI bịa bị bỏ,
+    hai báo cáo ghi lượt mượn khác nhau → Cần xem lại; trang hồ sơ có "AI ghi nhớ gì" """
+    qt = kho_mau["qt"]
+    t = qt.get("/so-su-kien?tab=con-so").text
+    assert "Báo giá trước khi cho AI đọc" in t and "Bắt đầu đọc" in t
+    bgh = dang_nhap(web_doc["goc"], "bgh")
+    assert "Bắt đầu đọc</button>" not in bgh.get("/so-su-kien?tab=con-so").text
+    assert bgh.post("/so-su-kien/doc-hieu", data={"bat": 1}).status_code == 403
+    assert "Đã bắt đầu" in qt.post("/so-su-kien/doc-hieu", data={"bat": 1}).text
+    db = csdl(web_doc["thu_muc"])
+    het = time.time() + 90
+    while time.time() < het and db.execute("SELECT COUNT(*) FROM doc_hieu WHERE trang_thai IN ('cho','dang')").fetchone()[0]:
+        time.sleep(1)
+    assert db.execute("SELECT COUNT(*) FROM doc_hieu WHERE trang_thai='loi'").fetchone()[0] == 0
+    so = {r["gia_tri"] for r in db.execute("SELECT gia_tri FROM su_kien")}
+    assert {"849", "12.500.000", "28", "100%", "1.318", "4.527", "4.572", "92,35%"} <= so and "9999" not in so
+    assert db.execute("SELECT SUM(so_bo) FROM doc_hieu").fetchone()[0] >= 1
+    t = qt.get("/so-su-kien?tab=con-so").text
+    assert "Cần xem lại" in t and "<mark>1.318</mark>" in t and "Ô bảng Excel" in t
+    pc = kho_mau["ke_hoach"][1]
+    h = qt.get(f"/ho-so/{pc}").text
+    assert "AI ghi nhớ gì từ hồ sơ này" in h and "AI đã đọc hiểu: 4 sự kiện" in h and "Cho AI đọc lại" in h
+    assert "đã đọc hết" in t
+    qt.post("/so-su-kien/doc-hieu", data={"bat": 0})
+    db.close()
+
+
+@tc("GD1")
+def test_chup_cac_trang_gd11(web_doc, kho_mau):
+    """Chụp 5 màn hình GĐ11 để anh duyệt: Con số, Kế hoạch & ảnh, Xác nhận ghép, trang hồ sơ, Hồ sơ chung (GV)"""
+    from playwright.sync_api import sync_playwright
+    os.makedirs(os.path.join(KET_QUA, "anh"), exist_ok=True)
+    pc = kho_mau["ke_hoach"][1]
+    chup = [("quan_tri", "/so-su-kien?tab=con-so", "gd11-1-so-su-kien-con-so.png"),
+            ("quan_tri", "/so-su-kien?tab=anh", "gd11-2-ke-hoach-anh-minh-chung.png"),
+            ("quan_tri", "/so-su-kien/xac-nhan", "gd11-3-xac-nhan-ghep.png"),
+            ("quan_tri", f"/ho-so/{pc}", "gd11-4-ho-so-anh-va-ai-ghi-nho.png"),
+            ("giao_vien", "/ho-so?tab=chung", "gd11-5-giao-vien-ho-so-chung.png")]
+    from conftest import TAI_KHOAN, MK
+    with sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception:
+            b = p.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+        for vai, duong, ten in chup:
+            ng = b.new_context(viewport={"width": 1280, "height": 900}, device_scale_factor=2)
+            trang = ng.new_page()
+            trang.goto(web_doc["goc"] + "/dang-nhap")
+            trang.fill("input[name=ten]", TAI_KHOAN[vai]); trang.fill("input[name=mk]", MK)
+            trang.click("button")
+            trang.goto(web_doc["goc"] + duong)
+            trang.evaluate("document.querySelectorAll('img[loading=lazy]').forEach(i => i.loading = 'eager')")
+            trang.wait_for_load_state("networkidle")
+            trang.wait_for_timeout(500)
+            trang.screenshot(path=os.path.join(KET_QUA, "anh", ten), full_page=True)
+            ng.close()
         b.close()

@@ -130,21 +130,37 @@
 </script>
 
 {% else %}
+{% macro loc_anh() %}<form method="get" action="/ho-so" class="chip"><input type="hidden" name="tab" value="chung">
+  <label class="dong" style="margin:0"><input type="checkbox" name="co_anh" value="1" {% if co_anh %}checked{% endif %} onchange="this.form.submit()"> Chỉ hồ sơ có ảnh minh chứng</label>
+  <noscript><button>Lọc</button></noscript></form>{% endmacro %}
+{% if tab == 'chung' and co_anh and not ds_tab %}{{ loc_anh() }}{% endif %}
 {% if not ds_tab %}
 <div class="hop trong">
   {% if tab == 'cua-toi' %}<b>Chưa nộp hồ sơ nào.</b>
   <p class="mo">Bấm “+ Nộp hồ sơ” để lưu tài liệu đầu tiên vào kho.</p>
+  {% elif co_anh %}<b>Chưa có hồ sơ Chung nào có ảnh minh chứng.</b>
+  <p class="mo"><a href="/ho-so?tab=chung">Xem mọi hồ sơ chung</a></p>
   {% else %}<b>Chưa có hồ sơ Chung nào.</b>{% endif %}
 </div>
 {% else %}
 {% if tab == 'cua-toi' and dang_cho %}<p class="mo">Có hồ sơ đang nạp, danh sách tự cập nhật mỗi 5 giây.</p>{% endif %}
+{% if tab == 'chung' %}{{ loc_anh() }}{% endif %}
 <div class="cuon"><table class="bang">
-<tr><th>Tệp</th><th>{{ 'Nộp lúc' if tab == 'cua-toi' else 'Người nộp' }}</th><th>Trạng thái</th></tr>
+{% if tab == 'chung' %}
+<tr><th>Tệp</th><th>Ảnh</th><th>Người nộp</th></tr>
 {% for h in ds_tab %}
 <tr><td class="ten-tep">{{ dong_ten(h) }}</td>
-  <td>{% if tab == 'cua-toi' %}{{ h.nap_luc|gio }}{% else %}{{ h.ten_nguoi_nop }}{% endif %}</td>
+  <td>{% if so_anh.get(h.id) %}<a class="nhan anh-co" href="/ho-so/{{ h.id }}" title="Ảnh minh chứng từ website trường">📷 {{ so_anh[h.id] }}</a>{% else %}<span class="mo">–</span>{% endif %}</td>
+  <td>{{ h.ten_nguoi_nop }}</td></tr>
+{% endfor %}
+{% else %}
+<tr><th>Tệp</th><th>Nộp lúc</th><th>Trạng thái</th></tr>
+{% for h in ds_tab %}
+<tr><td class="ten-tep">{{ dong_ten(h) }}</td>
+  <td>{{ h.nap_luc|gio }}</td>
   <td><span class="nhan tt-{{ h.trang_thai }}">{{ TT_HO_SO[h.trang_thai] }}</span></td></tr>
 {% endfor %}
+{% endif %}
 </table></div>
 {% endif %}
 {% endif %}

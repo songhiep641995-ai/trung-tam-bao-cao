@@ -1,0 +1,67 @@
+{% extends "nen.html" %}{% block tieu_de %}Xác nhận ghép ảnh{% endblock %}
+{% macro the_tin(t) %}
+<div class="the-tin">
+  <span class="nhan anh-co">📷 {{ t.so_anh }} ảnh</span>
+  <b class="ten-tin">{{ t.tieu_de }}</b>
+  <span class="dong-nho">Tin trên web trường{% if t.ngay_dang %} · đăng {{ t.ngay_dang|ngay_vn }}{% endif %} · <a href="{{ t.url }}" target="_blank" rel="noopener">mở bài ↗</a></span>
+  <div class="dai-anh-nho">{% for a in t.anh %}<img src="/anh-web/{{ a.id }}?nho=1" alt="Ảnh {{ loop.index }} của tin" loading="lazy">{% endfor %}</div>
+</div>
+{% endmacro %}
+{% macro ten_kh(k) %}{% if k.so_hieu %}<b>{{ k.so_hieu }}</b> {% endif %}{{ k.tieu_de or k.ten_hien_thi }}{% endmacro %}
+{% block noi_dung %}
+{% set tong = ds.cho|length + ds.chua_thay|length %}
+<div class="dau-trang"><div><h1>Xác nhận ghép ảnh</h1>
+<p class="mo">AI chưa chắc tin ảnh nào thuộc kế hoạch nào. Thầy cô chọn giúp, AI nhớ cho lần sau.</p></div>
+{% if tong %}<span class="nhan anh-cho">{{ tong }} chờ xác nhận</span>{% endif %}</div>
+
+{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
+{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+
+<datalist id="ds-ke-hoach">{% for k in ds.ke_hoach %}<option value="#{{ k.id }} {{ k.so_hieu or '' }} {{ (k.tieu_de or k.ten_hien_thi or '')[:90] }}">{% endfor %}</datalist>
+
+{% if not tong %}
+<div class="hop trong"><b>Không còn tin ảnh nào chờ xác nhận.</b>
+  <p class="mo">Tin ghi đúng số hiệu hoặc khớp chắc từ 90% trở lên đã tự gắn vào kế hoạch. <a href="/so-su-kien?tab=anh">Về Sổ sự kiện</a></p></div>
+{% endif %}
+
+{% for t in ds.cho[:15] %}
+<form method="post" action="/so-su-kien/ghep" class="hop hop-ghep">
+  <h2>{{ loop.index }}. Tin ảnh có {{ t.ung_vien|length }} kế hoạch gần giống</h2>
+  <input type="hidden" name="tin_id" value="{{ t.tin_id }}">
+  <div class="hai-ben">
+    {{ the_tin(t) }}
+    <span class="mui-ten" aria-hidden="true">→</span>
+    <fieldset class="lua-chon"><legend>Thuộc kế hoạch nào?</legend>
+      {% for u in t.ung_vien %}
+      <label class="chon-kh"><input type="radio" name="chon" value="{{ u.id }}" {% if loop.first %}checked{% endif %}>
+        <span>{{ ten_kh(u.kh) }} <span class="nhan diem-ai">AI: {{ (u.diem * 100)|round|int }}%</span>
+          <span class="dong-nho">{{ u.ly_do }}</span></span></label>
+      {% endfor %}
+      <label class="chon-kh"><input type="radio" name="chon" value="khong"><span>Không thuộc kế hoạch nào</span></label>
+    </fieldset>
+  </div>
+  <div class="cuoi-hop"><button class="chinh">Xác nhận</button></div>
+</form>
+{% endfor %}
+
+{% for t in ds.chua_thay[:(15 - ds.cho|length) if ds.cho|length < 15 else 0] %}
+<form method="post" action="/so-su-kien/ghep" class="hop hop-ghep">
+  <h2>{{ ds.cho|length + loop.index }}. Tin ảnh chưa tìm thấy kế hoạch</h2>
+  <input type="hidden" name="tin_id" value="{{ t.tin_id }}">
+  <div class="hai-ben">
+    {{ the_tin(t) }}
+    <span class="mui-ten" aria-hidden="true">→</span>
+    <fieldset class="lua-chon"><legend>Kho chưa có kế hoạch này</legend>
+      <label class="chon-kh"><input type="radio" name="chon" value="giu" checked><span>Giữ ảnh, chờ kế hoạch được nộp vào kho rồi AI tự ghép</span></label>
+      <label class="chon-kh"><input type="radio" name="chon" value="khac"><span>Chọn kế hoạch khác…
+        <input name="khac" list="ds-ke-hoach" placeholder="gõ số hiệu hoặc tên" aria-label="Kế hoạch khác"
+               onfocus="this.closest('label').querySelector('input[type=radio]').checked = true"></span></label>
+      <label class="chon-kh"><input type="radio" name="chon" value="khong_can"><span>Tin không cần kế hoạch (vd tin chúc mừng)</span></label>
+    </fieldset>
+  </div>
+  <div class="cuoi-hop"><button class="chinh">Xác nhận</button></div>
+</form>
+{% endfor %}
+{% if tong > 15 %}<p class="mo">Còn {{ tong - 15 }} tin ảnh nữa: xác nhận xong các tin trên, trang sẽ hiện tiếp.</p>{% endif %}
+<p class="mo"><small>Ô này ở nhóm Dữ liệu → Sổ sự kiện, chỉ quản trị/BGH thấy. Tin ảnh AI ghép chắc chắn (từ 90% trở lên) tự gắn, không hỏi.</small></p>
+{% endblock %}
