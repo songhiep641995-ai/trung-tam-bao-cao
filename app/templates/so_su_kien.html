@@ -27,7 +27,7 @@
   <b>{% if tq_so.dang_doc %}Đang đọc:{% else %}Đã đọc:{% endif %}</b>
   <span>{{ tq_so.xong }}/{{ tq_so.tong }} hồ sơ</span>
   <span class="thanh"><span style="width:{% if tq_so.tong %}{{ (100 * tq_so.xong / tq_so.tong)|round|int }}{% else %}0{% endif %}%"></span></span>
-  <span class="mo">{% if tq_so.dang_doc %}{{ tq_so.dang_doc[:60] }}{% elif tq_so.bat and tq_so.cho %}đang đọc, trang tự cập nhật…{% elif tq_so.bat %}bộ não: {{ bao_gia.nao }}{% else %}AI đọc hiểu đang tạm dừng{% endif %}</span>
+  <span class="mo">{% if tq_so.dang_doc %}{{ tq_so.dang_doc[:60] }}{% elif tq_so.bat and tq_so.cho %}đang đọc, trang tự cập nhật…{% elif tq_so.bat %}bộ não: {{ bao_gia.nao }} · đã tiêu {{ "%.4f"|format(tq_so.da_tieu)|replace(".", ",") }} USD{% else %}AI đọc hiểu đang tạm dừng{% endif %}</span>
   {% if ql_ai and tq_so.bat %}<form method="post" action="/so-su-kien/doc-hieu"><input type="hidden" name="bat" value="0"><button class="nut-vien">Tạm dừng</button></form>{% endif %}
 </div>
 

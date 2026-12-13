@@ -78,11 +78,13 @@
 
 {% if su_kien %}
 <h2>AI ghi nhớ gì từ hồ sơ này</h2>
+{% if doc_hieu and doc_hieu.trang_thai == "xong" %}<p class="mo"><small>AI đọc {{ doc_hieu.so_cau }} câu có chữ số, ghi nhớ {{ doc_hieu.so_su_kien }} con số{% if doc_hieu.so_bo %}, bỏ {{ doc_hieu.so_bo }} số không có nguyên văn{% endif %} · {{ doc_hieu.luc|gio }} · {{ "%.4f"|format(doc_hieu.usd or 0)|replace(".", ",") }} USD</small></p>{% endif %}
 <div class="cuon"><table class="bang bang-sk">
 {% for r in su_kien[:4] %}{{ dong(r, "/ho-so/" ~ h.id, co_quyen(toi, "quan_ly_kho"), False) }}{% endfor %}
 </table></div>
 {% if su_kien|length > 4 %}<p class="mo">+{{ su_kien|length - 4 }} sự kiện khác · {% if co_quyen(toi, "quan_ly_kho") %}<a href="/so-su-kien?tab=con-so&ho_so={{ h.id }}">Xem tất cả trong Sổ sự kiện</a>{% endif %}</p>{% endif %}
 {% elif doc_hieu and doc_hieu.trang_thai == "loi" %}<p class="loi">AI đọc hiểu lỗi: {{ doc_hieu.loi }}</p>
+{% elif doc_hieu and doc_hieu.trang_thai == "xong" %}<p class="mo"><small>AI đã đọc {{ doc_hieu.so_cau }} câu có chữ số trong hồ sơ này, không câu nào là số liệu (số lượng, tỉ lệ, số tiền…) · {{ "%.4f"|format(doc_hieu.usd or 0)|replace(".", ",") }} USD</small></p>
 {% endif %}
 
 {% if h.mo_dau %}
