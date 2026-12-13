@@ -1,0 +1,74 @@
+{% extends "nen.html" %}{% block tieu_de %}Sổ sự kiện{% endblock %}
+{% block noi_dung %}
+<div class="dau-trang"><div><h1>Sổ sự kiện</h1>
+<p class="mo">Những gì đã đọc từ kho và từ website trường. Thẻ này cho biết tin hoạt động nào đã có ảnh, ảnh đã lưu vào kho chưa.</p></div></div>
+
+<nav class="tab-hs" aria-label="Phần của Sổ sự kiện">
+  <span class="tab-cho" title="Làm ở giai đoạn 3">Con số <small>sắp có</small></span>
+  <a href="/so-su-kien" class="mo-tab" aria-current="page">Kế hoạch &amp; ảnh minh chứng<small>{{ tq.tin_anh }}</small></a>
+</nav>
+
+{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
+
+<div class="o-dem">
+  <div class="the"><span>Tin có ảnh hoạt động</span><b class="luc">{{ tq.tin_anh }}</b><span>trên {{ tq.bai }} bài đã đọc</span></div>
+  <div class="the"><span>Ảnh đã lưu vào kho</span><b>{{ "{:,}".format(tq.anh_luu).replace(",", ".") }}</b><span>{{ tq.byte|co }} · vẫn xem được nếu web gỡ bài</span></div>
+  <div class="the"><span>Bài không có ảnh</span><b>{{ tq.van_ban }}</b><span>thông báo, văn bản kèm PDF</span></div>
+  <div class="the"><span>Ảnh chưa tải được</span><b class="{{ 'cam' if tq.anh_chua else '' }}">{{ tq.anh_chua }}</b><span>sẽ thử lại ở lượt đọc sau</span></div>
+</div>
+
+<div class="dai-tien-do" id="dai-web">
+  <b>Website trường:</b>
+  <span id="web-chu">{% if tt.dang_chay %}{{ tt.buoc }}{% else %}đã đọc {{ tq.bai }} bài ({{ tq.tin_anh }} tin ảnh, {{ tq.van_ban }} không ảnh){% endif %}</span>
+  <span class="thanh"><span id="web-thanh" style="width:{% if tt.dang_chay and tt.tong %}{{ (100 * tt.da_doc / tt.tong)|round|int }}{% elif tq.bai %}100{% else %}0{% endif %}%"></span></span>
+  <span class="mo" id="web-lan">{% if tq.lan_cuoi %}lần cuối {{ tq.lan_cuoi.xong|gio }}{% else %}chưa đọc lần nào{% endif %} · tự đọc lại mỗi sáng {{ gio_doc }}:00</span>
+  <form method="post" action="/so-su-kien/doc-lai"><button id="nut-doc" {% if tt.dang_chay %}disabled{% endif %}>Đọc lại ngay</button></form>
+</div>
+{% if tt.ket_noi and tt.ket_noi.startswith("LỖI") %}<p class="loi">Máy chủ chưa vào được website trường: {{ tt.ket_noi[5:] }}</p>{% endif %}
+{% if not tt.dang_chay and tq.lan_cuoi and tq.lan_cuoi.so_loi %}<p class="mo"><small>Lượt cuối: {{ tq.lan_cuoi.thong_bao }}</small></p>{% endif %}
+
+<form method="get" action="/so-su-kien" class="chip bo-loc-gon" id="bo-loc">
+  <input name="tim" value="{{ tim }}" aria-label="Lọc theo tên tin" placeholder="Lọc tên tin">
+  <select name="tat_ca" aria-label="Loại bài"><option value="0">Chỉ tin có ảnh</option>
+    <option value="1" {% if tat_ca %}selected{% endif %}>Mọi bài đã đọc</option></select>
+  <button>Lọc</button>
+  {% if tim or tat_ca %}<a class="nut-vien" href="/so-su-kien">Bỏ lọc</a>{% endif %}
+</form>
+
+{% if not ds %}
+<div class="hop trong"><b>{% if tq.bai %}Không có tin nào khớp.{% else %}Chưa đọc website trường lần nào.{% endif %}</b>
+  {% if not tq.bai %}<p class="mo">Bấm “Đọc lại ngay” để máy chủ đọc mục Tin tức sự kiện và lưu ảnh về kho.</p>{% endif %}</div>
+{% else %}
+<div class="cuon"><table class="bang bang-tin">
+<tr><th>Tin trên web trường</th><th>Ảnh minh chứng</th></tr>
+{% for t in ds %}
+<tr>
+  <td class="ten-tep"><a href="{{ t.url }}" target="_blank" rel="noopener">{{ t.tieu_de }} <span aria-hidden="true">↗</span></a>
+    <span class="dong-nho">{% if t.ngay_dang %}Đăng {{ t.ngay_dang[8:10] }}/{{ t.ngay_dang[5:7] }}/{{ t.ngay_dang[:4] }}{% endif %}{% if t.so_video %} · {{ t.so_video }} video{% endif %}{% if t.co_tep %} · kèm tệp{% endif %}</span></td>
+  <td>{% if t.so_anh %}
+    <span class="nhan anh-co">📷 {{ t.so_anh }} ảnh</span>{% if t.da_luu < t.so_anh %} <span class="mo"><small>đã lưu {{ t.da_luu }}</small></span>{% endif %}
+    <div class="dai-anh-nho">{% for a in t.anh[:3] %}{% if a.duong_dan %}<img src="/anh-web/{{ a.id }}?nho=1" alt="Ảnh {{ loop.index }} của tin" loading="lazy">{% endif %}{% endfor %}
+      {% if t.so_anh > 3 %}<span class="them-anh">+{{ t.so_anh - 3 }}</span>{% endif %}</div>
+  {% else %}<span class="nhan">Không có ảnh</span>{% endif %}</td>
+</tr>
+{% endfor %}
+</table></div>
+{% with mot_trang=mot_trang, don_vi="tin", goc="/so-su-kien?tim=" ~ (tim|urlencode) ~ "&tat_ca=" ~ tat_ca ~ "&" %}{% include "_thanh_trang.html" %}{% endwith %}
+{% endif %}
+<p class="mo"><small>Đang đọc mục Tin tức sự kiện của {{ goc_web.split("//")[-1] }}. Giai đoạn sau: ghép từng tin với kế hoạch trong kho.</small></p>
+{% endblock %}
+{% block cuoi_trang %}
+<script>
+document.querySelectorAll('#bo-loc select').forEach(s => s.addEventListener('change', () => s.form.submit()));
+{% if tt.dang_chay %}
+(function hoi() {
+  fetch('/so-su-kien/trang-thai').then(r => r.json()).then(t => {
+    if (!t.dang_chay) { location.replace('/so-su-kien'); return; }
+    document.getElementById('web-chu').textContent = t.buoc + (t.anh_moi ? ' · đã lưu thêm ' + t.anh_moi + ' ảnh' : '');
+    if (t.tong) document.getElementById('web-thanh').style.width = Math.round(100 * t.da_doc / t.tong) + '%';
+    setTimeout(hoi, 3000);
+  }).catch(() => setTimeout(hoi, 6000));
+})();
+{% endif %}
+</script>
+{% endblock %}

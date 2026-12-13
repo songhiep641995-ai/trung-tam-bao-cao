@@ -42,7 +42,8 @@ def dung_web(chi_https="0", them_env=None):
     env = dict(os.environ,
                THU_MUC_DU_LIEU=thu_muc, CHI_HTTPS=chi_https, KHOA_PHIEN="khoa-phien-kiem-thu",
                KHO_AI_GOOGLE_URL=f"http://127.0.0.1:{GEMMA_CONG}/v1beta", GOOGLE_API_KEY="gia",
-               KHO_API_KHOA="khoa-thu", PYTHONPATH=GOC_REPO)
+               KHO_API_KHOA="khoa-thu", PYTHONPATH=GOC_REPO,
+               TAT_WEB_TRUONG="1")   # không tự vào website trường thật khi kiểm thử
     env.update({k: v.replace("__thu_muc__", thu_muc) for k, v in (them_env or {}).items()})
     # Tạo sẵn 3 tài khoản thử (giáo viên, BGH, quản trị) thẳng vào CSDL
     ma = ("from app import db, mat_khau\n"

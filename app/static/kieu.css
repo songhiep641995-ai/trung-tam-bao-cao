@@ -248,3 +248,15 @@ mark { background:#fef08a; color:inherit; padding:0 1px; border-radius:3px; }
 .thanh-chon label { margin:0; color:#fff; font-weight:400; font-size:14px; }
 .thanh-chon button { background:#fff; color:#1e3a8a; border:0; padding:6px 12px; border-radius:8px; font:inherit; font-size:14px; }
 .dong-nho { display:block; color:var(--mo); font-size:13px; }
+/* ---- GĐ11 Sổ sự kiện: ảnh minh chứng từ website trường ---- */
+.tab-hs .tab-cho { padding:10px 14px; color:#6b7280; cursor:default; }
+.tab-hs .tab-cho small { background:#f3f4f6; color:#4b5563; }
+.dai-tien-do { display:flex; align-items:center; gap:14px; flex-wrap:wrap; background:#f5f3ff; border:1px solid #ddd6fe; border-radius:14px; padding:12px 18px; margin:16px 0; }
+.dai-tien-do form { margin:0 0 0 auto; }
+.dai-tien-do .thanh { flex:1 1 80px; min-width:80px; height:8px; background:#ede9fe; border-radius:99px; overflow:hidden; }
+.dai-tien-do .thanh span { display:block; height:100%; background:#7c3aed; border-radius:99px; transition:width .4s; }
+.nhan.anh-co { background:#ecfdf5; color:var(--luc); font-weight:600; }
+.dai-anh-nho { display:flex; gap:6px; margin-top:8px; align-items:center; }
+.dai-anh-nho img { width:68px; height:50px; object-fit:cover; border-radius:8px; background:#e5e7eb; }
+.dai-anh-nho .them-anh { width:68px; height:50px; border-radius:8px; background:#374151; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:600; }
+.bang-tin td:last-child { width:290px; }

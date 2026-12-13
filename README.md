@@ -10,6 +10,7 @@ Tên học sinh được che thành mã ngay trong trình duyệt, máy chủ kh
 | Hồ sơ | Một trang `/ho-so`: ô tìm (tra cứu kho), nút Nộp hồ sơ, thẻ Của tôi / Hồ sơ chung | mọi người |
 | Hồ sơ | Thẻ Toàn kho `/ho-so?tab=toan-kho` (lọc, ẩn, xóa, Chung/Riêng hàng loạt; nút Drive). Đường cũ `/hoi-kho`, `/nop-ho-so`, `/ho-so-cua-toi`, `/quan-ly-kho` vẫn mở trang này | BGH, quản trị |
 | Dữ liệu | Dữ liệu trường `/du-lieu-truong` (nạp Excel HS/GV/lớp theo năm học + bảng mã HS) | BGH, quản trị |
+| Dữ liệu | Sổ sự kiện `/so-su-kien`: thẻ Kế hoạch & ảnh minh chứng (đọc Tin tức sự kiện của website trường, lưu ảnh vào kho; tự đọc mỗi sáng 6:00, nút Đọc lại ngay) | BGH, quản trị |
 | Hệ thống | Tài khoản `/tai-khoan`, Cài đặt AI `/cai-dat-ai` | quản trị |
 | Hệ thống | Nhật ký `/nhat-ky` (thao tác, câu hỏi kho) | BGH, quản trị |
 | (mọi trang) | Bé Mây: tìm hồ sơ, lấy số liệu trong hồ sơ, hỏi Dữ liệu trường | mọi người (số liệu: BGH) |
@@ -20,7 +21,8 @@ Tên học sinh được che thành mã ngay trong trình duyệt, máy chủ kh
 - `app/kho/` – kho hồ sơ: `nhan_tep` (nhận tệp/link), `lay_chu` (đọc Word, Excel, PowerPoint, PDF, web), `ocr` (ảnh scan, Tesseract `vie`),
   `dat_ten` (số hiệu, ngày, năm học → tên `460-KH-ĐĐ Ke-hoach-...`), `chia_doan`, `csdl` (`kho.db` + FTS5), `nap`, `tim` (hỏi kho không AI),
   `hoi` (AI xác nhận), `so_lieu` (lấy số trong hồ sơ), `du_lieu_truong` + `hoi_du_lieu` + `hoi_sql` (Bé Mây hỏi dữ liệu trường: AI viết SQL chỉ đọc,
-  chương trình kiểm rồi chạy), `ai` (Claude Haiku / Gemma / OpenRouter), `dong_bo_drive`
+  chương trình kiểm rồi chạy), `ai` (Claude Haiku / Gemma / OpenRouter), `dong_bo_drive`,
+  `web_truong` (đọc tin + tải ảnh từ website trường; web giả để thử: `thu-nghiem/web_truong_gia.py`)
 - `app/tho_nap.py` – thợ nạp chạy ngầm, lần lượt nạp từng hồ sơ
 - `app/static/che-ten/` – che tên học sinh trong trình duyệt (bảng mã AES-GCM khóa mật khẩu, che Word/Excel/PPT/PDF)
 - `app/static/tro_ly.js` – bong bóng Bé Mây; `app/templates/` – giao diện (menu trái gọn: rê chuột vào nhóm mới hiện mục con)
@@ -28,7 +30,7 @@ Tên học sinh được che thành mã ngay trong trình duyệt, máy chủ kh
 - `ky-nang/` – kỹ năng cho Hermes: `kho-ho-so` (hỏi kho qua `/api/hoi`), `lap-bao-cao-tu-mau` (đọc mẫu, điền, so lệch; dùng lại ở GĐ13–14)
 - `docs/so-loi.md` – sổ lỗi đã sửa (đọc trước khi sửa lỗi hoặc giao tính năng mới)
 
-Dữ liệu ở `/data/`: `web.sqlite3`, `kho/kho.db`, `kho/goc/<năm học>/<loại>/` bản gốc, `kho/thung-rac/` tệp đã xóa.
+Dữ liệu ở `/data/`: `web.sqlite3`, `kho/kho.db`, `kho/goc/<năm học>/<loại>/` bản gốc, `kho/thung-rac/` tệp đã xóa, `kho/anh-web/<mã bài>/` ảnh lưu từ website trường.
 
 ## Biến môi trường
 | Biến | Ý nghĩa |
@@ -39,6 +41,7 @@ Dữ liệu ở `/data/`: `web.sqlite3`, `kho/kho.db`, `kho/goc/<năm học>/<lo
 | `OPENROUTER_API_KEY`, `KHO_MO_HINH_DU_PHONG` | Dự phòng khi Google bận (không bắt buộc) |
 | `TEN_TRO_LY`, `DONG_PHU_TRO_LY` | Tên trợ lý trên giao diện |
 | `KHO_API_KHOA` | Khóa cho Hermes gọi `/api/hoi` |
+| `WEB_TRUONG_URL`, `WEB_TRUONG_CHUYEN_MUC`, `WEB_TRUONG_GIO` | Website trường (mặc định thdongdatanbinh.hcm.edu.vn), chuyên mục `tin-tuc-su-kien:23304`, giờ tự đọc 6 |
 | `DRIVE_TAI_KHOAN_DV`, `DRIVE_THU_MUC_ID` | Google Drive (xem đầu `app/kho/dong_bo_drive.py`) |
 
 Khóa Claude cho Bé Mây dán ở trang **Cài đặt AI** (lưu trên máy chủ, không nằm trong code).

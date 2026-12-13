@@ -36,6 +36,7 @@ from .kho import tim as kho_tim
 from .kho import hoi as kho_hoi
 from .kho import so_lieu as kho_so_lieu, dong_bo_drive
 from .kho import du_lieu_truong as dlt, hoi_du_lieu, hoi_sql, ai as kho_ai
+from .kho import web_truong
 
 THU_MUC = os.path.dirname(__file__)
 GIO_VN = timezone(timedelta(hours=7))
@@ -64,7 +65,7 @@ mau.env.globals["TEN_THAO_TAC"] = {"nop": "nộp", "sua": "sửa thông tin", "t
                                   "rieng": "chuyển sang Riêng", "xoa": "xóa khỏi kho",
                                   "ds_hs": "danh sách học sinh", "drive": "đồng bộ Drive",
                                   "du_lieu_truong": "dữ liệu trường", "cai_dat_ai": "cài đặt AI",
-                                  "dang_nhap_sai": "đăng nhập sai"}
+                                  "dang_nhap_sai": "đăng nhập sai", "web_truong": "đọc website trường"}
 mau.env.filters["co"] = lambda n: (f"{n / 1048576:.1f} MB" if n >= 1048576 else f"{max(1, round(n / 1024))} KB").replace(".", ",")
 from .kho.dat_ten import LOAI_VAN_BAN as _LOAI
 _TEN_LOAI = {}
@@ -84,6 +85,10 @@ def _bat_dau():
     hoi_sql.khoi_tao()
     if os.environ.get("TAT_THO_NAP") != "1":
         tho_nap.khoi_dong()
+    if os.environ.get("TAT_WEB_TRUONG") != "1":
+        web_truong.khoi_dong()      # kiểm kết nối web trường + tự đọc mỗi sáng
+    else:
+        web_truong.khoi_tao()
 
 
 def nguoi_dung(request: Request):
@@ -720,6 +725,49 @@ def du_lieu_truong_bang(request: Request, bang: str, nam_hoc: str, trang_so: int
         return JSONResponse(dlt.danh_sach(bang, nam_hoc, trang_so))
     except dlt.LoiNap as e:
         return JSONResponse({"loi": str(e)}, status_code=400)
+
+
+# ---------- GĐ11: Sổ sự kiện (thẻ Kế hoạch & ảnh minh chứng: tin ảnh đọc từ website trường) ----------
+
+@app.get("/so-su-kien", response_class=HTMLResponse)
+def so_su_kien(request: Request, tab: str = "anh", tim: str = "", tat_ca: int = 0, trang_so: int = 1, bao: str = ""):
+    yeu_cau(request, "quan_ly_kho")
+    trang_so = max(trang_so, 1)
+    ds, tong = web_truong.danh_sach_tin(chi_anh=not tat_ca, tim=tim.strip()[:100], trang_so=trang_so)
+    return trang(request, "so_su_kien.html", tab="anh", tq=web_truong.tong_quan(), tt=web_truong.TRANG_THAI,
+                 ds=ds, tong=tong, tim=tim.strip()[:100], tat_ca=tat_ca, trang_so=trang_so, mot_trang=20,
+                 so_trang=max(1, -(-tong // 20)), goc_web=web_truong.GOC, gio_doc=web_truong.GIO_DOC_LAI,
+                 bao=bao[:200] or None)
+
+
+@app.post("/so-su-kien/doc-lai")
+def so_su_kien_doc_lai(request: Request):
+    toi = yeu_cau(request, "quan_ly_kho")
+    bao = web_truong.bat_dau(toi["ho_ten"])
+    kho_db.ghi_thao_tac(toi, "web_truong", None, bao)
+    return RedirectResponse(f"/so-su-kien?bao={quote(bao)}", status_code=303)
+
+
+@app.get("/so-su-kien/trang-thai")
+def so_su_kien_tt(request: Request):
+    yeu_cau(request, "quan_ly_kho")
+    tt = web_truong.TRANG_THAI
+    return JSONResponse({k: tt[k] for k in ("dang_chay", "buoc", "da_doc", "tong", "bai_moi", "anh_moi", "thong_bao")}
+                        | {"so_loi": len(tt["loi"])})
+
+
+@app.get("/anh-web/{anh_id}")
+def anh_web(request: Request, anh_id: int, nho: int = 0):
+    """Ảnh hoạt động đã lưu từ website trường (ảnh công khai trên web trường; vẫn cần đăng nhập)."""
+    yeu_cau(request)
+    a = web_truong.lay_anh(anh_id)
+    duong = a and ((nho and a["duong_dan_nho"]) or a["duong_dan"])
+    if not duong:
+        raise HTTPException(404, "Chưa lưu ảnh này")
+    that = os.path.realpath(os.path.join(kho_db.THU_MUC_KHO, duong))
+    if not that.startswith(os.path.realpath(web_truong.THU_MUC_ANH) + os.sep) or not os.path.isfile(that):
+        raise HTTPException(404, "Không thấy tệp ảnh")
+    return FileResponse(that, headers={"Cache-Control": "private, max-age=86400"})
 
 
 # ---------- GĐ9: cập nhật từ Google Drive (BGH, quản trị) ----------
