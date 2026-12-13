@@ -1,11 +1,16 @@
 {% extends "nen.html" %}{% block tieu_de %}Dữ liệu trường{% endblock %}
 {% block noi_dung %}
-<div class="dau-trang"><div><h1>Dữ liệu trường</h1>
-<p class="mo">Học sinh, giáo viên, lớp học của năm học <b>{{ nam_hoc }}</b>. {{ TEN_TRO_LY.split(" - ")[0] }} đếm thẳng trên các bảng này, đúng từng con số.</p></div>
-<form method="get"><label>Năm học<select name="nam_hoc" onchange="this.form.submit()">
-  {% for n in cac_nam %}<option {% if n == nam_hoc %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label></form></div>
-<p class="loi" id="loi" hidden></p><p class="tot" id="bao" hidden></p>
-<div class="hop" id="khoa">
+{# Chỉ BGH + quản trị vào được trang này (quyền quan_ly_kho). Menu ngang: 1. Dữ liệu cơ bản (Lớp, Giáo viên, Học sinh), 2. Mã hóa tên HS (bảng mã). #}
+<div class="dau-trang dl-dau"><h1>Dữ liệu trường <span class="duong" id="duong"></span></h1>
+<nav class="menu-ngang" aria-label="Dữ liệu trường">
+  <div class="mn" id="mn1"><a href="#lop" class="mn-nut">1. Dữ liệu cơ bản <span class="mui">▾</span></a>
+    <div class="tha">
+      {% for b, ten, dv in [("lop", "1.1 Lớp", "lớp"), ("giao_vien", "1.2 Giáo viên", "người"), ("hoc_sinh", "1.3 Học sinh", "em")] %}
+      <a href="#{{ b|replace('_', '-') }}" data-bang="{{ b }}"><span>{{ ten }}</span><small>{% if tq[b] %}{{ tq[b].so_dong }} {{ dv }}{% else %}chưa nạp{% endif %}</small></a>
+      {% endfor %}
+    </div></div>
+  <div class="mn" id="mn2"><button type="button" class="mn-nut" id="mn2-nut" aria-expanded="false">2. Mã hóa tên HS <span class="tt" id="tt-khoa"></span> <span class="mui">▾</span></button>
+    <div class="tha rong" id="khoa" hidden>
   <div id="k-chua-co" hidden>
     <b>Máy này chưa có bảng mã học sinh</b> <span class="mo">(bảng đổi tên ↔ mã HS, chỉ nằm trên máy này, khóa bằng mật khẩu).</span>
     <div class="hai-o" style="margin-top:10px">
@@ -30,17 +35,19 @@
         <input type="password" name="moi" minlength="8" required placeholder="Mật khẩu mới (ít nhất 8 ký tự)"><button>Đổi</button></form>
       <p class="mo"><small>Đổi xong nhớ tải lại tệp khóa: tệp khóa cũ vẫn mở bằng mật khẩu cũ.</small></p></details>
   </div>
-</div>
-<div class="ba-o" data-nam="{{ nam_hoc }}" id="ba-o">
-  {% for b, ten, nut in [("hoc_sinh", "Học sinh", "Nạp Excel học sinh"), ("giao_vien", "Giáo viên", "Nạp Excel giáo viên"), ("lop", "Lớp học", "Nạp Excel lớp")] %}
+</div></div>
+</nav></div>
+<p class="mo dl-mo">Học sinh, giáo viên, lớp học của năm học <b>{{ nam_hoc }}</b>. {{ TEN_TRO_LY.split(" - ")[0] }} đếm thẳng trên các bảng này, đúng từng con số.</p>
+<p class="loi" id="loi" hidden></p><p class="tot" id="bao" hidden></p>
+<div data-nam="{{ nam_hoc }}" id="ba-o">
+  {% for b, ten, nut in [("lop", "Lớp học", "Nạp Excel lớp"), ("giao_vien", "Giáo viên", "Nạp Excel giáo viên"), ("hoc_sinh", "Học sinh", "Nạp Excel học sinh")] %}
   {% set l = tq[b] %}
-  <div class="the">{{ ten }}<b class="so">{{ l.so_dong if l else "–" }}</b>
-    <span class="mo">{% if l %}nạp {{ l.luc | gio }} · {{ l.nguoi }}{% else %}chưa nạp{% endif %}</span>
-    <label class="nut-tep"><span class="{% if loop.first %}chinh{% endif %}">{{ nut }}</span>
+  <div class="dong-bang" data-bang="{{ b }}" hidden><div><span class="mo">{{ ten }}</span><b class="so">{{ l.so_dong if l else "–" }}</b></div>
+    <span class="vach"></span><span class="mo">{% if l %}nạp {{ l.luc | gio }} · {{ l.nguoi }}{% else %}chưa nạp{% endif %}</span>
+    <label class="nut-tep"><span class="chinh">{{ nut }}</span>
       <input type="file" accept=".xlsx,.csv" data-bang="{{ b }}" hidden></label></div>
   {% endfor %}
 </div>
-<div class="tab" id="tab"><button type="button" data-bang="hoc_sinh" class="mo-tab">Học sinh</button><button type="button" data-bang="giao_vien">Giáo viên</button><button type="button" data-bang="lop">Lớp học</button></div>
 <p id="dem" class="mo"></p>
 <table class="bang" id="bang"><thead></thead><tbody></tbody></table>
 <div class="phan-trang" id="phan-trang"></div>
@@ -53,5 +60,5 @@ Giáo viên: không gửi điện thoại, mã định danh; ngày sinh chỉ g�
 <script src="/static/che-ten/thu-vien/jszip.min.js"></script>
 <script src="/static/che-ten/che-tep.js?v=1"></script>
 <script src="/static/che-ten/du-lieu-truong.js?v=3"></script>
-<script src="/static/che-ten/trang-du-lieu.js?v=2"></script>
+<script src="/static/che-ten/trang-du-lieu.js?v=3"></script>
 {% endblock %}
