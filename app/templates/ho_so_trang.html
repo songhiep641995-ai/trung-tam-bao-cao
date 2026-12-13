@@ -1,11 +1,11 @@
-{% extends "nen.html" %}{% block tieu_de %}Hồ sơ{% endblock %}
+{% extends "nen.html" %}{% block tieu_de %}Tủ hồ sơ trên mây{% endblock %}
 {# Một trang Hồ sơ: tra cứu kho, nộp hồ sơ, hồ sơ của tôi, hồ sơ chung, toàn kho (BGH/quản trị). #}
 {% macro dong_ten(h) %}<a href="/ho-so/{{ h.id }}" title="{{ h.ten_hien_thi or h.ten_goc }}">{{ h.ten_goc }}</a>{% if h.an %} <span class="nhan loi">Ẩn</span>{% endif %}
   <span class="dong-nho">{% if h.nam_hoc %}{{ h.nam_hoc }} · {% endif %}{{ h.loai|ten_loai if h.loai else 'Chưa rõ loại' }} · {{ "Chung" if h.pham_vi == "chung" else "Riêng" }} · {{ h.co_byte|co }}{% if h.ghi_chu %} · {{ h.ghi_chu }}{% endif %}</span>{% endmacro %}
 {% block noi_dung %}
 <div class="dau-trang">
-  <div><h1>Hồ sơ</h1><span class="mo">Tìm, nộp và quản lý hồ sơ trên cùng một trang{% if not ql %}. Bạn thấy hồ sơ của mình và hồ sơ Chung.{% endif %}</span></div>
-  <a class="nut-lien mo-nop" href="/nop-ho-so">+ Nộp hồ sơ</a>
+  <div><h1>Tủ hồ sơ trên mây</h1><span class="mo">Tìm, nộp và quản lý hồ sơ trên cùng một trang{% if not ql %}. Bạn thấy hồ sơ của mình và hồ sơ Chung.{% endif %}</span></div>
+  <a class="nut-lien mo-nop" href="/nop-ho-so">+ Nộp hồ sơ vào Tủ Mây</a>
 </div>
 
 <form method="get" action="/ho-so" class="hop o-tim" role="search">
@@ -137,7 +137,7 @@
 {% if not ds_tab %}
 <div class="hop trong">
   {% if tab == 'cua-toi' %}<b>Chưa nộp hồ sơ nào.</b>
-  <p class="mo">Bấm “+ Nộp hồ sơ” để lưu tài liệu đầu tiên vào kho.</p>
+  <p class="mo">Bấm “+ Nộp hồ sơ vào Tủ Mây” để lưu tài liệu đầu tiên vào kho.</p>
   {% elif co_anh %}<b>Chưa có hồ sơ Chung nào có ảnh minh chứng.</b>
   <p class="mo"><a href="/ho-so?tab=chung">Xem mọi hồ sơ chung</a></p>
   {% else %}<b>Chưa có hồ sơ Chung nào.</b>{% endif %}

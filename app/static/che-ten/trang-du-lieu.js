@@ -9,7 +9,10 @@
     giao_vien: [["ho_ten", "Họ tên"], ["gioi_tinh", "Giới tính"], ["chuc_vu", "Chức vụ"], ["trinh_do", "Trình độ"], ["mon_day", "Môn dạy"]],
     lop: [["ten_lop", "Lớp"], ["gvcn", "GVCN"], ["ban_tru", "Bán trú"], ["so_buoi", "Số buổi/tuần"], ["diem_truong", "Điểm trường"]],
   };
-  let bang = "hoc_sinh", trang = 1;
+  const TEN = { lop: "1.1 Lớp", giao_vien: "1.2 Giáo viên", hoc_sinh: "1.3 Học sinh" };
+  // Bảng đang xem nằm trên đường dẫn (#lop, #giao-vien, #hoc-sinh) để nạp xong tải lại vẫn ở đúng bảng. Mặc định: Lớp.
+  const tuDuongDan = () => { const b = location.hash.slice(1).replace("-", "_"); return TEN[b] ? b : "lop"; };
+  let bang = tuDuongDan(), trang = 1;
 
   function bao(chu, loi) { $("loi").hidden = !loi; $("bao").hidden = !!loi; (loi ? $("loi") : $("bao")).textContent = chu; }
   const moBangMa = () => BM.daCo() && BM.dangMo();
@@ -20,6 +23,9 @@
     $("k-chua-co").hidden = co;
     $("f-mo").hidden = !co || mo;
     $("k-da-mo").hidden = !mo;
+    const tt = $("tt-khoa");
+    tt.className = "tt " + (mo ? "mo-k" : co ? "khoa" : "chua");
+    tt.textContent = mo ? "đang mở" : co ? "🔒 đang khóa" : "chưa có";
     if (mo) $("k-tom-tat").textContent = `(${BM.hs.length} em). Cột Họ tên hiện tên thật.`;
   }
   async function lam(fn) {
@@ -28,7 +34,9 @@
   }
 
   async function ve() {
-    document.querySelectorAll("#tab button").forEach(b => b.classList.toggle("mo-tab", b.dataset.bang === bang));
+    document.querySelectorAll("#mn1 a[data-bang]").forEach(a => a.classList.toggle("dang-mo", a.dataset.bang === bang));
+    document.querySelectorAll("#ba-o .dong-bang").forEach(d => d.hidden = d.dataset.bang !== bang);
+    $("duong").textContent = "› " + TEN[bang];
     const r = await fetch(`/du-lieu-truong/bang?bang=${bang}&nam_hoc=${encodeURIComponent(NAM)}&trang_so=${trang}`);
     const j = await r.json();
     const th = $("bang").tHead, tb = $("bang").tBodies[0];
@@ -55,7 +63,19 @@
     }
   }
 
-  document.querySelectorAll("#tab button").forEach(b => b.onclick = () => { bang = b.dataset.bang; trang = 1; ve(); });
+  // Menu ngang. Mục 1: rê chuột hiện 3 bảng, bấm bảng nào thì hiện bảng đó.
+  document.querySelectorAll("#mn1 a[data-bang]").forEach(a => a.onclick = ev => {
+    ev.preventDefault(); bang = a.dataset.bang; trang = 1;
+    history.replaceState(null, "", "#" + bang.replace("_", "-")); a.blur(); moBang(false); ve();
+  });
+  $("mn1").querySelector(".mn-nut").onclick = ev => ev.preventDefault();
+  // Mục 2: bấm để mở/đóng khung bảng mã; bấm ra ngoài thì đóng.
+  function moBang(mo) {
+    $("khoa").hidden = !mo; $("mn2").classList.toggle("dang-mo", mo); $("mn1").classList.toggle("dang-mo", !mo);
+    $("mn2-nut").setAttribute("aria-expanded", mo);
+  }
+  $("mn2-nut").onclick = () => moBang($("khoa").hidden);
+  document.addEventListener("click", ev => { if (!$("mn2").contains(ev.target) && !$("khoa").hidden) moBang(false); });
   $("f-tao").onsubmit = ev => { ev.preventDefault(); lam(async () => {
     const f = ev.target;
     if (f.mk.value !== f.mk2.value) throw new Error("Hai lần nhập mật khẩu không giống nhau");
@@ -101,5 +121,6 @@
   });
   const daBao = sessionStorage.getItem("dl-bao");
   if (daBao) { sessionStorage.removeItem("dl-bao"); bao(daBao); }
+  $("mn1").classList.add("dang-mo");
   BM.docLai().then(() => { trangThai(); ve(); }, () => { trangThai(); ve(); });
 })();
