@@ -36,6 +36,7 @@ from .kho import tim as kho_tim
 from .kho import hoi as kho_hoi
 from .kho import so_lieu as kho_so_lieu, dong_bo_drive
 from .kho import du_lieu_truong as dlt, hoi_du_lieu, hoi_sql, ai as kho_ai
+from .kho import web_truong, ghep_anh, doc_hieu
 
 THU_MUC = os.path.dirname(__file__)
 GIO_VN = timezone(timedelta(hours=7))
@@ -64,7 +65,9 @@ mau.env.globals["TEN_THAO_TAC"] = {"nop": "nộp", "sua": "sửa thông tin", "t
                                   "rieng": "chuyển sang Riêng", "xoa": "xóa khỏi kho",
                                   "ds_hs": "danh sách học sinh", "drive": "đồng bộ Drive",
                                   "du_lieu_truong": "dữ liệu trường", "cai_dat_ai": "cài đặt AI",
-                                  "dang_nhap_sai": "đăng nhập sai"}
+                                  "dang_nhap_sai": "đăng nhập sai", "web_truong": "đọc website trường",
+                                  "ghep_anh": "ghép ảnh minh chứng", "su_kien": "sổ sự kiện",
+                                  "doc_hieu": "AI đọc hiểu"}
 mau.env.filters["co"] = lambda n: (f"{n / 1048576:.1f} MB" if n >= 1048576 else f"{max(1, round(n / 1024))} KB").replace(".", ",")
 from .kho.dat_ten import LOAI_VAN_BAN as _LOAI
 _TEN_LOAI = {}
@@ -82,8 +85,13 @@ def _bat_dau():
     kho_db.khoi_tao()
     dlt.khoi_tao()
     hoi_sql.khoi_tao()
+    web_truong.khoi_tao()
+    ghep_anh.khoi_tao()
+    doc_hieu.khoi_dong()            # chỉ đọc khi quản trị đã bật (sau khi xem báo giá)
     if os.environ.get("TAT_THO_NAP") != "1":
         tho_nap.khoi_dong()
+    if os.environ.get("TAT_WEB_TRUONG") != "1":
+        web_truong.khoi_dong()      # kiểm kết nối web trường + tự đọc mỗi sáng
 
 
 def nguoi_dung(request: Request):
@@ -375,13 +383,18 @@ def trang_ho_so(request: Request, tab: str = "cua-toi", q: str = "", trang_so: i
     kq = kho_tim.hoi(q, toi, phan_quyen.co_quyen(toi, "xem_toan_kho")) if q else None
     trang_so = max(trang_so, 1)
     cua_toi = kho_db.cua_nguoi(toi["id"])
-    ds_chung, tong_chung = kho_db.danh_sach({"pham_vi": "chung", "an": "0"}, trang_so if tab == "chung" else 1)
+    co_anh = tab == "chung" and request.query_params.get("co_anh") == "1"
+    ds_chung, tong_chung = kho_db.danh_sach({"pham_vi": "chung", "an": "0", "co_anh": co_anh},
+                                            trang_so if tab == "chung" else 1)
+    if co_anh:
+        tong_chung_het = kho_db.danh_sach({"pham_vi": "chung", "an": "0"}, 1)[1]
     them = {}
     if tab == "cua-toi":
         ds_tab = cua_toi
     elif tab == "chung":
         ds_tab = ds_chung
-        them = dict(tong=tong_chung, so_trang=max(1, -(-tong_chung // kho_db.TRANG_MOT_LAN)), chuoi_loc="")
+        them = dict(tong=tong_chung, so_trang=max(1, -(-tong_chung // kho_db.TRANG_MOT_LAN)),
+                    chuoi_loc="co_anh=1" if co_anh else "", co_anh=co_anh, so_anh=ghep_anh.so_anh_theo_ho_so())
     else:
         loc = {k: request.query_params.get(k, "").strip() for k in LOC}
         ds_tab, tong = kho_db.danh_sach(loc, trang_so)
@@ -390,7 +403,7 @@ def trang_ho_so(request: Request, tab: str = "cua-toi", q: str = "", trang_so: i
                     drive=dong_bo_drive.TRANG_THAI, drive_da_cai=dong_bo_drive.da_cai())
     dem = kho_db.dem_tong_quan() if ql else {}
     return trang(request, "ho_so_trang.html", tab=tab, q=q, kq=kq, ten_loai=kho_tim.TEN_LOAI, ql=ql, ds_tab=ds_tab,
-                 so={"cua_toi": len(cua_toi), "chung": tong_chung, "toan_kho": dem.get("tong", 0)}, dem=dem,
+                 so={"cua_toi": len(cua_toi), "chung": tong_chung_het if co_anh else tong_chung, "toan_kho": dem.get("tong", 0)}, dem=dem,
                  dang_cho=any(h["trang_thai"] in ("cho_nap", "dang_nap") for h in cua_toi),
                  trang_so=trang_so, mot_trang=kho_db.TRANG_MOT_LAN, bao=bao[:200] or None,
                  ket_qua=ket_qua, mo_nop=mo_nop or bool(ket_qua), nhan=nhan_tep.NHAN_CHO_NGUOI_DUNG, **them)
@@ -491,7 +504,9 @@ def ho_so_cua_toi(request: Request):
 def ho_so_chi_tiet(request: Request, ho_so_id: int, bao: str = "", loi: str = ""):
     toi = yeu_cau(request, "nop_ho_so")
     h = can_ho_so(toi, ho_so_id)
+    su_kien, dh = doc_hieu.cua_ho_so(ho_so_id)
     return trang(request, "ho_so.html", h=h, sua=duoc_sua(toi, h), so_o=kho_db.so_o_bang(ho_so_id),
+                 tin_anh=ghep_anh.tin_cua_ho_so(ho_so_id), su_kien=su_kien, doc_hieu=dh,
                  vai_o=kho_db.vai_o_bang(ho_so_id), nhat_ky=kho_db.nhat_ky_cua(ho_so_id),
                  bao="Đã lưu. Tên tệp trong kho đã được đặt lại." if bao == "sua" else None, loi=loi or None)
 
@@ -720,6 +735,153 @@ def du_lieu_truong_bang(request: Request, bang: str, nam_hoc: str, trang_so: int
         return JSONResponse(dlt.danh_sach(bang, nam_hoc, trang_so))
     except dlt.LoiNap as e:
         return JSONResponse({"loi": str(e)}, status_code=400)
+
+
+# ---------- GĐ11: Sổ sự kiện (thẻ Kế hoạch & ảnh minh chứng: tin ảnh đọc từ website trường) ----------
+
+@app.get("/so-su-kien", response_class=HTMLResponse)
+def so_su_kien(request: Request, tab: str = "anh", tim: str = "", nam_hoc: str = "", tinh_trang: str = "",
+               chu_de: str = "", trang_thai: str = "", ho_so: int = 0, tat_ca: int = 0, trang_so: int = 1, bao: str = "",
+               loi: str = ""):
+    yeu_cau(request, "quan_ly_kho")
+    trang_so, tim = max(trang_so, 1), tim.strip()[:100]
+    chung = dict(tq_anh=web_truong.tong_quan(), tq_so=doc_hieu.tong_quan(), tt=web_truong.TRANG_THAI, tim=tim,
+                 trang_so=trang_so, goc_web=web_truong.GOC, gio_doc=web_truong.GIO_DOC_LAI, bao=bao[:200] or None,
+                 loi=loi[:200] or None)
+    if tab == "con-so":
+        ds, tong = doc_hieu.danh_sach(tim, nam_hoc, chu_de, trang_thai, ho_so or None, trang_so, 25)
+        return trang(request, "so_su_kien.html", tab="con-so", ds=ds, tong=tong, mot_trang=25,
+                     so_trang=max(1, -(-tong // 25)), nam_hoc=nam_hoc, chu_de=chu_de, trang_thai=trang_thai,
+                     ho_so=ho_so, cac_nam=doc_hieu.cac_nam_hoc(), cac_chu_de=doc_hieu.cac_chu_de(),
+                     bao_gia=doc_hieu.bao_gia(), **chung)
+    if tab == "tin":
+        ds, tong = web_truong.danh_sach_tin(chi_anh=not tat_ca, tim=tim, trang_so=trang_so)
+        return trang(request, "so_su_kien.html", tab="tin", ds=ds, tong=tong, tat_ca=tat_ca, mot_trang=20,
+                     so_trang=max(1, -(-tong // 20)), **chung)
+    cac_nam = ghep_anh.cac_nam_hoc()
+    if not nam_hoc and request.query_params.get("nam_hoc") is None:
+        hien = hoi_du_lieu.nam_hoc_hien_tai()
+        nam_hoc = hien if hien in cac_nam else ""
+    ds, tq = ghep_anh.bang_ke_hoach(nam_hoc, tim, tinh_trang)
+    tong = len(ds)
+    return trang(request, "so_su_kien.html", tab="anh", ds=ds[(trang_so - 1) * 20: trang_so * 20], tong=tong,
+                 mot_trang=20, so_trang=max(1, -(-tong // 20)), nam_hoc=nam_hoc, cac_nam=cac_nam, tinh_trang=tinh_trang,
+                 tq=tq, **chung)
+
+
+@app.get("/so-su-kien/xac-nhan", response_class=HTMLResponse)
+def so_su_kien_xac_nhan(request: Request, bao: str = "", loi: str = ""):
+    yeu_cau(request, "quan_ly_kho")
+    return trang(request, "xac_nhan_ghep.html", ds=ghep_anh.can_xac_nhan(), bao=bao[:200] or None, loi=loi[:200] or None)
+
+
+@app.post("/so-su-kien/ghep")
+def so_su_kien_ghep(request: Request, tin_id: int = Form(...), chon: str = Form(...), khac: str = Form(""),
+                    quay_lai: str = Form("/so-su-kien/xac-nhan")):
+    """chon: số id kế hoạch | khong | giu | khong_can | khac (gõ số hiệu/tên) | dung | go."""
+    toi = yeu_cau(request, "quan_ly_kho")
+    quay_lai = quay_lai if quay_lai.startswith("/") and not quay_lai.startswith("//") else "/so-su-kien/xac-nhan"
+    noi = "&" if "?" in quay_lai else "?"
+    try:
+        if chon == "khac":
+            m = re.match(r"\s*#?(\d+)\b", khac)
+            if not m:
+                raise ValueError("Chọn một kế hoạch trong danh sách gợi ý (dạng “#12 …”).")
+            bao = ghep_anh.quyet(tin_id, "gan", toi["ho_ten"], int(m.group(1)))
+        elif chon.isdigit():
+            bao = ghep_anh.quyet(tin_id, "gan", toi["ho_ten"], int(chon))
+        else:
+            bao = ghep_anh.quyet(tin_id, chon, toi["ho_ten"])
+    except ValueError as e:
+        return RedirectResponse(f"{quay_lai}{noi}loi={quote(str(e))}", status_code=303)
+    kho_db.ghi_thao_tac(toi, "ghep_anh", None, f"tin {tin_id}: {chon} {khac}"[:200])
+    return RedirectResponse(f"{quay_lai}{noi}bao={quote(bao)}", status_code=303)
+
+
+@app.post("/so-su-kien/su-kien/{sk_id}")
+def so_su_kien_quyet(request: Request, sk_id: int, chon: str = Form(...), gia_tri: str = Form(""),
+                     quay_lai: str = Form("/so-su-kien?tab=con-so")):
+    toi = yeu_cau(request, "quan_ly_kho")
+    quay_lai = quay_lai if quay_lai.startswith("/") and not quay_lai.startswith("//") else "/so-su-kien?tab=con-so"
+    noi = "&" if "?" in quay_lai else "?"
+    try:
+        _, bao = doc_hieu.quyet(sk_id, chon, toi["ho_ten"], gia_tri)
+    except ValueError as e:
+        return RedirectResponse(f"{quay_lai}{noi}loi={quote(str(e))}", status_code=303)
+    kho_db.ghi_thao_tac(toi, "su_kien", None, f"sự kiện {sk_id}: {chon} {gia_tri}"[:200])
+    return RedirectResponse(f"{quay_lai}{noi}bao={quote(bao)}", status_code=303)
+
+
+@app.post("/so-su-kien/doc-hieu")
+def so_su_kien_doc_hieu(request: Request, bat: int = Form(...)):
+    """Bắt đầu (sau khi xem báo giá) hoặc tạm dừng việc AI đọc hiểu hồ sơ. Chỉ quản trị (người cầm khóa AI)."""
+    toi = yeu_cau(request, "quan_ly_tai_khoan")
+    doc_hieu.bat(bool(bat))
+    bao = "Đã bắt đầu cho AI đọc hiểu hồ sơ chờ." if bat else "Đã tạm dừng AI đọc hiểu."
+    kho_db.ghi_thao_tac(toi, "doc_hieu", None, bao)
+    return RedirectResponse(f"/so-su-kien?tab=con-so&bao={quote(bao)}", status_code=303)
+
+
+@app.post("/ho-so/{ho_so_id}/doc-lai")
+def ho_so_doc_lai(request: Request, ho_so_id: int):
+    toi = yeu_cau(request, "quan_ly_kho")
+    can_ho_so(toi, ho_so_id)
+    doc_hieu.xep_hang(ho_so_id, xoa_cu=True)
+    bao = "Đã xếp hồ sơ vào hàng chờ AI đọc lại." + ("" if doc_hieu.dang_bat() else
+                                                    " (AI đọc hiểu đang tạm dừng: quản trị bật ở Sổ sự kiện.)")
+    return RedirectResponse(f"/ho-so/{ho_so_id}?bao={quote(bao)}", status_code=303)
+
+
+@app.get("/ho-so/{ho_so_id}/anh/{tin_id}.zip")
+def ho_so_anh_zip(request: Request, ho_so_id: int, tin_id: int):
+    """Tải mọi ảnh minh chứng của một tin đã gắn với hồ sơ (ảnh gốc, gói .zip không nén lại)."""
+    import io
+    import zipfile
+    toi = yeu_cau(request, "nop_ho_so")
+    h = can_ho_so(toi, ho_so_id)
+    if not any(t["tin_id"] == tin_id for t in ghep_anh.tin_cua_ho_so(ho_so_id)):
+        raise HTTPException(404, "Tin này không gắn với hồ sơ")
+    bo_nho = io.BytesIO()
+    goc_anh = os.path.realpath(web_truong.THU_MUC_ANH) + os.sep
+    with zipfile.ZipFile(bo_nho, "w", zipfile.ZIP_STORED) as z:
+        for i, d in enumerate(ghep_anh.tep_anh_cua_tin(tin_id), 1):
+            that = os.path.realpath(os.path.join(kho_db.THU_MUC_KHO, d))
+            if that.startswith(goc_anh) and os.path.isfile(that):
+                z.write(that, f"anh-{i:03d}{os.path.splitext(that)[1]}")
+    ten = f"{(h['ten_luu'] or 'ho-so')[:80]}-anh-minh-chung.zip"
+    kho_db.ghi_thao_tac(toi, "tai", ho_so_id, f"ảnh minh chứng tin {tin_id}")
+    return HTMLResponse(bo_nho.getvalue(), media_type="application/zip", headers={
+        "Content-Disposition": f"attachment; filename=\"anh-minh-chung.zip\"; filename*=UTF-8''{quote(ten)}"})
+
+
+@app.post("/so-su-kien/doc-lai")
+def so_su_kien_doc_lai(request: Request):
+    toi = yeu_cau(request, "quan_ly_kho")
+    bao = web_truong.bat_dau(toi["ho_ten"])
+    kho_db.ghi_thao_tac(toi, "web_truong", None, bao)
+    return RedirectResponse(f"/so-su-kien?bao={quote(bao)}", status_code=303)
+
+
+@app.get("/so-su-kien/trang-thai")
+def so_su_kien_tt(request: Request):
+    yeu_cau(request, "quan_ly_kho")
+    tt = web_truong.TRANG_THAI
+    return JSONResponse({k: tt[k] for k in ("dang_chay", "buoc", "da_doc", "tong", "bai_moi", "anh_moi", "thong_bao")}
+                        | {"so_loi": len(tt["loi"])})
+
+
+@app.get("/anh-web/{anh_id}")
+def anh_web(request: Request, anh_id: int, nho: int = 0):
+    """Ảnh hoạt động đã lưu từ website trường (ảnh công khai trên web trường; vẫn cần đăng nhập)."""
+    yeu_cau(request)
+    a = web_truong.lay_anh(anh_id)
+    duong = a and ((nho and a["duong_dan_nho"]) or a["duong_dan"])
+    if not duong:
+        raise HTTPException(404, "Chưa lưu ảnh này")
+    that = os.path.realpath(os.path.join(kho_db.THU_MUC_KHO, duong))
+    if not that.startswith(os.path.realpath(web_truong.THU_MUC_ANH) + os.sep) or not os.path.isfile(that):
+        raise HTTPException(404, "Không thấy tệp ảnh")
+    return FileResponse(that, headers={"Cache-Control": "private, max-age=86400"})
 
 
 # ---------- GĐ9: cập nhật từ Google Drive (BGH, quản trị) ----------

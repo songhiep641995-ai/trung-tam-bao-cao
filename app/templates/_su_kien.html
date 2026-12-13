@@ -1,0 +1,35 @@
+{# Macro vẽ một dòng sự kiện (con số AI đọc hiểu): dùng ở Sổ sự kiện và trang hồ sơ.
+   r: dòng của doc_hieu.danh_sach; quay_lai: trang quay về sau khi bấm Đúng/Sửa/Bỏ; ql: được bấm hay không. #}
+{% macro cau_goc(r) -%}
+{%- if r.nguon == "van_ban" and r.vi_tri >= 0 -%}
+“…{{ r.cau_goc[:r.vi_tri] }}<mark>{{ r.gia_tri }}</mark>{{ r.cau_goc[r.vi_tri + r.gia_tri|length:] }}…”
+{%- else -%}“…{{ r.cau_goc }}…”{%- endif -%}
+{%- endmacro %}
+
+{% macro nguon(r, co_link=True) -%}
+{% set ten = (r.so_hieu or r.ten_hien_thi or r.ten_goc or "Hồ sơ") %}
+{% if co_link %}<a href="/ho-so/{{ r.ho_so_id }}">{{ ten[:70] }}</a>{% endif %}
+<span class="dong-nho">{% if r.nguon == "o_bang" %}{{ r.cau_goc }}{% elif r.trang %}trang {{ r.trang }}{% endif %}</span>
+{%- endmacro %}
+
+{% macro dong(r, quay_lai, ql, co_link=True) %}
+<tr class="{{ 'dong-can-xem' if r.mau_thuan else '' }}">
+  <td><b>{{ r.chu_de }} · {{ r.ten }}</b>
+    <span class="dong-nho">{{ r.nam_hoc or "" }}{% if r.nam_hoc %} · {% endif %}
+    {%- if r.mau_thuan %}<span class="nhan sk-xem">Cần xem lại</span> hồ sơ khác ghi {{ r.gia_tri_khac|join(", ") }}
+    {%- elif r.trang_thai == "xac_nhan" %}<span class="nhan sk-dung">Đã xác nhận</span> ({{ r.nguoi }})
+    {%- elif r.nguon == "o_bang" %}<span class="nhan sk-o">Ô bảng Excel</span>
+    {%- else %}<span class="nhan sk-ai">AI đọc</span>{% endif %}</span>
+    {% if r.nguon == "van_ban" %}<blockquote class="cau-goc">{{ cau_goc(r) }}</blockquote>{% endif %}
+  </td>
+  <td class="gia-tri">{% if r.gia_tri_sua %}<b>{{ r.gia_tri_sua }}</b> <s class="mo">{{ r.gia_tri }}</s>{% else %}<b>{{ r.gia_tri }}</b>{% endif %} {{ r.don_vi if r.don_vi and not (r.gia_tri_sua or r.gia_tri).endswith(r.don_vi) else "" }}</td>
+  <td class="ten-tep">{{ nguon(r, co_link) }}</td>
+  {% if ql %}<td class="nut-sk">
+    {% if r.trang_thai != "xac_nhan" %}<form method="post" action="/so-su-kien/su-kien/{{ r.id }}"><input type="hidden" name="quay_lai" value="{{ quay_lai }}"><button class="nut-vien nut-nho" name="chon" value="dung">Đúng</button></form>{% endif %}
+    <details class="sua-so"><summary class="nut-vien nut-nho">Sửa</summary>
+      <form method="post" action="/so-su-kien/su-kien/{{ r.id }}"><input type="hidden" name="quay_lai" value="{{ quay_lai }}">
+        <input name="gia_tri" value="{{ r.gia_tri_sua or r.gia_tri }}" aria-label="Giá trị đúng" required><button class="nut-nho" name="chon" value="sua">Lưu</button></form></details>
+    <form method="post" action="/so-su-kien/su-kien/{{ r.id }}"><input type="hidden" name="quay_lai" value="{{ quay_lai }}"><button class="nut-vien nut-nho" name="chon" value="bo">Bỏ</button></form>
+  </td>{% endif %}
+</tr>
+{% endmacro %}

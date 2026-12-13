@@ -35,6 +35,8 @@ class May(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         loi_nhac = body["contents"][0]["parts"][0]["text"]
         CUOI = loi_nhac
+        if '"su_kien"' in loi_nhac:   # GĐ11 đọc hiểu: lấy con số đầu tiên (không phải năm) của mỗi câu
+            return self._doc_hieu(loi_nhac)
         cau = re.search(r"«(.*?)»", loi_nhac).group(1)
         if "quatai" in bo_dau(cau) or ("gemmaban" in bo_dau(cau) and "/models/gemma" in self.path):
             return self._gui(503, {"error": {"code": 503, "message": "overloaded"}})
@@ -54,6 +56,25 @@ class May(BaseHTTPRequestHandler):
         tra = json.dumps({"dung": dung, "gan": gan, "nhan_xet": nx}, ensure_ascii=False)
         self._gui(200, {"candidates": [{"content": {"parts": [{"text": "```json\n" + tra + "\n```"}]}}],
                         "usageMetadata": {"promptTokenCount": len(loi_nhac) // 3, "candidatesTokenCount": 40}})
+
+    def _doc_hieu(self, loi_nhac):
+        """Câu có chữ "saiso" thì cố tình trả số không có trong câu (để kiểm chương trình bỏ số sai)."""
+        ra = []
+        for so, dong in re.findall(r"^(\d+)\. (.*)$", loi_nhac, re.M):
+            kd = bo_dau(dong)
+            for m in re.finditer(r"(?<![\d/.,])\d+(?:[.,]\d+)*%?", dong):
+                gt = m.group(0).rstrip(".,")
+                if re.fullmatch(r"(19|20)\d\d", gt) or dong[m.end():m.end() + 1] == "/":
+                    continue
+                truoc = re.findall(r"\w+", dong[:m.start()])[-4:]
+                ten = " ".join(truoc) or "Con số"
+                chu_de = "Thư viện" if "sach" in kd else "Học sinh" if "hoc sinh" in kd else "Chung"
+                ra.append({"c": int(so), "so": "9999" if "saiso" in kd else gt, "chu_de": chu_de,
+                           "ten": ten[:1].upper() + ten[1:], "don_vi": "%" if gt.endswith("%") else ""})
+                break
+        tra = json.dumps({"su_kien": ra}, ensure_ascii=False)
+        self._gui(200, {"candidates": [{"content": {"parts": [{"text": tra}]}}],
+                        "usageMetadata": {"promptTokenCount": len(loi_nhac) // 3, "candidatesTokenCount": 30 * len(ra)}})
 
     def _gui(self, ma, obj):
         b = json.dumps(obj).encode()

@@ -280,6 +280,8 @@ def danh_sach(loc: dict, trang: int = 1):
         elif v:
             dk.append(f"{cot}=?")
             ts.append(v)
+    if loc.get("co_anh"):       # chỉ hồ sơ đã gắn ảnh minh chứng từ website trường (bảng của ghep_anh.py)
+        dk.append("h.id IN (SELECT ho_so_id FROM ghep_anh WHERE trang_thai IN ('tu_dong','xac_nhan'))")
     if loc.get("an") in ("0", "1"):
         dk.append("h.an=?")
         ts.append(int(loc["an"]))
