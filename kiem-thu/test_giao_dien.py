@@ -10,7 +10,7 @@ tc = pytest.mark.tieu_chi
 ANH = os.path.join(KET_QUA, "anh")
 
 TRANG = [("dang-nhap", None, "/dang-nhap"), ("tong-quan-gv", "giao_vien", "/"), ("hoi-kho", "bgh", "/hoi-kho?q=bao+cao"),
-         ("nop-ho-so", "giao_vien", "/nop-ho-so"), ("quan-ly-kho", "bgh", "/quan-ly-kho"), ("nhat-ky", "bgh", "/nhat-ky"),
+         ("nop-ho-so", "giao_vien", "/nop-ho-so"), ("quan-ly-kho", "bgh", "/ho-so?tab=toan-kho"), ("ho-so-gv", "giao_vien", "/ho-so"), ("nhat-ky", "bgh", "/nhat-ky"),
          ("tai-khoan", "quan_tri", "/tai-khoan")]
 
 # Tính độ tương phản chữ/nền theo công thức WCAG cho mọi chữ đang hiện trên trang

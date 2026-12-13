@@ -7,8 +7,8 @@
   /kho         5. Báo cáo đã duyệt (tìm, tải bản đã duyệt, xem nhật ký)
   /tai-khoan   Quản trị: thêm tài khoản, đặt vai trò, khóa, đặt lại mật khẩu
   /doi-mat-khau  Mọi người tự đổi mật khẩu
-  /nop-ho-so, /ho-so-cua-toi, /ho-so/<số>   Kho hồ sơ: nộp tệp hoặc link, xem, sửa tên, tải bản gốc
-  /quan-ly-kho, /nhat-ky                     BGH: quản lý toàn kho, nhật ký thao tác
+  /ho-so (thẻ cua-toi|chung|toan-kho), /ho-so/<số>   Kho hồ sơ một trang: tra cứu, nộp, xem, sửa tên, tải bản gốc
+  /nhat-ky                                   BGH: nhật ký thao tác
 
 Ai được vào trang nào: xem phan_quyen.py.
 
@@ -353,10 +353,57 @@ def can_ho_so(toi, ho_so_id: int, sua: bool = False):
     return h
 
 
+# ---------- Trang Hồ sơ: tra cứu, nộp, của tôi, hồ sơ chung, toàn kho trên một trang ----------
+
+LOC = ("tim", "nguoi_nop", "to", "nam_hoc", "loai", "trang_thai", "pham_vi", "an")
+HANH_DONG_HANG_LOAT = {"an": "Ẩn", "hien": "Hiện lại", "chung": "Chuyển sang Chung", "rieng": "Chuyển sang Riêng",
+                       "xoa": "Xóa khỏi kho"}
+TAB_HO_SO = ("cua-toi", "chung", "toan-kho")
+
+
+def trang_ho_so(request: Request, tab: str = "cua-toi", q: str = "", trang_so: int = 1, bao: str = "",
+                ket_qua=None, mo_nop: bool = False):
+    """Vẽ trang Hồ sơ. Các đường cũ (/hoi-kho, /nop-ho-so, /ho-so-cua-toi, /quan-ly-kho) đều vẽ trang này."""
+    from urllib.parse import urlencode
+    toi = yeu_cau(request, "nop_ho_so")
+    ql = phan_quyen.co_quyen(toi, "quan_ly_kho")
+    if tab not in TAB_HO_SO:
+        tab = "cua-toi"
+    if tab == "toan-kho" and not ql:
+        raise KhongDuQuyen()
+    q = q.strip()[:300]
+    kq = kho_tim.hoi(q, toi, phan_quyen.co_quyen(toi, "xem_toan_kho")) if q else None
+    trang_so = max(trang_so, 1)
+    cua_toi = kho_db.cua_nguoi(toi["id"])
+    ds_chung, tong_chung = kho_db.danh_sach({"pham_vi": "chung", "an": "0"}, trang_so if tab == "chung" else 1)
+    them = {}
+    if tab == "cua-toi":
+        ds_tab = cua_toi
+    elif tab == "chung":
+        ds_tab = ds_chung
+        them = dict(tong=tong_chung, so_trang=max(1, -(-tong_chung // kho_db.TRANG_MOT_LAN)), chuoi_loc="")
+    else:
+        loc = {k: request.query_params.get(k, "").strip() for k in LOC}
+        ds_tab, tong = kho_db.danh_sach(loc, trang_so)
+        them = dict(loc=loc, tong=tong, gtl=kho_db.gia_tri_loc(), so_trang=max(1, -(-tong // kho_db.TRANG_MOT_LAN)),
+                    chuoi_loc=urlencode({k: v for k, v in loc.items() if v}), hanh_dong=HANH_DONG_HANG_LOAT,
+                    drive=dong_bo_drive.TRANG_THAI, drive_da_cai=dong_bo_drive.da_cai())
+    dem = kho_db.dem_tong_quan() if ql else {}
+    return trang(request, "ho_so_trang.html", tab=tab, q=q, kq=kq, ten_loai=kho_tim.TEN_LOAI, ql=ql, ds_tab=ds_tab,
+                 so={"cua_toi": len(cua_toi), "chung": tong_chung, "toan_kho": dem.get("tong", 0)}, dem=dem,
+                 dang_cho=any(h["trang_thai"] in ("cho_nap", "dang_nap") for h in cua_toi),
+                 trang_so=trang_so, mot_trang=kho_db.TRANG_MOT_LAN, bao=bao[:200] or None,
+                 ket_qua=ket_qua, mo_nop=mo_nop or bool(ket_qua), nhan=nhan_tep.NHAN_CHO_NGUOI_DUNG, **them)
+
+
+@app.get("/ho-so", response_class=HTMLResponse)
+def ho_so_trang(request: Request, tab: str = "cua-toi", q: str = "", trang_so: int = 1, bao: str = ""):
+    return trang_ho_so(request, tab, q, trang_so, bao)
+
+
 @app.get("/nop-ho-so", response_class=HTMLResponse)
 def nop_ho_so_form(request: Request):
-    yeu_cau(request, "nop_ho_so")
-    return trang(request, "nop_ho_so.html", ket_qua=None, nhan=nhan_tep.NHAN_CHO_NGUOI_DUNG)
+    return trang_ho_so(request, mo_nop=True)
 
 
 def _nhan_mot(toi, ten, ham) -> dict:
@@ -395,7 +442,7 @@ async def nop_ho_so(request: Request, tep: list[UploadFile] = File(default=[]), 
         ket_qua.append(_nhan_mot(toi, url, tu_link))
     if not ket_qua:
         ket_qua.append({"ten": "", "loai": "tu_choi", "noi": "Chưa chọn tệp hoặc dán đường link nào."})
-    return trang(request, "nop_ho_so.html", ket_qua=ket_qua, nhan=nhan_tep.NHAN_CHO_NGUOI_DUNG)
+    return trang_ho_so(request, ket_qua=ket_qua)
 
 
 MANH_TOI_DA = 4 * 1024 * 1024   # mỗi mảnh 4 MB: mạng chậm vẫn gửi xong trong 60 giây (giới hạn của cổng Traefik)
@@ -437,10 +484,7 @@ async def nop_ho_so_manh(request: Request, manh: UploadFile = File(...), ma: str
 
 @app.get("/ho-so-cua-toi", response_class=HTMLResponse)
 def ho_so_cua_toi(request: Request):
-    toi = yeu_cau(request, "nop_ho_so")
-    ds = kho_db.cua_nguoi(toi["id"])
-    dang_cho = any(h["trang_thai"] in ("cho_nap", "dang_nap") for h in ds)
-    return trang(request, "ho_so_cua_toi.html", ds=ds, dang_cho=dang_cho)
+    return trang_ho_so(request, "cua-toi")
 
 
 @app.get("/ho-so/{ho_so_id}", response_class=HTMLResponse)
@@ -495,10 +539,8 @@ def ho_so_tai(request: Request, ho_so_id: int):
 
 @app.get("/hoi-kho", response_class=HTMLResponse)
 def hoi_kho(request: Request, q: str = ""):
-    toi = yeu_cau(request, "hoi_kho")
-    q = q.strip()[:300]
-    kq = kho_tim.hoi(q, toi, phan_quyen.co_quyen(toi, "xem_toan_kho")) if q else None
-    return trang(request, "hoi_kho.html", q=q, kq=kq, ten_loai=kho_tim.TEN_LOAI)
+    yeu_cau(request, "hoi_kho")
+    return trang_ho_so(request, "cua-toi", q)
 
 
 @app.get("/tro-ly/hoi")
@@ -578,24 +620,12 @@ def hoi_kho_ai(request: Request, q: str = "", n: int = 0):
     return JSONResponse(kho_hoi.xac_nhan(q, toi, phan_quyen.co_quyen(toi, "xem_toan_kho"), n or None))
 
 
-# ---------- Quản lý kho: chỉ BGH và quản trị (GĐ3) ----------
-
-LOC = ("tim", "nguoi_nop", "to", "nam_hoc", "loai", "trang_thai", "pham_vi", "an")
-HANH_DONG_HANG_LOAT = {"an": "Ẩn", "hien": "Hiện lại", "chung": "Chuyển sang Chung", "rieng": "Chuyển sang Riêng",
-                       "xoa": "Xóa khỏi kho"}
-
+# ---------- Quản lý kho: chỉ BGH và quản trị (GĐ3), nay là thẻ "Toàn kho" của trang Hồ sơ ----------
 
 @app.get("/quan-ly-kho", response_class=HTMLResponse)
 def quan_ly_kho(request: Request, trang_so: int = 1, bao: str = ""):
     yeu_cau(request, "quan_ly_kho")
-    loc = {k: request.query_params.get(k, "").strip() for k in LOC}
-    ds, tong = kho_db.danh_sach(loc, trang_so)
-    from urllib.parse import urlencode
-    chuoi_loc = urlencode({k: v for k, v in loc.items() if v})
-    return trang(request, "quan_ly_kho.html", ds=ds, tong=tong, loc=loc, gtl=kho_db.gia_tri_loc(),
-                 dem=kho_db.dem_tong_quan(), trang_so=max(trang_so, 1), mot_trang=kho_db.TRANG_MOT_LAN, so_trang=max(1, -(-tong // kho_db.TRANG_MOT_LAN)),
-                 chuoi_loc=chuoi_loc, hanh_dong=HANH_DONG_HANG_LOAT, bao=bao[:200] or None,
-                 drive=dong_bo_drive.TRANG_THAI, drive_da_cai=dong_bo_drive.da_cai())
+    return trang_ho_so(request, "toan-kho", trang_so=trang_so, bao=bao)
 
 
 @app.post("/quan-ly-kho/hang-loat")
@@ -603,8 +633,8 @@ def quan_ly_hang_loat(request: Request, ids: list[int] = Form(default=[]), hanh_
                       xac_nhan: str = Form(""), quay_lai: str = Form("/quan-ly-kho")):
     from urllib.parse import quote
     toi = yeu_cau(request, "quan_ly_kho")
-    if not quay_lai.startswith("/quan-ly-kho") and not quay_lai.startswith("/ho-so/"):
-        quay_lai = "/quan-ly-kho"
+    if not (quay_lai.startswith("/quan-ly-kho") or quay_lai.startswith("/ho-so/") or quay_lai.startswith("/ho-so?")):
+        quay_lai = "/ho-so?tab=toan-kho"
     noi = "&" if "?" in quay_lai else "?"
     if hanh_dong not in HANH_DONG_HANG_LOAT or not ids:
         return RedirectResponse(f"{quay_lai}{noi}bao={quote('Chưa chọn hồ sơ hoặc thao tác.')}", status_code=303)
@@ -618,7 +648,7 @@ def quan_ly_hang_loat(request: Request, ids: list[int] = Form(default=[]), hanh_
         if hanh_dong == "xoa":
             ten = kho_db.xoa(i)
             kho_db.ghi_thao_tac(toi, "xoa", i, ten or "")
-            quay_lai = "/quan-ly-kho" if quay_lai.startswith("/ho-so/") else quay_lai
+            quay_lai = "/ho-so?tab=toan-kho" if quay_lai.startswith("/ho-so/") else quay_lai
         else:
             truong = {"an": {"an": 1}, "hien": {"an": 0}, "chung": {"pham_vi": "chung"}, "rieng": {"pham_vi": "rieng"}}[hanh_dong]
             kho_db.cap_nhat(i, **truong)
@@ -697,7 +727,7 @@ def du_lieu_truong_bang(request: Request, bang: str, nam_hoc: str, trang_so: int
 @app.post("/quan-ly-kho/drive")
 def quan_ly_drive(request: Request):
     toi = yeu_cau(request, "quan_ly_kho")
-    return RedirectResponse(f"/quan-ly-kho?bao={quote(dong_bo_drive.bat_dau(toi))}", status_code=303)
+    return RedirectResponse(f"/ho-so?tab=toan-kho&bao={quote(dong_bo_drive.bat_dau(toi))}", status_code=303)
 
 
 @app.get("/quan-ly-kho/drive/trang-thai")

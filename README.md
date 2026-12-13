@@ -7,8 +7,8 @@ Tên học sinh được che thành mã ngay trong trình duyệt, máy chủ kh
 | Nhóm menu | Trang | Ai dùng |
 |---|---|---|
 | Tổng quan | `/` số hồ sơ, hoạt động gần đây (giáo viên có trang riêng) | mọi người |
-| Hồ sơ | Tra cứu kho tài liệu `/hoi-kho`, Nộp hồ sơ `/nop-ho-so`, Hồ sơ của tôi `/ho-so-cua-toi` | mọi người |
-| Hồ sơ | Quản lý kho `/quan-ly-kho` (ẩn, xóa, Chung/Riêng hàng loạt; nút Drive) | BGH, quản trị |
+| Hồ sơ | Một trang `/ho-so`: ô tìm (tra cứu kho), nút Nộp hồ sơ, thẻ Của tôi / Hồ sơ chung | mọi người |
+| Hồ sơ | Thẻ Toàn kho `/ho-so?tab=toan-kho` (lọc, ẩn, xóa, Chung/Riêng hàng loạt; nút Drive). Đường cũ `/hoi-kho`, `/nop-ho-so`, `/ho-so-cua-toi`, `/quan-ly-kho` vẫn mở trang này | BGH, quản trị |
 | Dữ liệu | Dữ liệu trường `/du-lieu-truong` (nạp Excel HS/GV/lớp theo năm học + bảng mã HS) | BGH, quản trị |
 | Hệ thống | Tài khoản `/tai-khoan`, Cài đặt AI `/cai-dat-ai` | quản trị |
 | Hệ thống | Nhật ký `/nhat-ky` (thao tác, câu hỏi kho) | BGH, quản trị |

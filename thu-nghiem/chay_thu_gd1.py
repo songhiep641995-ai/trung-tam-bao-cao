@@ -45,7 +45,7 @@ kt(r.status_code == 400, "Tên đăng nhập có dấu, có khoảng trắng b�
 
 gv = phien(GV, MK)
 r = gv.get("/"); kt("Cô Linh Thử" in r.text and "Giáo viên" in r.text and "Tổ 3" in r.text, "Giáo viên đăng nhập, thấy trang chào")
-kt("Quản lý kho" not in r.text and "Tài khoản</a>" not in r.text, "Menu giáo viên không có Quản lý kho, Tài khoản")
+kt("tab=toan-kho" not in r.text and "Tài khoản</a>" not in r.text, "Menu giáo viên không có Quản lý kho, Tài khoản")
 for duong in ["/quan-ly-kho", "/du-lieu-truong", "/nhat-ky", "/tai-khoan", "/cai-dat-ai"]:
     r = gv.get(duong)
     kt(r.status_code == 403, f"Giáo viên bị chặn ở {duong}")
@@ -53,7 +53,7 @@ r = gv.post("/tai-khoan", data={"ten": "hack", "ho_ten": "X", "vai_tro": "quan_t
 kt(r.status_code == 403, "Giáo viên không tự tạo được tài khoản quản trị (gửi thẳng form)")
 
 bgh = phien(BGH, MK)
-r = bgh.get("/"); kt("Quản lý kho" in r.text and "Tài khoản</a>" not in r.text, "BGH thấy Quản lý kho, không thấy Tài khoản")
+r = bgh.get("/"); kt("tab=toan-kho" in r.text and "Tài khoản</a>" not in r.text, "BGH thấy Toàn kho, không thấy Tài khoản")
 kt(bgh.get("/quan-ly-kho").status_code == 200 and bgh.get("/du-lieu-truong").status_code == 200, "BGH vào được Quản lý kho, Dữ liệu trường")
 kt(bgh.get("/tai-khoan").status_code == 403, "BGH bị chặn ở Tài khoản")
 
@@ -61,7 +61,7 @@ r = bgh.post("/doi-mat-khau", data={"mk_cu": "sai-mat-khau-1", "mk": "mat-khau-m
 kt(r.status_code == 400 and "không đúng" in r.text, "Đổi mật khẩu: sai mật khẩu cũ bị từ chối")
 r = bgh.post("/doi-mat-khau", data={"mk_cu": MK, "mk": "mat-khau-moi-2", "mk2": "mat-khau-moi-2"})
 kt("Đã đổi mật khẩu" in r.text, "Đổi mật khẩu thành công")
-kt("Quản lý kho" in phien(BGH, "mat-khau-moi-2").get("/").text, "Đăng nhập bằng mật khẩu mới")
+kt("tab=toan-kho" in phien(BGH, "mat-khau-moi-2").get("/").text, "Đăng nhập bằng mật khẩu mới")
 
 ds = qt.get("/tai-khoan").text
 import re

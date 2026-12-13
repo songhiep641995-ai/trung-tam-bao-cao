@@ -13,7 +13,7 @@
 <div class="cuon"><table class="bang">
 <tr><th>Lúc</th><th>Ai</th><th>Câu hỏi</th><th>Kết quả</th></tr>
 {% for n in ds_hoi %}
-<tr><td>{{ n.luc|gio }}</td><td>{{ n.ten }}</td><td><a href="/hoi-kho?q={{ n.cau|urlencode }}">{{ n.cau }}</a></td>
+<tr><td>{{ n.luc|gio }}</td><td>{{ n.ten }}</td><td><a href="/ho-so?q={{ n.cau|urlencode }}">{{ n.cau }}</a></td>
   <td>{{ {'co': 'Có', 'gan_giong': 'Gần giống', 'khong': 'Không có'}[n.ket_luan] }}{% if n.ho_so_dau %} · <a href="/ho-so/{{ n.ho_so_dau }}">#{{ n.ho_so_dau }}</a>{% endif %}
     <br><small class="mo">{% if n.ai %}AI: {{ {'co': 'Đúng', 'gan_giong': 'Gần giống', 'khong': 'Không có', 'loi': 'Bận'}.get(n.ai, '') }}{% if n.ai_mo_hinh %} ({{ n.ai_mo_hinh }}){% endif %} · {% endif %}{{ n.ms }} ms{% if n.ai_ms %} + {{ '%.1f'|format(n.ai_ms / 1000)|replace('.', ',') }} s{% endif %}</small></td></tr>
 {% endfor %}

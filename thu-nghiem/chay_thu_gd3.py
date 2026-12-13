@@ -58,7 +58,7 @@ time.sleep(4)
 
 r = a.get("/quan-ly-kho"); kt(r.status_code == 403, "Giáo viên bị chặn ở Quản lý kho")
 kt(a.get("/nhat-ky").status_code == 403, "Giáo viên bị chặn ở Nhật ký")
-r = bgh.get("/"); kt("Quản lý kho" in r.text and "Tổng số hồ sơ" in r.text, "BGH thấy menu Quản lý kho và ô đếm kho trên Tổng quan")
+r = bgh.get("/"); kt("tab=toan-kho" in r.text and "Tổng số hồ sơ" in r.text, "BGH thấy menu Quản lý kho và ô đếm kho trên Tổng quan")
 
 r = bgh.get("/quan-ly-kho", params={"tim": f"thu {DUOI}"})
 kt(r.status_code == 200 and r.text.count(f"thử {DUOI}") >= 3, "BGH thấy cả hồ sơ RIÊNG của mọi giáo viên")
@@ -91,7 +91,7 @@ kt(c3.get(f"/ho-so/{kh1}").status_code == 200, "Sau khi chuyển Chung, giáo vi
 r = bgh.post("/quan-ly-kho/hang-loat", data={"ids": [kh2], "hanh_dong": "xoa"})
 kt("đánh dấu ô xác nhận" in r.text and bgh.get(f"/ho-so/{kh2}").status_code == 200, "Xóa mà chưa xác nhận: không xóa")
 r = bgh.post("/quan-ly-kho/hang-loat", data={"ids": [kh2], "hanh_dong": "xoa", "xac_nhan": "co", "quay_lai": f"/ho-so/{kh2}"})
-kt("Xóa khỏi kho: 1 hồ sơ" in r.text and "Quản lý kho hồ sơ" in r.text, "Xóa từ trang chi tiết: về lại Quản lý kho")
+kt("Xóa khỏi kho: 1 hồ sơ" in r.text and 'id="form-hl"' in r.text, "Xóa từ trang chi tiết: về lại Quản lý kho")
 kt(bgh.get(f"/ho-so/{kh2}").status_code == 404, "Hồ sơ đã xóa không còn mở được")
 kt(f"chuyên đề tổ 2 thử {DUOI}" not in bgh.get("/quan-ly-kho", params={"tim": f"chuyen de to 2 thu {DUOI}"}).text, "Hồ sơ đã xóa không còn trong tìm kiếm")
 kt(a.post("/quan-ly-kho/hang-loat", data={"ids": [kh1], "hanh_dong": "xoa", "xac_nhan": "co"}).status_code == 403,

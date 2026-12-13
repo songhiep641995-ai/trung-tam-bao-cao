@@ -1,8 +1,8 @@
 {% extends "nen.html" %}{% block tieu_de %}{{ h.ten_hien_thi or h.ten_goc }}{% endblock %}
 {% block noi_dung %}
 {% if h.trang_thai in ("cho_nap", "dang_nap") %}<meta http-equiv="refresh" content="3">{% endif %}
-{% if co_quyen(toi, "quan_ly_kho") %}<p><a href="/quan-ly-kho">← Quản lý kho</a></p>
-{% else %}<p><a href="/ho-so-cua-toi">← Hồ sơ của tôi</a></p>{% endif %}
+{% if co_quyen(toi, "quan_ly_kho") %}<p><a href="/ho-so?tab=toan-kho">← Toàn kho</a></p>
+{% else %}<p><a href="/ho-so">← Hồ sơ</a></p>{% endif %}
 <h1>{{ h.ten_hien_thi or h.ten_goc }}</h1>
 <p><span class="nhan tt-{{ h.trang_thai }}">{{ TT_HO_SO[h.trang_thai] }}</span>
   {% if h.an %}<span class="nhan loi">Đang ẩn</span>{% endif %}</p>

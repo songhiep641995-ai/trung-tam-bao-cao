@@ -222,3 +222,29 @@ mark { background:#fef08a; color:inherit; padding:0 1px; border-radius:3px; }
 .nut-tep span.chinh{background:var(--xanh);color:#fff;border-color:var(--xanh);font-weight:600}
 [hidden]{display:none !important}
 .bay-duoi b { text-transform:none; letter-spacing:0; font-size:15px; color:var(--chu); }
+
+/* Trang Hồ sơ (một trang: tra cứu, nộp, của tôi, chung, toàn kho) */
+.o-tim { display:flex; gap:8px; align-items:center; padding:12px; }
+.o-tim input[name=q] { flex:1; margin:0; font-size:16px; padding:12px 14px; }
+.ket-qua-tim { border-color:#a7f3d0; background:#f6fefa; }
+.ket-qua-tim .ket-qua-chinh, .ket-qua-tim .hop { border:0; box-shadow:none; padding:8px 0 0; margin:0; background:transparent; }
+.hop-nop > summary { display:none; }
+.hop-nop:not([open]) { display:none; }
+.hop-nop .hang-nop { display:flex; flex-wrap:wrap; gap:14px; align-items:center; }
+.hop-nop .hang-nop label { margin:0; }
+.hop-nop .hang-nop button { margin-left:auto; }
+.tab-hs { display:flex; gap:6px; margin:18px 0 12px; border-bottom:1px solid var(--vien); }
+.tab-hs a { padding:10px 14px; text-decoration:none; color:var(--mo); border-bottom:3px solid transparent; margin-bottom:-1px; }
+.tab-hs a.mo-tab { color:var(--chu); font-weight:600; border-color:var(--xanh); }
+.tab-hs small { background:#eef2ff; color:#3730a3; border-radius:99px; padding:1px 8px; margin-left:6px; font-size:12px; }
+.chip { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:0 0 10px; }
+.chip form { margin:0; }
+.chip .bo-loc-gon { flex:1 1 0; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.chip select, .chip input[name=tim] { width:auto !important; min-height:36px; padding:6px 10px !important; margin:0 !important; font-size:14px; display:inline-block; }
+.chip input[name=tim] { width:160px !important; }
+.chip button { padding:6px 12px; min-height:36px; font-size:14px; }
+.thanh-chon { display:flex; flex-wrap:wrap; gap:10px; align-items:center; background:#1e3a8a; color:#fff; border-radius:12px; padding:10px 14px; margin:0 0 10px; }
+.thanh-chon select { width:auto; margin:0; min-height:34px; padding:4px 8px; font-size:14px; }
+.thanh-chon label { margin:0; color:#fff; font-weight:400; font-size:14px; }
+.thanh-chon button { background:#fff; color:#1e3a8a; border:0; padding:6px 12px; border-radius:8px; font:inherit; font-size:14px; }
+.dong-nho { display:block; color:var(--mo); font-size:13px; }

@@ -156,7 +156,7 @@
     const dau = tao('div', 'bb-dau'); const ten = tao('div'); ten.append(tao('b', '', TEN), tao('small', '', PHU));
     const nd = tao('div', 'nut-dau');
     const rong = tao('button', '', '⤢'); rong.type = 'button'; rong.title = 'Mở toàn trang';
-    rong.onclick = () => { const cuoi = [...tt.tin].reverse().find(m => m.ai_hoi); location.href = '/hoi-kho' + (cuoi ? '?q=' + encodeURIComponent(cuoi.cau) : ''); };
+    rong.onclick = () => { const cuoi = [...tt.tin].reverse().find(m => m.ai_hoi); location.href = '/ho-so' + (cuoi ? '?q=' + encodeURIComponent(cuoi.cau) : ''); };
     const nho = tao('button', '', '—'); nho.type = 'button'; nho.title = 'Thu nhỏ';
     nho.onclick = () => { tt.mo = false; than = null; luu(); ve(); };
     nd.append(rong, nho); dau.append(tao('div', 'tron', '✦'), ten, nd);

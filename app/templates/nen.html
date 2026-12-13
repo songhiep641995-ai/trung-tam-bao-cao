@@ -4,7 +4,7 @@
 <title>{% block tieu_de %}Trung tâm báo cáo{% endblock %} – TH Đống Đa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/static/kieu.css?v=12">
+<link rel="stylesheet" href="/static/kieu.css?v=13">
 </head><body>
 {% if toi %}
 {% set IC = {
@@ -13,9 +13,9 @@
  "du_lieu": '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
  "he_thong": '<circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
 } %}
-{% macro nhom(ten, icon, cac_muc) -%}
+{% macro nhom(ten, icon, cac_muc, them=[]) -%}
 {%- set mo = namespace(co=false) -%}
-{%- for href, _ in cac_muc %}{% if duong_dan == href or (href != '/' and duong_dan.startswith(href)) %}{% set mo.co = true %}{% endif %}{% endfor -%}
+{%- for href, _ in cac_muc + them %}{% if duong_dan == href or (href != '/' and duong_dan.startswith(href)) %}{% set mo.co = true %}{% endif %}{% endfor -%}
 <div class="nhom{% if mo.co %} dang-mo{% endif %}">
   <a class="nut-nhom" href="{{ cac_muc[0][0] }}"><svg viewBox="0 0 24 24">{{ IC[icon]|safe }}</svg><span>{{ ten }}</span></a>
   {% if cac_muc|length > 1 %}<div class="bay"><b>{{ ten }}</b>
@@ -29,9 +29,7 @@
   <nav>
     {{ nhom("Tổng quan", "tong", [("/", "Tổng quan")]) }}
     {% if co_quyen(toi, "nop_ho_so") %}
-      {% set hs = [("/hoi-kho", "Tra cứu kho tài liệu"), ("/nop-ho-so", "Nộp hồ sơ"), ("/ho-so-cua-toi", "Hồ sơ của tôi")] %}
-      {% if co_quyen(toi, "quan_ly_kho") %}{% set hs = hs + [("/quan-ly-kho", "Quản lý kho")] %}{% endif %}
-      {{ nhom("Hồ sơ", "ho_so", hs) }}
+      {{ nhom("Hồ sơ", "ho_so", [("/ho-so", "Hồ sơ")], [("/hoi-kho", ""), ("/nop-ho-so", ""), ("/quan-ly-kho", "")]) }}
     {% endif %}
     {% if co_quyen(toi, "quan_ly_kho") %}
       {{ nhom("Dữ liệu", "du_lieu", [("/du-lieu-truong", "Dữ liệu trường")]) }}
@@ -55,7 +53,7 @@
 {% endif %}
 {% if toi and co_quyen(toi, "hoi_kho") and duong_dan != "/hoi-kho" %}
 <div id="tro-ly" data-ten="{{ TEN_TRO_LY }}" data-phu="{{ DONG_PHU_TRO_LY }}" data-nguoi="{{ toi.ho_ten }}"></div>
-<script src="/static/tro_ly.js?v=7"></script>
+<script src="/static/tro_ly.js?v=8"></script>
 {% endif %}
 {% if not toi %}
 <button type="button" class="bb-nut" onclick="var o=document.querySelector('input[name=ten]');if(o)o.focus();var g=document.getElementById('goi-y-bb');if(g)g.hidden=false;"><span class="tron">✦</span><span>{{ TEN_TRO_LY }}</span></button>

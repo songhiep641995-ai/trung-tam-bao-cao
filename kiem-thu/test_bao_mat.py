@@ -12,11 +12,11 @@ from conftest import GOC_REPO, MK, TAI_KHOAN, dung_web
 tc = pytest.mark.tieu_chi
 
 # Trang chỉ BGH/quản trị được vào (giáo viên phải bị chặn)
-CHI_QUAN_LY = ["/quan-ly-kho", "/nhat-ky", "/du-lieu-truong", "/tro-ly/so-lieu?q=so+luong"]
+CHI_QUAN_LY = ["/quan-ly-kho", "/ho-so?tab=toan-kho", "/nhat-ky", "/du-lieu-truong", "/tro-ly/so-lieu?q=so+luong"]
 # Trang chỉ quản trị được vào (BGH cũng bị chặn)
 CHI_QUAN_TRI = ["/tai-khoan", "/cai-dat-ai"]
 # Mọi trang cần đăng nhập
-CAN_DANG_NHAP = ["/", "/nop-ho-so", "/ho-so-cua-toi", "/hoi-kho", "/doi-mat-khau", "/tro-ly/hoi?q=a"] \
+CAN_DANG_NHAP = ["/", "/ho-so", "/nop-ho-so", "/ho-so-cua-toi", "/hoi-kho", "/doi-mat-khau", "/tro-ly/hoi?q=a"] \
     + CHI_QUAN_LY + CHI_QUAN_TRI
 
 
