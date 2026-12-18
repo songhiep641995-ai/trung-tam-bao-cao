@@ -117,6 +117,32 @@ def _goi_claude(loi_nhac, giay, mo_hinh=None, toi_da=1500):
     return van_ban, {"mo_hinh": mo_hinh, "token_vao": u.get("input_tokens"), "token_ra": u.get("output_tokens")}
 
 
+LOI_NHAC_SO_HIEU = """Ảnh là góc trên bên trái trang đầu một văn bản hành chính của trường học Việt Nam.
+Bên dưới tên cơ quan (vd "TRƯỜNG TIỂU HỌC ĐỐNG ĐA") có MỘT dòng duy nhất dạng "Số: 432/KH-ĐĐ".
+Con số đứng giữa "Số:" và dấu "/" là số hiệu văn bản, thường được VIẾT TAY bằng bút (nét chữ số có thể nghiêng, dính).
+Chỉ đọc con số đó. Không lấy số nào khác trong ảnh (năm, ngày, số điện thoại...). Không đoán: nhìn không rõ thì để trống.
+Chỉ trả JSON: {"so": "432"} hoặc {"so": ""}"""
+
+
+def doc_so_hieu_trong_anh(anh_png: bytes) -> str:
+    """Nhờ Claude (có nhìn ảnh) đọc số hiệu viết tay ở dòng "Số:". Trả chuỗi chữ số, hoặc "" nếu không chắc."""
+    import base64
+    goc = os.environ.get("KHO_AI_CLAUDE_URL", "https://api.anthropic.com/v1").rstrip("/")
+    mo_hinh = mo_hinh_claude()
+    kq = _post(f"{goc}/messages",
+               {"model": mo_hinh, "max_tokens": 200,
+                "messages": [{"role": "user", "content": [
+                    {"type": "image", "source": {"type": "base64", "media_type": "image/png",
+                                                 "data": base64.b64encode(anh_png).decode()}},
+                    {"type": "text", "text": LOI_NHAC_SO_HIEU}]}]},
+               {"x-api-key": _khoa_claude(), "anthropic-version": "2023-06-01", "Content-Type": "application/json"}, 30)
+    van_ban = "".join(b.get("text", "") for b in kq.get("content", []) if b.get("type") == "text")
+    u = kq.get("usage", {})
+    print(f"[so-hieu] {mo_hinh}: {u.get('input_tokens')}+{u.get('output_tokens')} token", flush=True)
+    so = str(lay_json(van_ban).get("so", "")).strip()
+    return so if re.fullmatch(r"\d{1,5}", so) else ""
+
+
 def thu_claude(khoa: str, mo_hinh: str) -> str:
     """Thử khóa mới trước khi lưu. Trả '' nếu được, ngược lại là lời báo lỗi dễ hiểu."""
     goc = os.environ.get("KHO_AI_CLAUDE_URL", "https://api.anthropic.com/v1").rstrip("/")

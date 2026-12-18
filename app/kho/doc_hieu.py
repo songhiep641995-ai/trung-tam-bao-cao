@@ -140,6 +140,8 @@ KHÔNG lấy: ngày tháng, năm, năm học, số hiệu văn bản, số đi�
 "chu_de": lĩnh vực ngắn (Thư viện, Học sinh, Giáo viên, Thi đua, Tài chính, Cơ sở vật chất, Y tế, Bán trú, Hoạt động...).
 "ten": tên ngắn gọn, dễ hiểu của con số (vd "Số sách giáo khoa", "Lượt mượn sách", "Tỉ lệ HS hoàn thành chương trình").
 "don_vi": đơn vị đi kèm (cuốn, lượt, học sinh, %, đồng...) hoặc "".
+Số La Mã (I, II, III, IV...) chỉ hạng giải, phần, đợt, học kỳ: ghi đúng La Mã trong "ten" (vd "Số giải II", "Số giải III").
+Câu lấy từ bản quét nên có thể còn chữ đọc nhầm số La Mã: "H" là II, "IH"/"Ill"/"lll" là III (vd "giải H" = giải II).
 Chỉ trả JSON, không giải thích: {{"su_kien": [{{"c": <số thứ tự câu>, "so": "...", "chu_de": "...", "ten": "...", "don_vi": "..."}}]}}
 
 {cau}"""
