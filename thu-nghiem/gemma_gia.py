@@ -37,6 +37,8 @@ class May(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         loi_nhac = body["contents"][0]["parts"][0]["text"]
         CUOI = loi_nhac
+        if "lập CÔNG THỨC điền mẫu" in loi_nhac:   # GĐ13 mẫu báo cáo
+            return self._cong_thuc(loi_nhac)
         if '"su_kien"' in loi_nhac:   # GĐ11 đọc hiểu: lấy con số đầu tiên (không phải năm) của mỗi câu
             time.sleep(float(os.environ.get("GEMMA_GIA_CHAM", "0")))   # chụp ảnh lúc "ĐANG ĐỌC"
             return self._doc_hieu(loi_nhac)
@@ -78,6 +80,55 @@ class May(BaseHTTPRequestHandler):
         tra = json.dumps({"su_kien": ra}, ensure_ascii=False)
         self._gui(200, {"candidates": [{"content": {"parts": [{"text": tra}]}}],
                         "usageMetadata": {"promptTokenCount": len(loi_nhac) // 3, "candidatesTokenCount": 30 * len(ra)}})
+
+    def _cong_thuc(self, loi_nhac):
+        """GĐ13: mỗi ô chọn nguồn theo vài từ khóa (giống cách Haiku hiểu tên ô). Ô "dân tộc" cố tình hỏi lại."""
+        sk = re.findall(r"^   - ([^|\n]+) \| (.+)$", loi_nhac.split("C) ")[0].split("B) ")[-1], re.M)
+        ra = []
+        for so, dong in re.findall(r"^(\d+)\. (.*)$", loi_nhac.split("Các ô cần điền")[-1], re.M):
+            kd = bo_dau(re.sub(r"^\[.*?\] ", "", dong).split("‖")[0])
+            goi_y = re.search(r"Người duyệt nói về ô này: «(.*?)»", loi_nhac)
+            o = {"id": int(so), "chac": True}
+            if goi_y and "nu" in bo_dau(goi_y.group(1)):
+                o.update(nguon="du_lieu", sql="SELECT COUNT(*) FROM dl_hoc_sinh WHERE gioi_tinh='Nữ' AND trang_thai='Đang học'",
+                         mo_ta="Đếm học sinh nữ đang học (theo ý người duyệt)")
+            elif "ghi chu" in kd or "chu ky" in kd or "noi nhan" in kd:
+                o.update(nguon="bo_qua", mo_ta="Không phải ô số liệu")
+            elif "danh gia" in kd or "nhan xet" in kd or "ca dong trong" in kd or "phuong huong" in kd:
+                o.update(nguon="nhan_xet", y="Đánh giá chung kết quả trong kỳ", mo_ta="Đoạn đánh giá chung")
+            elif "ten truong" in kd or "don vi" in kd:
+                o.update(nguon="co_dinh", gia_tri="Trường Tiểu học Đống Đa", mo_ta="Tên trường")
+            elif "lop" in kd and "so" in kd:
+                o.update(nguon="du_lieu", sql="SELECT COUNT(*) FROM dl_lop WHERE COALESCE(giai_the,'') = ''",
+                         mo_ta="Đếm lớp trong bảng Lớp, bỏ lớp đã giải thể")
+            elif "dan toc" in kd:
+                o.update(nguon="du_lieu", chac=False, mo_ta="Học sinh đang học, dân tộc khác “Kinh”",
+                         hoi="Mẫu chỉ ghi “học sinh dân tộc”. Em hiểu là học sinh dân tộc thiểu số (không phải Kinh). Đúng không ạ?",
+                         sql="SELECT COUNT(*) FROM dl_hoc_sinh WHERE dan_toc != 'Kinh' AND trang_thai='Đang học'")
+            elif " nu" in f" {kd}" and "hoc sinh" in kd:
+                o.update(nguon="du_lieu", sql="SELECT COUNT(*) FROM dl_hoc_sinh WHERE gioi_tinh='Nữ' AND trang_thai='Đang học'",
+                         mo_ta="Học sinh đang học, giới tính Nữ")
+            elif "hoc sinh" in kd:
+                o.update(nguon="du_lieu", sql="SELECT COUNT(*) FROM dl_hoc_sinh WHERE trang_thai='Đang học'",
+                         mo_ta="Đếm học sinh có trạng thái “Đang học”")
+            elif "giao vien" in kd or "can bo" in kd or "nhan su" in kd:
+                o.update(nguon="du_lieu", sql="SELECT COUNT(*) FROM dl_giao_vien WHERE trang_thai='Đang làm việc'",
+                         mo_ta="Nhân sự đang làm việc, không tính nghỉ hưu, chuyển đi")
+            elif "hoat dong" in kd or "trai nghiem" in kd:
+                o.update(nguon="chi_so", ma="so_ke_hoach_co_anh", chac=False,
+                         mo_ta="Kế hoạch có ngày ký trong kỳ và đã có ảnh minh chứng trên web trường",
+                         hoi="Em đếm kế hoạch đã có ảnh minh chứng. Thầy cô muốn đếm cả kế hoạch chưa có ảnh không?")
+            elif "lms" in kd or "bai giang" in kd:
+                o.update(nguon="kho", ho_so="LMS", hang="Toàn trường", cot="Tỉ lệ hoàn thành bài giảng",
+                         mo_ta="Bảng thống kê LMS mới nhất trong kỳ, hàng Toàn trường")
+            elif "sach" in kd and sk:
+                o.update(nguon="su_kien", chu_de=sk[0][0].strip(), ten=sk[0][1].strip(), mo_ta="Con số trong Sổ sự kiện")
+            else:
+                o.update(nguon="tay", ly_do="Kho chưa có số liệu này", mo_ta="Kho chưa có số liệu này")
+            ra.append(o)
+        tra = json.dumps({"o": ra}, ensure_ascii=False)
+        self._gui(200, {"candidates": [{"content": {"parts": [{"text": "```json\n" + tra + "\n```"}]}}],
+                        "usageMetadata": {"promptTokenCount": len(loi_nhac) // 3, "candidatesTokenCount": 60 * len(ra)}})
 
     def _gui(self, ma, obj):
         b = json.dumps(obj).encode()

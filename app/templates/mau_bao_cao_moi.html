@@ -1,0 +1,40 @@
+{% extends "nen.html" %}{% block tieu_de %}Tải mẫu mới{% endblock %}
+{% block noi_dung %}
+<p><a href="/mau-bao-cao">← Mẫu báo cáo</a></p>
+<h1>Tải mẫu mới</h1>
+<div class="buoc-bc"><span class="dang">1. Tải mẫu</span><span>2. Duyệt công thức</span><span>3. Điền + nhận xét</span><span>4. Duyệt &amp; lưu kho</span></div>
+{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+{% if not co_ai %}<p class="loi">Chưa bật AI: quản trị dán khóa Claude ở trang <a href="/cai-dat-ai">Cài đặt AI</a> trước khi tải mẫu.</p>{% endif %}
+<form method="post" action="/mau-bao-cao/moi" enctype="multipart/form-data" class="hai-ben-bc">
+<div>
+  <div class="hop">
+    <label>Mẫu báo cáo cần điền <span class="mo">(Word .docx hoặc Excel .xlsx)</span>
+      <input type="file" name="tep" accept=".docx,.xlsx" required></label>
+    <label>Văn bản hướng dẫn kèm theo <span class="mo">(không bắt buộc: công văn, thông tư giải thích cách tính; Word, PDF, Excel)</span>
+      <input type="file" name="huong_dan" accept=".docx,.pdf,.xlsx,.txt"></label>
+    <label>Hoặc chọn văn bản hướng dẫn đã có trong kho
+      <select name="huong_dan_ho_so"><option value="0">— Không chọn —</option>
+        {% for h in ho_so %}<option value="{{ h.id }}">{{ (h.ten_hien_thi or h.ten_goc)[:110] }}</option>{% endfor %}</select></label>
+  </div>
+  <div class="hop luoi-form">
+    <label>Tên báo cáo<input name="ten" maxlength="200" placeholder="vd Báo cáo sơ kết học kì I năm học 2026-2027"></label>
+    <label>Năm học<select name="nam_hoc">{% for n in cac_nam %}<option {% if n == nam_hien %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+    <label>Kỳ báo cáo: từ ngày<input type="date" name="ky_tu"></label>
+    <label>đến ngày<input type="date" name="ky_den"></label>
+    <label>Nộp cho<input name="nop_cho" maxlength="200" placeholder="vd UBND Phường Tân Hòa"></label>
+    <label>Hạn nộp<input type="date" name="han_nop"></label>
+  </div>
+  <p class="mo"><small>Để trống ngày thì kỳ báo cáo là cả năm học (1/8 – 31/7).</small></p>
+  <div class="nut"><button class="chinh" {% if not co_ai %}disabled{% endif %}>Cho AI đọc mẫu</button><a class="nut-vien" href="/mau-bao-cao">Hủy</a></div>
+</div>
+<div class="hop ai-lam-gi"><b>AI sẽ làm gì?</b>
+<ol>
+<li>Chương trình tìm mọi ô cần điền trong mẫu: chỗ chấm (……) và ô bảng trống có tiêu đề hàng, cột.</li>
+<li>AI ({{ nao }}) chỉ ra mỗi ô lấy số ở đâu: <span class="ng dl">Dữ liệu trường</span> <span class="ng sk">Sổ sự kiện</span>
+  <span class="ng kho">Kho hồ sơ</span>, hoặc báo “không tìm thấy, thầy cô nhập tay”.</li>
+<li>Chương trình chạy thử từng công thức để thầy cô thấy số ngay. <b>AI không tự viết số</b>, số lấy nguyên như nguồn, không làm tròn.</li>
+<li>Thầy cô duyệt công thức. Lưu lại để kỳ sau dùng tiếp.</li></ol>
+<p class="mo"><small>Ước tính với Claude Haiku: mẫu vài trang (~30 ô) khoảng 0,01 USD; mẫu lớn như TT57 (~200 ô) khoảng 0,03–0,05 USD. Chỉ tốn ở lần đọc đầu.</small></p>
+</div>
+</form>
+{% endblock %}

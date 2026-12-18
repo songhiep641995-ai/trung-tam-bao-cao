@@ -1,0 +1,42 @@
+{% extends "nen.html" %}{% block tieu_de %}Mẫu báo cáo{% endblock %}
+{% block noi_dung %}
+<div class="dau-trang"><div><h1>Mẫu báo cáo</h1>
+<p class="mo">Tải mẫu hoặc thông tư bất kỳ. AI đọc hiểu, chỉ ra từng ô lấy số ở đâu. Thầy cô duyệt một lần, những kỳ sau dùng lại.</p></div>
+<a class="nut-lien" href="/mau-bao-cao/moi">+ Tải mẫu mới</a></div>
+
+{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
+{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+
+<div class="o-dem ba-o">
+  <div class="the"><span>Mẫu đã có công thức</span><b class="luc">{{ tq.da_duyet }}</b><span>kỳ sau dùng lại, không gọi AI đọc mẫu</span></div>
+  <div class="the"><span>Chờ thầy cô duyệt</span><b class="{{ 'cam' if tq.cho_duyet else '' }}">{{ tq.cho_duyet }}</b><span>{% if tq.dang_doc %}{{ tq.dang_doc }} mẫu AI đang đọc{% else %}công thức AI vừa lập{% endif %}</span></div>
+  <div class="the"><span>Tiền AI đã dùng</span><b>{{ "%.3f"|format(tq.usd)|replace(".", ",") }}</b><span>USD cho {{ tq.tong }} mẫu (lập công thức)</span></div>
+</div>
+
+{% if not ds %}
+<div class="hop trong"><b>Chưa có mẫu báo cáo nào.</b>
+  <p class="mo">Bấm “Tải mẫu mới”, chọn tệp mẫu Word hoặc Excel (vd mẫu báo cáo sơ kết, phụ lục thông tư). AI sẽ đọc và lập công thức.</p>
+  <a class="nut-lien" href="/mau-bao-cao/moi">+ Tải mẫu mới</a></div>
+{% else %}
+<div class="cuon"><table class="bang">
+<tr><th>Mẫu báo cáo</th><th style="width:250px">Công thức</th><th style="width:170px"></th></tr>
+{% for m in ds %}
+<tr>
+  <td class="ten-tep"><a href="/mau-bao-cao/{{ m.id }}"><b>{{ m.ten }}</b></a>
+    <span class="dong-nho">{{ "Word" if m.duoi == ".docx" else "Excel" }} · {{ m.ten_tep }}{% if m.nop_cho %} · nộp {{ m.nop_cho }}{% endif %}{% if m.nam_hoc %} · năm học {{ m.nam_hoc }}{% endif %}</span></td>
+  <td>
+    {% if m.trang_thai == "dang_doc" %}<span class="tt tim">AI đang đọc mẫu</span><span class="dong-nho">{{ m.buoc or "" }}</span>
+    {% elif m.trang_thai == "loi" %}<span class="tt do">Lỗi</span><span class="dong-nho">{{ (m.loi or "")[:90] }}</span>
+    {% elif m.trang_thai == "da_duyet" %}<span class="tt xanh">✓ Đã duyệt {{ m.can_dien }} ô</span><span class="dong-nho">lưu {{ m.duyet_luc|gio }}{% if m.tay %} · {{ m.tay }} ô nhập tay{% endif %}</span>
+    {% else %}<span class="tt cam">Chờ duyệt công thức</span><span class="dong-nho">{% if m.can_xem %}{{ m.can_xem }} ô cần xem{% else %}{{ m.can_dien }} ô, chờ bấm duyệt{% endif %}</span>{% endif %}
+  </td>
+  <td>{% if m.trang_thai == "da_duyet" %}<a class="nut-vien nut-nho2" href="/mau-bao-cao/{{ m.id }}">Xem công thức</a>
+      {% elif m.trang_thai == "cho_duyet" %}<a class="nut-lien nut-nho2" href="/mau-bao-cao/{{ m.id }}">Duyệt công thức</a>
+      {% else %}<a class="nut-vien nut-nho2" href="/mau-bao-cao/{{ m.id }}">Xem</a>{% endif %}</td>
+</tr>
+{% endfor %}
+</table></div>
+{% endif %}
+<p class="mo"><small>Bước điền mẫu, AI viết nhận xét, duyệt và lưu vào kho (nút “Làm kỳ này”) sẽ có ở giai đoạn sau (GĐ14).</small></p>
+{% if tq.dang_doc %}<script>setTimeout(() => location.reload(), 4000)</script>{% endif %}
+{% endblock %}

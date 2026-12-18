@@ -22,6 +22,7 @@ QUYEN = {
     "quan_ly_kho": QUAN_LY,        # sửa tên, ẩn, xóa, xem ai chưa nộp
     "lay_so_lieu": QUAN_LY,
     "xem_nhat_ky": QUAN_LY,
+    "bao_cao_mau": QUAN_LY,        # GĐ13: mẫu báo cáo, công thức
     # Hệ thống
     "quan_ly_tai_khoan": {"quan_tri"},
 }
