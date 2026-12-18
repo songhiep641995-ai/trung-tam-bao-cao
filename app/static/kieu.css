@@ -347,3 +347,32 @@ h1 .duong{font-size:15px;font-weight:500;color:var(--mo);margin-left:10px}
 .dong-bang .vach{width:1px;align-self:stretch;background:var(--vien)}.dong-bang .nut-tep{margin-left:auto}
 @media (max-width:800px){.dl-dau{flex-wrap:wrap}.menu-ngang{margin-left:0}}
 .tha.rong #k-da-mo>span{flex:1 1 100% !important}
+
+/* GĐ13 Mẫu báo cáo */
+.o-dem.ba-o { grid-template-columns:repeat(3, minmax(0,1fr)); margin-bottom:16px; }
+.tt { display:inline-flex; gap:6px; align-items:center; border-radius:99px; padding:3px 10px; font-size:13px; font-weight:600; white-space:nowrap; }
+.tt.xanh { background:#ecfdf5; color:var(--luc); } .tt.cam { background:#fff7ed; color:var(--cam); }
+.tt.xam { background:#f3f4f6; color:#4b5563; } .tt.tim { background:#f5f3ff; color:#6d28d9; } .tt.do { background:#fef2f2; color:var(--do); }
+.ng { display:inline-block; border-radius:6px; padding:1px 8px; font-size:12px; font-weight:700; white-space:nowrap; margin-right:6px; }
+.ng.dl { background:#dbeafe; color:#1e40af; } .ng.sk { background:#ede9fe; color:#5b21b6; }
+.ng.kho { background:#fef3c7; color:#92400e; } .ng.tay { background:#f3f4f6; color:#374151; }
+.nut-nho2 { padding:6px 12px; min-height:34px; font-size:14px; border-radius:8px; }
+a.nut-nho2 { display:inline-block; text-decoration:none; }
+.buoc-bc { display:flex; margin:6px 0 18px; font-size:14px; }
+.buoc-bc span { flex:1; padding:9px 12px; background:#f3f4f6; color:#6b7280; border-right:2px solid #fff; text-align:center; }
+.buoc-bc span:first-child { border-radius:10px 0 0 10px; } .buoc-bc span:last-child { border-radius:0 10px 10px 0; }
+.buoc-bc span.xong { background:#dcfce7; color:#166534; } .buoc-bc span.dang { background:var(--xanh); color:#fff; font-weight:600; }
+.hai-ben-bc { display:grid; grid-template-columns:1fr 330px; gap:18px; align-items:start; }
+.ai-lam-gi { margin-top:16px; } .ai-lam-gi li { margin:8px 0; font-size:14px; }
+.hoi-ai { background:#f5f3ff; border:1px solid #ddd6fe; border-radius:10px; padding:8px 12px; margin-top:8px; font-size:14px; }
+.so-thu { font-size:20px; font-weight:700; word-break:break-word; }
+.bang-ct td { font-size:14px; } .bang-ct tr.mo-nhat td { color:var(--mo); }
+details.sua-o { margin-top:6px; } details.sua-o summary { font-weight:500; font-size:13px; color:var(--xanh); padding:2px 0; }
+.dong-sua { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:6px 0; }
+.dong-sua input { flex:1; min-width:220px; margin:0; min-height:34px; padding:6px 10px; }
+details.sql code { display:block; font-size:12px; background:#f9fafb; border-radius:6px; padding:6px 8px; white-space:pre-wrap; word-break:break-word; }
+.dong-ky { display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:10px 16px; }
+.dong-ky select, .dong-ky input, .dong-ky input[type=date] { width:auto !important; margin:0; min-height:34px; padding:4px 8px; }
+.dong-nho.cam, span.cam { color:var(--cam); }
+.cuoi-ct { align-items:center; margin-top:14px; } .cuoi-ct form { margin:0; }
+@media (max-width: 860px) { .hai-ben-bc { grid-template-columns:1fr; } .o-dem.ba-o { grid-template-columns:1fr; } }
