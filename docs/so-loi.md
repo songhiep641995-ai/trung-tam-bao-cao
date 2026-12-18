@@ -3,6 +3,24 @@
 Đọc sổ này trước khi sửa lỗi hoặc giao tính năng mới. Mục mới ghi lên đầu.
 Không ghi tên học sinh, số định danh hay dữ liệu thật; chỉ mô tả kiểu dữ liệu và số dòng.
 
+## 2. Bản quét: số hiệu viết tay đọc sai, ngày ký lấy nhầm, số La Mã thành chữ (18/12/2026)
+- Triệu chứng: nạp 24 kế hoạch/báo cáo PDF đã ký (bản quét) lên Tủ hồ sơ trên mây: hồ sơ 469 hiện "462/KH-ĐĐ", 432 hiện "432/KH-UBND";
+  hồ sơ 470 ngày ký 16/10/2023 (thật 16/11/2026); 194, 477 cũng lấy ngày của văn bản "Căn cứ"; ở Sổ sự kiện "giải II/III" hiện "giải H/IH";
+  tiêu đề vài hồ sơ không dấu (lấy từ tên tệp) vì "KẺ HOẠCH", "BÁOCÁO." không nhận ra.
+- Nguyên nhân gốc: `app/kho/dat_ten.py` tìm dòng "Số:" trên cả trang OCR ở 300 dpi, số viết tay đọc sai thì lấy số "Căn cứ ... số 385/KH-UBND"
+  hoặc "(Kèm theo Kế hoạch số ...)"; `_ngay` lấy ngày đầu tiên thấy trong 4.000 ký tự (thường là ngày của văn bản Căn cứ) khi OCR đọc "l6"
+  thay "16"; `ocr.py` không sửa chữ OCR nào; tên loại văn bản chỉ so đúng nguyên chữ có dấu.
+- Cách sửa: OCR riêng góc trên trái trang 1 ở 400 dpi (`ocr.doc_goc_trai`), số hiệu chỉ lấy ở đó hoặc phần đầu văn bản; OCR và tên tệp
+  vênh nhau, hay số không đọc ra, thì lấy số tên tệp và nhờ Haiku nhìn ảnh góc đọc lại (`ai.doc_so_hieu_trong_anh`, ~0,0002 USD/lần).
+  Ngày ký lấy ở dòng "<nơi>, ngày ..." phần đầu, bỏ mọi ngày đứng sau "Căn cứ/Thực hiện/số X/". `ocr.sua_chu_ocr`: số La Mã đọc nhầm
+  (H→II, IH/Ill→III, V1→VI) chỉ sau giải/hạng/phần/mục/học kỳ... hoặc đầu mục viết HOA; chữ số trong "ngày..tháng..năm" (l→1, O→0);
+  "Ð"→"Đ". Lời nhắc đọc hiểu dặn Haiku viết đúng số La Mã. Tên loại văn bản so sau khi bỏ dấu, bỏ khoảng trắng và rác đầu dòng.
+- Phép thử chặn tái phát: `kiem-thu/test_so_hieu_la_ma.py` (12 bài, dữ liệu dựng theo bản quét thật). Đã chạy thật OCR trên 10 PDF thật
+  của trường (/mnt/project-files/ho-so-chay-thu/): 10/10 đúng số hiệu, 9/9 đúng ngày ký (PL2 không có ngày).
+- Bài học chung: với bản quét, chỉ đọc một trường thông tin ở đúng vị trí của nó trên trang (số hiệu ở góc trái, ngày ở dòng nơi-ngày),
+  không tìm trên cả trang; số nào OCR và nguồn khác (tên tệp) vênh nhau thì đánh dấu để kiểm, không đoán.
+- PR: #28
+
 ## 1. Nạp Excel HS báo "Maximum call stack size exceeded" (13/12/2026)
 - Triệu chứng: ở trang Dữ liệu trường, nạp tệp học sinh thật 858 dòng (11 cột, tiêu đề ở hàng 6) thì trình duyệt báo lỗi trên, không nạp được.
 - Nguyên nhân gốc: hàm `b64` trong `app/static/che-ten/bang-ma.js` gọi `String.fromCharCode(...mảng)` trên cả bảng mã đã mã hóa.
