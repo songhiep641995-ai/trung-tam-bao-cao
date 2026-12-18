@@ -203,6 +203,9 @@ def _tach_loai(d: str) -> tuple[str | None, str]:
     if not d or d.upper() != d:
         return None, ""
     d2 = re.sub(r"^[\W_]+", "", d)
+    if bo_dau(d2) == d2.lower():
+        # Dòng không có dấu ("THONG BAO") là chữ gõ không dấu, không phải bản quét đọc sai dấu → không coi là tên loại.
+        return None, ""
     gon = re.sub(r"\s+", "", bo_dau(d2).upper())
     for l in _LOAI_SAP:
         lg = bo_dau(l).upper().replace(" ", "")
