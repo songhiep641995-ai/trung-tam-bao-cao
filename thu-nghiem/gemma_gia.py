@@ -46,6 +46,9 @@ THIEU_GIA = {"so": "định mức Tổng phụ trách Đội", "co": "số tiế
              "sinh": "biên bản sinh hoạt tổ chuyên môn", "boi": "kết quả bồi dưỡng", "duy": "số liệu năm học trước", "van": "biên bản góp ý sau chuyên đề"}
 
 
+KHOA_TRA = {"_doi_chieu": "cau", "_so_so": "lech"}
+
+
 class May(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -68,10 +71,10 @@ class May(BaseHTTPRequestHandler):
             return self._tra(self._soat(loi_nhac), loi_nhac)
         for dau, ham in (("TÁCH TIÊU CHÍ", self._tach_y), ("KẾ HOẠCH TÌM MINH CHỨNG", self._tim_mc),   # GĐ15 tự đánh giá
                          ("XÉT MINH CHỨNG", self._xet_mc), ("VIẾT HIỆN TRẠNG", self._viet_ht),
-                         ("ĐỌC LẠI BÁO CÁO", self._doc_lai)):
+                         ("ĐỌC LẠI BÁO CÁO", self._doc_lai), ("ĐỐI CHIẾU TỪNG CÂU", self._doi_chieu), ("SO SỐ GIỮA CÁC Ý", self._so_so)):
             if dau in loi_nhac:
                 time.sleep(float(os.environ.get("GEMMA_GIA_CHAM", "0")))
-                return self._tra({"y": ham(loi_nhac)}, loi_nhac)
+                return self._tra({KHOA_TRA.get(ham.__name__, "y"): ham(loi_nhac)}, loi_nhac)
         if '"su_kien"' in loi_nhac:   # GĐ11 đọc hiểu: lấy con số đầu tiên (không phải năm) của mỗi câu
             time.sleep(float(os.environ.get("GEMMA_GIA_CHAM", "0")))   # chụp ảnh lúc "ĐANG ĐỌC"
             return self._doc_hieu(loi_nhac)
@@ -298,23 +301,45 @@ class May(BaseHTTPRequestHandler):
                 if t and "DÙNG SỐ" in khoi:
                     continue                    # chỗ lệch: theo số đã chọn (nguồn Dữ liệu trường)
                 cau.append(f"Theo {t.group(1)}: {t.group(2).rstrip('.')} ({ma})." if t else f"{nd.rstrip('.')} ({ma}).")
+            if os.environ.get("GEMMA_GIA_BIA") and "Sinh hoạt" in khoi:      # để chụp màn hình câu bịa bị bỏ
+                cau.append("Kế hoạch năm học đặt mục tiêu 100% tổ chuyên môn đạt loại tốt, phần này do AI tự thêm (MC.2.2.03).")
             ra.append({"id": int(m.group(1)), "van": " ".join(cau)})
         return ra
 
     def _doc_lai(self, loi_nhac):
-        """Bắt lỗi giống người thẩm định: số lượng đứng một mình, chuyên đề không phải vận dụng; ý sinh hoạt viết lại."""
+        """Trả lời đủ mọi ý; bắt lỗi giống người thẩm định ở ba ý, các ý khác để yên."""
         ra = []
-        for so, ten in re.findall(r"^Ý (\d+) \(Mức \d\)\. (.*?)\. Lời thông tư", loi_nhac, re.M):
+        for so, ten, muc, thieu in re.findall(r"^Ý (\d+) \(Mức \d\)\. (.*?)\. Lời thông tư.*?Mức độ: (.*?)\. Thiếu: (.*)$", loi_nhac, re.M):
             kd = bo_dau(ten)
+            o = {"id": int(so), "doi_hoi": ten, "minh_chung": [], "muc_do": {"Có": "co", "Một phần": "mot_phan"}[muc], "thieu_sai": False,
+                 "thieu": "chữ AI viết khác đi nhưng không báo sai", "loi_cau": "", "ly_do": ""}
             if kd.startswith("so luong"):
-                ra.append({"id": int(so), "ly_do": "Chỉ có số giáo viên và số lớp, chưa có định mức để so nên chưa thể ghi là đủ.", "muc_do": "mot_phan",
-                           "bo": [], "thieu": "định mức giáo viên trên lớp để so", "viet_lai": False})
+                o.update(ly_do="Chỉ có số giáo viên và số lớp, chưa có định mức để so nên chưa thể ghi là đủ.", muc_do="mot_phan", thieu_sai=True,
+                         thieu="định mức giáo viên trên lớp để so")
             elif kd.startswith("duy tri"):
-                ra.append({"id": int(so), "ly_do": "Báo cáo năm trước không nói gì về việc duy trì đội ngũ năm nay.", "muc_do": "chua", "bo": [1],
-                           "thieu": "bảng so sánh đội ngũ hai năm", "viet_lai": False})
+                o.update(ly_do="Báo cáo năm trước không nói gì về việc duy trì đội ngũ năm nay.", minh_chung=[{"so": 1, "tra_loi": "khong"}],
+                         thieu="bảng so sánh đội ngũ hai năm")
             elif kd.startswith("sinh hoat"):
-                ra.append({"id": int(so), "ly_do": "Câu viết coi kế hoạch như việc đã làm xong.", "muc_do": "co", "bo": [], "thieu": "", "viet_lai": True})
+                o.update(ly_do="Câu viết coi kế hoạch như việc đã làm xong.", loi_cau="cắt phần coi như đã làm xong")
+            ra.append(o)
         return ra
+
+    def _doi_chieu(self, loi_nhac):
+        """Câu có chữ "AI tự thêm" thì bỏ; "(phần thừa)" thì cắt; còn lại đúng, trích dòng minh chứng đầu tiên của ý."""
+        ra = []
+        for khoi in re.split(r"\n\n(?=Ý \d+\.)", loi_nhac):
+            nd = re.search(r"^- \(MC[^)]*\) (?:«.*?».*?: \"(.*)\"|(.*))$", khoi, re.M)
+            for so, cau in re.findall(r"^\[(\d+\.\d+)\] (.*)$", khoi, re.M):
+                o = {"id": so, "kq": "dung", "trich": (nd.group(1) or nd.group(2)) if nd else "", "sua": "", "ly_do": ""}
+                if "AI tự thêm" in cau:
+                    o.update(kq="bo", trich="", ly_do="Minh chứng không nói tới mục tiêu này.")
+                elif "phần thừa" in cau:
+                    o.update(kq="cat", sua=cau.replace(" phần thừa", ""), ly_do="Minh chứng không có phần thừa.")
+                ra.append(o)
+        return ra
+
+    def _so_so(self, loi_nhac):
+        return []
 
     def _gui(self, ma, obj):
         b = json.dumps(obj).encode()

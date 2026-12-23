@@ -423,6 +423,7 @@ button:disabled { opacity:.5; cursor:not-allowed; }
 .giay-bc.tdg .cau { cursor:pointer; border-radius:4px; } .giay-bc.tdg .cau:hover, .giay-bc.tdg .cau.chon { background:#eff6ff; }
 .giay-bc.tdg .cau.cb { background:#fff7ed; box-shadow:-3px 0 0 var(--cam); }
 .cu-moi { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:12px; } .cu-moi>div>div { padding:10px 12px; border-radius:8px; }
+.cu-bo { background:#fef2f2; text-decoration:line-through; text-decoration-color:#f87171; }
 .dl-y { border-top:1px solid #dbeafe; padding:8px 0; margin-top:8px; } .dl-y summary { cursor:pointer; line-height:1.7; } .dl-y summary .dong-nho { display:block; font-weight:400; margin-left:16px; }
 .cu-moi .cu { background:#fef2f2; } .cu-moi .moi { background:#ecfdf5; }
 .nut-nho2.vien { background:#fff; color:var(--chu); border:1px solid #d1d5db; }

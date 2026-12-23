@@ -3,6 +3,15 @@
 Đọc sổ này trước khi sửa lỗi hoặc giao tính năng mới. Mục mới ghi lên đầu.
 Không ghi tên học sinh, số định danh hay dữ liệu thật; chỉ mô tả kiểu dữ liệu và số dòng.
 
+## 6. AI viết lại thì thêm câu không có trong minh chứng (23/12/2026)
+- Triệu chứng: chạy thật bước đọc lại, một ý được viết lại có thêm câu "Kế hoạch năm học ... đặt mục tiêu ..." dù hồ sơ được trích không nói vậy. Web vẫn báo mọi con số khớp.
+- Nguyên nhân gốc: `tu_danh_gia.soat_van` chỉ soát con số và mã, không soát nội dung; lời nhắc viết lại không đưa câu cũ nên AI viết mới từ đầu.
+- Cách sửa: `_doi_chieu`: AI khác lượt phải chỉ ra lời trích làm căn cứ cho từng câu, chương trình kiểm lời trích có thật; câu không có căn cứ thì bỏ,
+  câu nói rộng thì chỉ được cắt chữ (`_chi_cat` kiểm). Câu đã bỏ hiện ra cho người xem. Viết lại phải sửa trên câu cũ.
+- Phép thử chặn tái phát: `kiem-thu/test_tu_danh_gia.py::test_cau_bia_bi_bo` (dữ liệu giả; chưa chạy lại với AI thật).
+- Bài học chung: soát số và mã chưa đủ; mọi câu AI viết phải truy được về một đoạn nguyên văn.
+- PR: #34
+
 ## 5. AI đọc lại cả báo cáo thì báo "AI không trả về JSON" (23/12/2026)
 - Triệu chứng: bấm "AI đọc lại cả báo cáo" trên web thật (11 ý đã viết), chờ khoảng 40 giây rồi báo lỗi trên. AI giả khi thử không gặp.
 - Nguyên nhân gốc: `tu_danh_gia._goi` cho tối đa 8.000 token ra, tính cả phần AI suy nghĩ; nhật ký ghi đúng 8.000 token nên câu trả lời bị cắt.
