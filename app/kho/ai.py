@@ -114,7 +114,8 @@ def _goi_claude(loi_nhac, giay, mo_hinh=None, toi_da=1500):
         raise LoiAI("Claude từ chối câu hỏi")
     van_ban = "".join(b.get("text", "") for b in kq.get("content", []) if b.get("type") == "text")
     u = kq.get("usage", {})
-    return van_ban, {"mo_hinh": mo_hinh, "token_vao": u.get("input_tokens"), "token_ra": u.get("output_tokens")}
+    return van_ban, {"mo_hinh": mo_hinh, "token_vao": u.get("input_tokens"), "token_ra": u.get("output_tokens"),
+                     "bi_cat": kq.get("stop_reason") == "max_tokens"}
 
 
 LOI_NHAC_SO_HIEU = """Ảnh là góc trên bên trái trang đầu một văn bản hành chính của trường học Việt Nam.
@@ -214,7 +215,7 @@ def goi(loi_nhac: str, phu: str | None = None, toi_da: int | None = None) -> tup
     global _CHINH_BAN_DEN
     cach = []
     if dung_claude():
-        cach.append(("claude", lambda l, g: _goi_claude(l, min(g, 30) if not toi_da else max(g, 90), toi_da=toi_da or 1500)))
+        cach.append(("claude", lambda l, g: _goi_claude(l, min(g, 30) if not toi_da else max(g, 90, toi_da / 100), toi_da=toi_da or 1500)))
     if _khoa_google():
         if time.time() >= _CHINH_BAN_DEN or not (phu and phu != chinh):
             cach.append(("google", lambda l, g: _goi_google(l, g, chinh, toi_da or 600)))

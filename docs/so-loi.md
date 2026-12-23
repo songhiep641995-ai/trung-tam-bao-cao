@@ -3,6 +3,14 @@
 Đọc sổ này trước khi sửa lỗi hoặc giao tính năng mới. Mục mới ghi lên đầu.
 Không ghi tên học sinh, số định danh hay dữ liệu thật; chỉ mô tả kiểu dữ liệu và số dòng.
 
+## 5. AI đọc lại cả báo cáo thì báo "AI không trả về JSON" (23/12/2026)
+- Triệu chứng: bấm "AI đọc lại cả báo cáo" trên web thật (11 ý đã viết), chờ khoảng 40 giây rồi báo lỗi trên. AI giả khi thử không gặp.
+- Nguyên nhân gốc: `tu_danh_gia._goi` cho tối đa 8.000 token ra, tính cả phần AI suy nghĩ; nhật ký ghi đúng 8.000 token nên câu trả lời bị cắt.
+- Cách sửa: nâng trần lên 24.000 và thời gian chờ theo trần đó; `ai._goi_claude` báo riêng khi bị cắt; lần đọc lại hỏng thì lần sau vẫn xét đủ mọi ý.
+- Phép thử chặn tái phát: `kiem-thu/test_tu_danh_gia.py::test_ai_bi_cat_giua_chung`.
+- Bài học chung: AI giả không bao giờ trả lời dài như AI thật; trần token phải để dư nhiều lần và phải nhận ra khi câu trả lời bị cắt.
+- PR: #33
+
 ## 4. Báo cáo tự đánh giá: ý này dùng số 04, ý khác vẫn viết 05 (23/12/2026)
 - Triệu chứng: chạy AI thật với tiêu chí 2.2 (20 ý, 24 hồ sơ): ý 1.3 báo đúng hai nguồn lệch số và chọn 04, nhưng ý 2.4 trích cùng hồ sơ đó vẫn viết 05.
 - Nguyên nhân gốc: `app/kho/tu_danh_gia.py` xét chỗ lệch riêng trong từng ý, mỗi ý viết riêng nên ý khác không biết số đã chọn.

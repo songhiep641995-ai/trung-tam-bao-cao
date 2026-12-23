@@ -263,7 +263,10 @@ def _chay(khoa: str, ham, chay_nen: bool):
         viec()
 
 
-def _goi(bang: str, id_: int, loi_nhac: str, toi_da: int) -> dict:
+TOI_DA = 24000      # trần token ra, gồm cả phần AI suy nghĩ; chỉ trả tiền phần dùng thật (đo 23/12: đọc lại 11 ý vượt 8.000)
+
+
+def _goi(bang: str, id_: int, loi_nhac: str, toi_da: int = TOI_DA) -> dict:
     van_ban, tt = ai.goi(loi_nhac, toi_da=toi_da)
     usd = ((tt.get("token_vao") or 0) * doc_hieu.GIA_VAO + (tt.get("token_ra") or 0) * doc_hieu.GIA_RA) / 1e6 \
         if tt.get("nguon") == "claude" else 0.0
@@ -272,6 +275,8 @@ def _goi(bang: str, id_: int, loi_nhac: str, toi_da: int) -> dict:
         if bang == "tdg_lam":
             c.execute("UPDATE tdg_lam SET mo_hinh=? WHERE id=?", (tt.get("mo_hinh"), id_))
     print(f"[tu-danh-gia] {bang} {id_}: {tt.get('mo_hinh')} {tt.get('token_vao')}+{tt.get('token_ra')} token", flush=True)
+    if tt.get("bi_cat"):
+        raise ai.LoiAI("AI trả lời dài quá mức cho phép nên bị cắt giữa chừng. Bấm làm lại.")
     return ai.lay_json(van_ban)
 
 
@@ -286,11 +291,12 @@ def uoc_tinh(so_y: int) -> float:
     """USD ước tính cho tìm minh chứng + viết + đọc lại một tiêu chí so_y ý (Haiku).
     Đo thật 23/12, 20 ý, tìm + viết: 82.912 token vào, 30.934 token ra = 0,0238 USD. Phần đọc lại là ước tính thêm."""
     lo = max(1, -(-so_y // Y_MOT_LO))
-    return ((5000 + lo * 19000 + so_y * 200) * doc_hieu.GIA_VAO + so_y * 1550 * doc_hieu.GIA_RA) / 1e6 + uoc_doc_lai(so_y)
+    return ((5000 + lo * 19000 + so_y * 200) * doc_hieu.GIA_VAO + so_y * 1550 * doc_hieu.GIA_RA) / 1e6 + uoc_doc_lai(round(so_y * 0.55))
 
 
 def uoc_doc_lai(so_y: int) -> float:
-    return ((2000 + so_y * 500) * doc_hieu.GIA_VAO + (1500 + so_y * 350) * doc_hieu.GIA_RA) / 1e6
+    """so_y: số ý đã có câu viết."""
+    return ((2000 + so_y * 500) * doc_hieu.GIA_VAO + (3000 + so_y * 900) * doc_hieu.GIA_RA) / 1e6
 
 
 # ---------- 1b. AI tách ý ----------
@@ -315,7 +321,7 @@ def _tach(tc_id: int):
     try:
         j = _goi("tdg_tieu_chi", tc_id, LOI_NHAC_TACH.format(
             **{k: tc[k] for k in ("van_ban", "ma", "ten")}, goi_y=tc["goi_y"] or "(không có)",
-            muc="\n".join(f"Mức {m}: {v}" for m, v in sorted(tc["muc"].items()))), 8000)
+            muc="\n".join(f"Mức {m}: {v}" for m, v in sorted(tc["muc"].items()))))
         ds, bo = [], 0
         for y in j.get("y", []):
             muc, trich = str(y.get("muc", "")).strip(), gon(y.get("trich"))
@@ -662,7 +668,7 @@ def _xet(lam: dict, tc: dict, viec: list[tuple[dict, list[dict]]]) -> dict[int, 
                     for t, n in theo_ten.items()]
             tra = _goi("tdg_lam", lam["id"], LOI_NHAC_XET.format(
                 ma=tc["ma"], ten=tc["ten"], nam_hoc=lam["nam_hoc"], nguon="\n".join(dong),
-                y="\n".join(f"{so}. (Mức {y['muc']}) {y['ten']}: \"{y['trich']}\". Nguồn: {', '.join(khoa_y[y['id']])}" for so, y in co)), 8000)
+                y="\n".join(f"{so}. (Mức {y['muc']}) {y['ten']}: \"{y['trich']}\". Nguồn: {', '.join(khoa_y[y['id']])}" for so, y in co)))
             for x in tra.get("y", []):
                 if isinstance(x, dict) and str(x.get("id", "")).isdigit():
                     j[int(x["id"])] = x
@@ -694,7 +700,7 @@ def _tim(lam_id: int):
         j = _goi("tdg_lam", lam_id, LOI_NHAC_TIM.format(
             ma=tc["ma"], ten=tc["ten"], nam_hoc=nh, luoc_do=hoi_sql.luoc_do(nh) if co_dl else "(chưa nạp, để sql là [])",
             ban_do=ai.cai_dat().get("ban_do") or hoi_sql.BAN_DO_MAC_DINH,
-            y="\n".join(f"{i}. (Mức {y['muc']}) {y['ten']}: \"{y['trich']}\". Cần: {(y['can'] or '').replace(chr(10), '; ')}" for i, y in enumerate(ds, 1))), 8000)
+            y="\n".join(f"{i}. (Mức {y['muc']}) {y['ten']}: \"{y['trich']}\". Cần: {(y['can'] or '').replace(chr(10), '; ')}" for i, y in enumerate(ds, 1))))
         ke_hoach = {int(x["id"]): x for x in j.get("y", []) if isinstance(x, dict) and str(x.get("id", "")).isdigit()}
         if not ke_hoach:
             raise ValueError("AI chưa nêu được chỗ cần tìm. Bấm “Tìm lại”.")
@@ -851,7 +857,7 @@ def _soan(lam: dict, tc: dict, ds: list[dict]) -> dict[int, tuple[str, str | Non
             if y.get("luu_y"):
                 k += f"\nLƯU Ý: {y['luu_y']}"
             khoi.append(k)
-        j = _goi("tdg_lam", lam["id"], LOI_NHAC_VIET.format(ma=tc["ma"], ten=tc["ten"], nam_hoc=lam["nam_hoc"], y="\n\n".join(khoi)), 6000)
+        j = _goi("tdg_lam", lam["id"], LOI_NHAC_VIET.format(ma=tc["ma"], ten=tc["ten"], nam_hoc=lam["nam_hoc"], y="\n\n".join(khoi)))
         tra = {int(x["id"]): gon(x.get("van"))[:2500] for x in j.get("y", []) if isinstance(x, dict) and str(x.get("id", "")).isdigit()}
         for so, y in enumerate(lo, 1):
             van = tra.get(so, "")
@@ -977,6 +983,8 @@ def _doc_lai(lam_id: int, duoc_sua: set[int]):
     lam = lay(lam_id)
     tc, ds = lay_tc(lam["tc_id"]), ket_qua(lam_id)
     cu = _json(lam["doc_lai"], {})
+    if not cu:                                  # chưa đọc lại lần nào (vd lần trước hỏng giữa chừng): xét mọi ý
+        duoc_sua = {y["id"] for y in ds}
     giu = {x["y_id"] for x in cu.get("sua", []) if x.get("tra_lai")}
     doc = [y for y in ds if y["van"] and y["can_cu"] and not y["de_nghi"]]
     if not doc:
@@ -988,7 +996,7 @@ def _doc_lai(lam_id: int, duoc_sua: set[int]):
         + (f"\n  ĐÃ CHỌN SỐ: {y['lech']['mo_ta']} = {y['lech']['chon'][y['lech']['dung']]['gia_tri']}" if y["lech"] else "")
         + f"\n  Câu viết: {y['van']}" for so, y in enumerate(doc, 1))
     j = _goi("tdg_lam", lam_id, LOI_NHAC_DOC_LAI.format(ma=tc["ma"], ten=tc["ten"], nam_hoc=lam["nam_hoc"], y=khoi,
-                                                       muc="\n".join(f"Mức {m}: {v}" for m, v in sorted(tc["muc"].items()))), 8000)
+                                                       muc="\n".join(f"Mức {m}: {v}" for m, v in sorted(tc["muc"].items()))))
     sua, nhac, viet_lai, da = [], [], {y["id"]: y for y in doc if y["can_viet"] and not y["sua_tay"]}, set()
     for x in j.get("y") or []:
         so = str(x.get("id", "")) if isinstance(x, dict) else ""

@@ -173,6 +173,31 @@ def test_doc_lai_chi_lam_chat_hon(kho):
 
 
 @tc("BM3")
+def test_ai_bi_cat_giua_chung(kho, monkeypatch):
+    """Lỗi gặp trên web thật 23/12: đọc lại vượt trần token. Phải báo đúng lý do, vẫn tính tiền, lần sau đọc đủ mọi ý."""
+    from app.kho import ai
+    t, lam, that = kho["t"], _lam(kho), ai.goi
+
+    def cat(nhac, phu=None, toi_da=None):
+        assert toi_da >= 16000
+        van, tt = that(nhac, phu, toi_da)
+        return ("", {**tt, "bi_cat": True}) if "ĐỌC LẠI BÁO CÁO" in nhac else (van, tt)
+    monkeypatch.setattr(ai, "goi", cat)
+    t.viet(lam, chay_nen=False)
+    truoc = t.lay(lam)
+    assert "bị cắt" in truoc["loi"] and truoc["trang_thai"] == "da_viet" and not truoc["doc_lai"]
+    t.doc_lai(lam, chay_nen=False)
+    assert t.lay(lam)["usd"] > truoc["usd"]
+    monkeypatch.setattr(ai, "goi", that)
+    t._ghi_kq(lam, _y(kho, lam, "1.2")["id"], can_viet=1)
+    t.viet(lam, chay_nen=False)                                        # chỉ viết lại một ý nhưng phải đọc lại đủ
+    assert len(t.xem_doc_lai(t.lay(lam), t.ket_qua(lam))["sua"]) == 3
+    monkeypatch.setattr(ai, "_post", lambda *a: {"content": [], "stop_reason": "max_tokens", "usage": {}})
+    monkeypatch.setattr(ai, "_khoa_claude", lambda: "gia")
+    assert ai._goi_claude("x", 1)[1]["bi_cat"]
+
+
+@tc("BM3")
 def test_lech_so_ap_dung_cho_moi_y(kho):
     """Lỗi đo được 23/12 với AI thật: ý 1.3 dùng 04 nhưng ý 2.4 trích cùng hồ sơ vẫn viết 05."""
     t, lam = kho["t"], _lam(kho)
