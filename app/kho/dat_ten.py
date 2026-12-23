@@ -36,7 +36,11 @@ RE_SO_HIEU_TEN_TEP_2 = re.compile(rf"^(\d{{1,5}})\s*[-_/]\s*({'|'.join(sorted(se
 RE_NGAY = re.compile(r"ngày\s+(\d{1,2})\s+tháng\s+(\d{1,2})\s+năm\s+(\d{4})", re.I)
 RE_NAM_HOC = re.compile(r"năm\s*học\s*:?\s*(\d{4})\s*[-–—/]\s*(\d{4})", re.I)
 RE_NAM_HOC_KHONG_DAU = re.compile(r"(?<!\d)(20\d\d)\s*[-–_]\s*(20\d\d)(?!\d)")
-BO_QUA_SAU_TIEU_DE = re.compile(r"^(Căn cứ|Thực hiện|Kính gửi|Phần|Điều|[IVX]+\.|\d+[.)]|[-–—_•*+]|Số\b|Hà Nội|TRƯỜNG|UBND)", re.I)
+BO_QUA_SAU_TIEU_DE = re.compile(r"^(Căn cứ|Thực hiện\s+(?:các\s+)?(?:kế hoạch|công văn|quyết định|thông tư|nghị|chỉ thị|văn bản|hướng dẫn|số)|Kính gửi|Phần|Điều|[IVX]+\.|\d+[.)]|[-–—_•*+]|Số\b|Hà Nội|TRƯỜNG|UBND)", re.I)
+RE_CAP_TREN = re.compile(r"^(UBND|SGD|BGD|PGD|TU|HU|QU|BCH|BTG|BCĐ|CĐ|LĐLĐ|ĐTN|HĐND|TW)")
+# Dòng sau trích yếu đã sang phần khác: "PHẦN 1." (quét ra "PHẢN"), "HIỆU TRƯỞNG TRƯỜNG..." của quyết định.
+# So khớp trên chữ đã bỏ dấu để chịu được dấu đọc sai.
+RE_DONG_DUNG_KD = re.compile(r"^(PHAN\s+(\d+|[IVX]+)\b|HIEU TRUONG\b|CHU TICH\b|GIAM DOC\b|TRUONG PHONG\b)", re.I)
 # Câu thân bài dính vào cuối trích yếu ("... năm học 2026-2027 _ Căn cứ Kế hoạch số 302...") → cắt bỏ.
 RE_DUOI_THAN_BAI = re.compile(r"(?:\s*[_–—]+\s*(?:Căn cứ|Thực hiện|Kính gửi|[Cc]ăn cứ|[Tt]hực hiện)|\s+Căn cứ)\b.*$")
 
@@ -52,40 +56,112 @@ def _hop_le_nam_hoc(a: str, b: str) -> str | None:
     return f"{a}-{b}" if int(b) == int(a) + 1 else None
 
 
-def doc(chu: str, ten_goc: str, goi_y: str = "") -> dict:
+# "Số: ñ32/KH-ĐĐ": số viết tay OCR đọc không ra, nhưng ký hiệu in sau dấu "/" vẫn chắc.
+RE_SO_HIEU_MO = re.compile(
+    rf"(?<![\w])[Ss][ốôỐÔoO]\s*[:.]?\s*(\S{{0,6}}?)\s*/\s*([{HOA}][{HOA}a-zđ]{{0,7}}(?:\s*-\s*[{HOA}0-9][{HOA}0-9a-zđ]{{0,14}}){{1,3}})")
+# Câu nhắc tới văn bản khác ("Căn cứ Kế hoạch số 385/KH-UBND ngày 17 tháng 07 năm 2023") không phải của chính văn bản.
+RE_CAU_CAN_CU = re.compile(r"(căn cứ|thực hiện|theo|số\s*\S+\s*/)", re.I)
+
+
+RE_DONG_NGAY_KY = re.compile(r"[A-ZĐ][^\n,]{1,30},\s*ngày\s", re.I)
+
+
+def _phan_dau(chu: str) -> str:
+    """Phần đầu văn bản (quốc hiệu, tên cơ quan, "Số:", "Tân Hòa, ngày..."), dừng ở dòng tên loại văn bản
+    ("KẾ HOẠCH"...) hoặc dòng "Căn cứ" đầu tiên. Số hiệu và ngày ký CHỈ nằm ở đây (NĐ 30/2020).
+    PDF có lớp chữ đôi khi đặt dòng "Số:" / "Tân Hòa, ngày" sau tiêu đề → nhặt thêm các dòng đó."""
+    ra, het = [], False
+    for i, d in enumerate(chu[:4000].splitlines()):
+        d = chuan(d)
+        if not het and i < 14 and not (_loai_cua_dong(d) or re.match(r"^(Căn cứ|Thực hiện|Kính gửi)", d, re.I)):
+            ra.append(d)
+            continue
+        het = True
+        if re.match(r"^S[ốôo]\s*:", d) or (RE_DONG_NGAY_KY.match(d) and not RE_CAU_CAN_CU.search(d)):
+            ra.append(d)
+    return "\n".join(ra)
+
+
+_MA_LOAI = set(LOAI_VAN_BAN.values())
+
+
+def _chuan_ky_hieu(ky: str) -> str:
+    """Bản quét hay nhân đôi chữ cuối mã loại ("QĐĐ-ĐĐ" → "QĐ-ĐĐ")."""
+    dau, _, sau = ky.partition("-")
+    if dau not in _MA_LOAI and len(dau) > 1 and dau[-1] == dau[-2] and dau[:-1] in _MA_LOAI:
+        dau = dau[:-1]
+    return dau + ("-" + sau if sau else "")
+
+
+def _so_hieu_trong(dau: str):
+    """(số, ký hiệu) từ dòng "Số:" ở phần đầu. Số có thể None nếu viết tay đọc không ra."""
+    m = next((m for m in RE_SO_HIEU.finditer(dau) if not RE_NHAC_TOI.search(dau[max(0, m.start() - 15):m.start()])), None)
+    if m:
+        return m.group(1), _chuan_ky_hieu(re.sub(r"\s+", "", m.group(2)))
+    m = next((m for m in RE_SO_HIEU_MO.finditer(dau) if not RE_NHAC_TOI.search(dau[max(0, m.start() - 15):m.start()])), None)
+    if m:
+        so = m.group(1) if m.group(1).isdigit() else None
+        return so, _chuan_ky_hieu(re.sub(r"\s+", "", m.group(2)))
+    return None, None
+
+
+def doc(chu: str, ten_goc: str, goi_y: str = "", goc_trai: str = "") -> dict:
     """Đọc số hiệu, loại, cơ quan, ngày, năm học, tiêu đề từ chữ của văn bản.
+    goc_trai: chữ OCR riêng góc trên bên trái trang 1 (nơi duy nhất ghi "Số: .../KH-ĐĐ") – có thì tin hơn cả trang.
     Tiêu đề lấy theo thứ tự: dòng loại văn bản + trích yếu (NĐ30) → gợi ý của tệp (tiêu đề trang web,
     trang chiếu đầu, tên bảng Excel) → tên tệp gốc."""
     dau = chu[:4000]
+    phan_dau = _phan_dau(chu)
     goc_ten = os.path.splitext(ten_goc)[0]
-    kq = {"so_hieu": None, "loai": None, "co_quan": None, "ngay": None, "nam_hoc": None, "tieu_de": None}
+    kq = {"so_hieu": None, "loai": None, "co_quan": None, "ngay": None, "nam_hoc": None, "tieu_de": None,
+          "so_can_kiem": False}
 
-    m = next((m for m in RE_SO_HIEU.finditer(dau) if not RE_NHAC_TOI.search(dau[max(0, m.start() - 15):m.start()])), None)
-    if m:
-        ky_hieu = re.sub(r"\s+", "", m.group(2))
-        kq["so_hieu"] = f"{m.group(1)}/{ky_hieu}"
+    # Số hiệu: chỉ ở góc trên trái (dòng "Số:"), không bao giờ lấy số của văn bản được nhắc tới trong thân bài.
+    so, ky_hieu = _so_hieu_trong(goc_trai) if goc_trai else (None, None)
+    so_ca_trang, ky_ca_trang = _so_hieu_trong(phan_dau)
+    if not ky_hieu:
+        so, ky_hieu = so_ca_trang, ky_ca_trang
+    elif ky_ca_trang and ky_ca_trang != ky_hieu and bo_dau(ky_ca_trang) == bo_dau(ky_hieu) \
+            and ky_ca_trang.count("Đ") > ky_hieu.count("Đ"):
+        ky_hieu = ky_ca_trang     # OCR hay đọc mất nét ngang của Đ ("KH-ĐD"), hiếm khi thêm nét: lấy bản nhiều Đ hơn
+    m_tep = RE_SO_HIEU_TEN_TEP.match(goc_ten.strip()) or RE_SO_HIEU_TEN_TEP_2.match(goc_ten.strip())
+    so_tep = m_tep.group(1) if m_tep else None
+    if ky_hieu:
+        if so and so_tep and so != so_tep:
+            # Số viết tay: OCR và tên tệp (hệ thống ký số đặt) khác nhau → tin tên tệp, đánh dấu để AI xem ảnh góc
+            kq["so_can_kiem"] = True
+            so = so_tep
+        elif not so:
+            kq["so_can_kiem"] = True
+            so = so_tep
         phan = [p for p in ky_hieu.split("/") if not p.isdigit()][-1].split("-")
         kq["loai"], kq["co_quan"] = phan[0], "-".join(phan[1:]) or None
+        if so:
+            kq["so_hieu"] = f"{so}/{ky_hieu}"
     elif m := RE_SO_HIEU_TEN_TEP.match(goc_ten.strip()):
         kq["so_hieu"] = f"{m.group(1)}/{m.group(2)}-{m.group(3)}"
         kq["loai"], kq["co_quan"] = m.group(2), m.group(3)
     elif m := RE_SO_HIEU_TEN_TEP_2.match(goc_ten.strip()):
         so, loai = m.group(1), m.group(2)
-        cq = re.search(rf"\d{{1,5}}\s*/\s*{loai}\s*-\s*([{HOA}][{HOA}0-9]{{0,14}})", dau)
+        cq = re.search(rf"/\s*{loai}\s*-\s*([{HOA}][{HOA}0-9]{{0,14}})", phan_dau)
+        if not cq:
+            # Văn bản cùng loại được nhắc trong bài thường của chính trường ("Căn cứ Kế hoạch số 302/KH-ĐĐ"),
+            # nhưng bỏ văn bản cấp trên (385/KH-UBND, 11980/KH-SGDĐT...) để không gán nhầm cơ quan.
+            cq = next((c for c in re.finditer(rf"/\s*{loai}\s*-\s*([{HOA}][{HOA}0-9]{{0,14}})", dau)
+                       if not RE_CAP_TREN.match(c.group(1))), None)
         kq["so_hieu"] = f"{so}/{loai}-{cq.group(1)}" if cq else f"{so}/{loai}"
         kq["loai"], kq["co_quan"] = loai, cq.group(1) if cq else None
 
-    m = RE_NGAY.search(dau)
-    if m:
-        d, th, n = int(m.group(1)), int(m.group(2)), int(m.group(3))
-        if 1 <= d <= 31 and 1 <= th <= 12 and 1990 <= n <= 2100:
-            kq["ngay"] = f"{n:04d}-{th:02d}-{d:02d}"
+    # Ngày ký: dòng "Tân Hòa, ngày ... tháng ... năm ..." ở phần đầu; không lấy ngày của văn bản Căn cứ.
+    kq["ngay"] = _ngay(phan_dau) or _ngay(dau, bo_can_cu=True)
 
     tieu_de, loai_doc = _tim_tieu_de(chu)
     if loai_doc == "CÔNG VĂN":
         kq["loai"] = "CV"          # số hiệu công văn ghi tên đơn vị (102/THĐĐ-VP), không ghi loại
     elif loai_doc and not kq["loai"]:
         kq["loai"] = LOAI_VAN_BAN[loai_doc]
+    if tieu_de and loai_doc and loai_doc != "CÔNG VĂN":
+        tieu_de = _uu_tien_ten_tep(tieu_de, loai_doc, goc_ten)
     if not tieu_de and goi_y:
         tieu_de = _cau(chuan(goi_y))
     if not tieu_de:
@@ -105,6 +181,46 @@ def doc(chu: str, ten_goc: str, goi_y: str = "") -> dict:
         n, th = int(kq["ngay"][:4]), int(kq["ngay"][5:7])
         kq["nam_hoc"] = f"{n}-{n + 1}" if th >= 8 else f"{n - 1}-{n}"   # năm học bắt đầu tháng 8, 9
     return kq
+
+
+def _ngay(chu: str, bo_can_cu: bool = False) -> str | None:
+    for m in RE_NGAY.finditer(chu):
+        if bo_can_cu:
+            dong = chu[:m.start()].rsplit("\n", 1)[-1]
+            truoc = (chu[max(0, m.start() - 200):m.start()].rsplit(".", 1)[-1] + " " + dong)
+            if RE_CAU_CAN_CU.search(truoc):
+                continue
+        d, th, n = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if 1 <= d <= 31 and 1 <= th <= 12 and 1990 <= n <= 2100:
+            return f"{n:04d}-{th:02d}-{d:02d}"
+    return None
+
+
+def _loai_cua_dong(d: str) -> str | None:
+    """Tên loại văn bản ở đầu một dòng viết HOA, nhận cả bản quét đọc sai dấu hoặc dính chữ
+    ("KẺ HOẠCH", "KÉ HOẠCH", "_—__ BÁOCÁO." → KẾ HOẠCH / BÁO CÁO)."""
+    return _tach_loai(d)[0]
+
+
+def _tach_loai(d: str) -> tuple[str | None, str]:
+    """(loại văn bản, phần còn lại của dòng sau tên loại)."""
+    if not d or d.upper() != d:
+        return None, ""
+    d2 = re.sub(r"^[\W_]+", "", d)
+    if bo_dau(d2) == d2.lower():
+        # Dòng không có dấu ("THONG BAO") là chữ gõ không dấu, không phải bản quét đọc sai dấu → không coi là tên loại.
+        return None, ""
+    gon = re.sub(r"\s+", "", bo_dau(d2).upper())
+    for l in _LOAI_SAP:
+        lg = bo_dau(l).upper().replace(" ", "")
+        if gon.startswith(lg) and (len(gon) == len(lg) or not gon[len(lg)].isalpha()):
+            dem, i = 0, 0                      # cắt đúng số chữ cái của tên loại trong dòng gốc
+            while i < len(d2) and dem < len(lg):
+                if not d2[i].isspace():
+                    dem += 1
+                i += 1
+            return l, d2[i:]
+    return None, ""
 
 
 def _la_hoa(d: str) -> bool:
@@ -128,14 +244,14 @@ def _tim_tieu_de(chu: str) -> tuple[str | None, str | None]:
         m = re.match(r"^V/v[:.]?\s*(.+)", d)
         if m:
             return "Công văn V/v " + m.group(1).strip(), "CÔNG VĂN"
-        hoa = d.upper() == d
-        loai = next((l for l in _LOAI_SAP if d.upper().startswith(l) and (hoa or d == l)), None)
-        if not loai or not hoa:
+        loai, con_lai = _tach_loai(d)
+        if not loai:
             continue
-        phan_sau_loai = d[len(loai):].strip(" :.-–")
+        phan_sau_loai = con_lai.strip(" :.-–")
         tiep = []
         for d2 in dong[i + 1:i + 4]:
-            if not d2 or BO_QUA_SAU_TIEU_DE.match(d2) or d2.startswith("(") or len(d2) > 200:
+            if (not d2 or BO_QUA_SAU_TIEU_DE.match(d2) or RE_DONG_DUNG_KD.match(bo_dau(d2))
+                    or d2.startswith("(") or len(d2) > 200):
                 break
             # Trích yếu viết HOA thì chỉ nối các dòng HOA tiếp theo; gặp dòng chữ thường là đã sang thân bài.
             if tiep and _la_hoa(tiep[0]) and not _la_hoa(d2):
@@ -153,6 +269,27 @@ def _tim_tieu_de(chu: str) -> tuple[str | None, str | None]:
         trich_yeu = trich_yeu[:1].lower() + trich_yeu[1:]
         return f"{_cau(loai)} {trich_yeu}", loai
     return None, None
+
+
+def _uu_tien_ten_tep(tieu_de: str, loai_doc: str, goc_ten: str) -> str:
+    """Bản quét: trích yếu OCR hay sai chữ ("xây dự ng „ THƯỚGG học xanh"). Nếu tên tệp do người/hệ thống ký số gõ
+    có dấu tiếng Việt và cùng nội dung (≥ 70% từ trùng khi bỏ dấu) thì lấy tên tệp làm trích yếu cho đúng chính tả."""
+    from difflib import SequenceMatcher
+    ten = _tieu_de_tu_ten_tep(goc_ten)
+    if not ten or bo_dau(ten) == ten.lower():          # tên tệp không dấu (Ke-hoach-...) thì không dùng
+        return tieu_de
+    tu_loai = bo_dau(loai_doc).split()
+    tu_ten = bo_dau(ten).split()
+    if tu_ten[:len(tu_loai)] == tu_loai:               # "Kế hoạch tổ chức..." → bỏ chữ loại ở đầu
+        ten = " ".join(ten.split()[len(tu_loai):])
+        tu_ten = tu_ten[len(tu_loai):]
+    tu_ocr = bo_dau(tieu_de).split()[len(tu_loai):]
+    if len(tu_ten) < 4 or SequenceMatcher(None, tu_ocr, tu_ten).ratio() < 0.7:
+        return tieu_de
+    # OCR đọc đúng từng chữ (có dấu) thì giữ OCR: còn nguyên dấu câu, ngoặc kép mà tên tệp không có.
+    if set(re.findall(r"\w+", tieu_de.lower())) <= set(re.findall(r"\w+", f"{loai_doc} {ten}".lower())):
+        return tieu_de
+    return f"{_cau(loai_doc)} {ten[:1].lower() + ten[1:]}"
 
 
 def _tieu_de_tu_ten_tep(goc_ten: str) -> str:

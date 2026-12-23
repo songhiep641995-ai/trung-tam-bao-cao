@@ -6,7 +6,7 @@ import os
 import shutil
 import traceback
 
-from . import chia_doan, csdl, dat_ten, lay_chu, ocr
+from . import ai, chia_doan, csdl, dat_ten, lay_chu, ocr
 
 
 def _cho_trong(thu_muc_tuong_doi: str, ten_luu: str, duoi: str, bo_qua: str | None = None) -> str:
@@ -30,6 +30,32 @@ def _chuyen(h, thong_tin: dict) -> tuple[str, str, str]:
     return hien_thi, ten_luu_that, moi
 
 
+def _doc_goc(p: str, duoi: str) -> tuple[str, bytes | None]:
+    try:
+        return ocr.doc_goc_trai(p, duoi)
+    except Exception:
+        traceback.print_exc()
+        return "", None
+
+
+def _ai_doc_so_hieu(thong_tin: dict, anh_goc: bytes, ten_goc: str) -> None:
+    """Số hiệu viết tay mà OCR đọc không ra (hoặc khác tên tệp): nhờ AI nhìn ảnh góc số hiệu.
+    Chỉ chạy khi đã bật Claude; tốn khoảng 0,0002 USD một lần. AI trả sai dạng thì giữ số đang có."""
+    if not ai.dung_claude() or not thong_tin.get("so_hieu") and not thong_tin.get("loai"):
+        return
+    try:
+        so = ai.doc_so_hieu_trong_anh(anh_goc)
+    except Exception as e:
+        print(f"[so-hieu] AI không đọc được số hiệu của {ten_goc!r}: {type(e).__name__}", flush=True)
+        return
+    if not so:
+        return
+    cu = thong_tin.get("so_hieu") or ""
+    ky_hieu = cu.split("/", 1)[1] if "/" in cu else "-".join(x for x in (thong_tin.get("loai"), thong_tin.get("co_quan")) if x)
+    thong_tin["so_hieu"] = f"{so}/{ky_hieu}" if ky_hieu else so
+    print(f"[so-hieu] {ten_goc!r}: AI đọc số viết tay = {so} (trước: {cu or 'chưa có'})", flush=True)
+
+
 def nap_mot(ho_so_id: int):
     h = csdl.lay(ho_so_id)
     csdl.cap_nhat(ho_so_id, trang_thai="dang_nap", loi=None)
@@ -37,19 +63,34 @@ def nap_mot(ho_so_id: int):
     try:
         kq = lay_chu.lay(csdl.duong_dan_that(h["duong_dan"]), h["duoi"])
         da_ocr = False
+        goc_trai, anh_goc = "", None
         if kq.can_ocr and ocr.co_ocr():
             khau = "đọc ảnh (OCR)"
             p = csdl.duong_dan_that(h["duong_dan"])
             da_ocr = True
             try:
+                tk = {}
                 if h["duoi"] == ".pdf":
-                    them = ocr.doc_pdf(p, {so for so, _ in kq.trang})
+                    trang_co_chu = {so for so, _ in kq.trang}
+                    if 1 not in trang_co_chu:
+                        goc_trai, anh_goc = _doc_goc(p, h["duoi"])
+                    them = ocr.doc_pdf(p, trang_co_chu, ho_so_id, tk)
                     kq.trang = sorted(kq.trang + them, key=lambda x: x[0] or 0)
                 else:
-                    kq.trang = ocr.doc_anh(p)
+                    goc_trai, anh_goc = _doc_goc(p, h["duoi"])
+                    kq.trang = ocr.doc_anh(p, ho_so_id, tk)
                     kq.so_trang = 1
-                kq.ghi_chu = ("Chữ đọc từ ảnh bằng OCR, có thể sai vài chữ." if len(kq.chu) >= 30
-                              else "Đã thử đọc ảnh bằng OCR nhưng gần như không thấy chữ.")
+                if 1 in tk.get("trang_ai", ()):
+                    goc_trai = ""        # AI đã chép trang 1 (cả dòng "Số:") – tin bản AI hơn Tesseract đọc góc
+                if len(kq.chu) < 30:
+                    kq.ghi_chu = "Đã thử đọc ảnh bằng OCR nhưng gần như không thấy chữ."
+                elif tk.get("trang_ai") and not tk.get("trang_tess"):
+                    kq.ghi_chu = f"Chữ đọc từ ảnh bằng AI ({ai.mo_ta_nao()})."
+                elif tk.get("trang_ai"):
+                    kq.ghi_chu = (f"Chữ đọc từ ảnh: {len(tk['trang_ai'])} trang bằng AI, {len(tk['trang_tess'])} trang bằng "
+                                  "OCR (có thể sai vài chữ).")
+                else:
+                    kq.ghi_chu = "Chữ đọc từ ảnh bằng OCR, có thể sai vài chữ."
             except Exception as e:   # ảnh hỏng, định dạng lạ: vẫn giữ bản gốc trong kho, chỉ không có chữ
                 traceback.print_exc()
                 kq.ghi_chu = f"Không đọc được chữ trong ảnh ({type(e).__name__}). Bản gốc vẫn lưu, tìm theo tên tệp."
@@ -57,7 +98,9 @@ def nap_mot(ho_so_id: int):
         if h["da_sua_tay"]:
             thong_tin = {k: h[k] for k in ("so_hieu", "loai", "co_quan", "ngay", "nam_hoc", "tieu_de")}
         else:
-            thong_tin = dat_ten.doc(kq.chu, h["ten_goc"], kq.goi_y_tieu_de)
+            thong_tin = dat_ten.doc(kq.chu, h["ten_goc"], kq.goi_y_tieu_de, goc_trai)
+            if thong_tin.pop("so_can_kiem", False) and anh_goc:
+                _ai_doc_so_hieu(thong_tin, anh_goc, h["ten_goc"])
         hien_thi, ten_luu, duong_dan = _chuyen(h, thong_tin)
         khau = "ghi chỉ mục"
         doan = chia_doan.chia(kq.trang)

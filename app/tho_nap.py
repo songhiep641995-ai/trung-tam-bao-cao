@@ -25,6 +25,7 @@ def vong_lap():
 
 def khoi_dong():
     csdl.khoi_tao()
+    ocr.khoi_dong_bo_chu()          # tải bộ chữ Tesseract tốt nhất một lần (chạy nền)
     csdl.dat_lai_dang_nap()
     threading.Thread(target=vong_lap, daemon=True, name="tho-nap").start()
 
