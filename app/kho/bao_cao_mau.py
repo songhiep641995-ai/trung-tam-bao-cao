@@ -764,6 +764,8 @@ def xoa(mau_id: int) -> None:
     m = lay(mau_id)
     if not m:
         return
+    from . import dien_mau
+    dien_mau.xoa_cua_mau(mau_id)
     with csdl.ket_noi() as c:
         c.execute("DELETE FROM o_mau WHERE mau_id=?", (mau_id,))
         c.execute("DELETE FROM mau_bao_cao WHERE id=?", (mau_id,))

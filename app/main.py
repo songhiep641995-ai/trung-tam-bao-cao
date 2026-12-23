@@ -23,7 +23,7 @@ from datetime import datetime, timezone, timedelta
 from urllib.parse import quote
 
 from fastapi import FastAPI, Form, Request, UploadFile, File, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
@@ -37,7 +37,7 @@ from .kho import hoi as kho_hoi
 from .kho import so_lieu as kho_so_lieu, dong_bo_drive
 from .kho import du_lieu_truong as dlt, hoi_du_lieu, hoi_sql, ai as kho_ai
 from .kho import ocr as kho_ocr, tu_dien_ocr
-from .kho import web_truong, ghep_anh, doc_hieu, bao_cao_mau
+from .kho import web_truong, ghep_anh, doc_hieu, bao_cao_mau, dien_mau
 from .kho import lay_chu as kho_lay_chu
 
 THU_MUC = os.path.dirname(__file__)
@@ -90,6 +90,7 @@ def _bat_dau():
     web_truong.khoi_tao()
     ghep_anh.khoi_tao()
     bao_cao_mau.khoi_tao()
+    dien_mau.khoi_tao()
     doc_hieu.khoi_dong()            # chỉ đọc khi quản trị đã bật (sau khi xem báo giá)
     if os.environ.get("TAT_THO_NAP") != "1":
         tho_nap.khoi_dong()
@@ -923,7 +924,7 @@ def _nam_hoc_chon():
 def mau_bao_cao_ds(request: Request, bao: str = "", loi: str = ""):
     yeu_cau(request, "bao_cao_mau")
     return trang(request, "mau_bao_cao.html", ds=bao_cao_mau.danh_sach(), tq=bao_cao_mau.tong_quan(),
-                 NGUON=bao_cao_mau.NGUON, bao=bao[:300] or None, loi=loi[:300] or None)
+                 NGUON=bao_cao_mau.NGUON, dem_ky=dien_mau.dem_ky(), bao=bao[:300] or None, loi=loi[:300] or None)
 
 
 @app.get("/mau-bao-cao/moi", response_class=HTMLResponse)
@@ -995,7 +996,9 @@ def mau_bao_cao_xem(request: Request, mau_id: int, loc: str = "can_xem", bao: st
     cac_nam, _ = _nam_hoc_chon()
     return trang(request, "cong_thuc.html", m=m, ds=ds, tk=bao_cao_mau.tong_ket(bao_cao_mau.cac_o(mau_id)), loc=loc,
                  NGUON=bao_cao_mau.NGUON, ten_ky=bao_cao_mau.ten_ky(m), cac_nam=cac_nam, bao=bao[:300] or None,
-                 loi=loi[:300] or None, co_dl=(m["nam_hoc"] or "") in dlt.cac_nam_hoc())
+                 loi=loi[:300] or None, co_dl=(m["nam_hoc"] or "") in dlt.cac_nam_hoc(),
+                 cac_ky=[{**k, "ten_ky": bao_cao_mau.ten_ky(dien_mau.ky_cua(k, m))} for k in dien_mau.cac_ky(mau_id)],
+                 hom_nay=bao_cao_mau.hom_nay())
 
 
 @app.get("/mau-bao-cao/{mau_id}/trang-thai")
@@ -1070,6 +1073,98 @@ def mau_bao_cao_viec(request: Request, mau_id: int, viec: str = Form(...)):
         return _quay_ve(f"/mau-bao-cao/{mau_id}", loi=str(e))
     kho_db.ghi_thao_tac(toi, "mau_bao_cao", None, f"mẫu #{mau_id}: {viec}")
     return _quay_ve(f"/mau-bao-cao/{mau_id}", bao=bao)
+
+
+# ---------- GĐ14: làm báo cáo một kỳ từ mẫu đã duyệt ----------
+
+@app.post("/mau-bao-cao/{mau_id}/lam")
+def mau_bao_cao_lam(request: Request, mau_id: int, nam_hoc: str = Form(""), ky_tu: str = Form(""), ky_den: str = Form("")):
+    toi = yeu_cau(request, "bao_cao_mau")
+    _can_mau(mau_id)
+    try:
+        bc_id = dien_mau.tao_ky(mau_id, nam_hoc.strip(), ky_tu.strip(), ky_den.strip(), toi["ho_ten"])
+    except ValueError as e:
+        return _quay_ve(f"/mau-bao-cao/{mau_id}", loi=str(e))
+    kho_db.ghi_thao_tac(toi, "mau_bao_cao", None, f"mẫu #{mau_id}: làm báo cáo kỳ {nam_hoc} {ky_tu}–{ky_den} (#{bc_id})")
+    return RedirectResponse(f"/bao-cao-ky/{bc_id}", status_code=303)
+
+
+def _can_bc(bc_id: int) -> tuple[dict, dict]:
+    bc = dien_mau.lay(bc_id)
+    m = bao_cao_mau.lay(bc["mau_id"]) if bc else None
+    if not bc or not m:
+        raise HTTPException(404, "Không thấy báo cáo")
+    return bc, m
+
+
+@app.get("/bao-cao-ky/{bc_id}", response_class=HTMLResponse)
+def bao_cao_ky_xem(request: Request, bc_id: int, bao: str = "", loi: str = ""):
+    yeu_cau(request, "bao_cao_mau")
+    bc, m = _can_bc(bc_id)
+    ds = dien_mau.cac_o(bc_id)
+    return trang(request, "ban_nhap.html", bc=bc, m=m, ds=ds, kt=dien_mau.kiem_tra(ds), NGUON=bao_cao_mau.NGUON,
+                 ten_ky=bao_cao_mau.ten_ky(dien_mau.ky_cua(bc, m)), xem=dien_mau.xem_truoc(bc_id, ds),
+                 bao=bao[:300] or None, loi=loi[:300] or None)
+
+
+@app.get("/bao-cao-ky/{bc_id}/trang-thai")
+def bao_cao_ky_tt(request: Request, bc_id: int):
+    yeu_cau(request, "bao_cao_mau")
+    bc, _ = _can_bc(bc_id)
+    return JSONResponse({"trang_thai": bc["trang_thai"], "buoc": bc["buoc"]})
+
+
+@app.get("/bao-cao-ky/{bc_id}/tep")
+def bao_cao_ky_tep(request: Request, bc_id: int):
+    yeu_cau(request, "bao_cao_mau")
+    _can_bc(bc_id)
+    ten, du_lieu = dien_mau.tao_tep(bc_id)
+    kieu = ("application/vnd.openxmlformats-officedocument.wordprocessingml.document" if ten.endswith(".docx") else
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    return Response(du_lieu, media_type=kieu,
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(ten)}"})
+
+
+@app.post("/bao-cao-ky/{bc_id}/o/{o_id}")
+def bao_cao_ky_o(request: Request, bc_id: int, o_id: int, gia_tri: str = Form("")):
+    toi = yeu_cau(request, "bao_cao_mau")
+    _can_bc(bc_id)
+    try:
+        bao = dien_mau.sua_o(bc_id, o_id, gia_tri, toi["ho_ten"])
+    except ValueError as e:
+        return _quay_ve(f"/bao-cao-ky/{bc_id}", loi=str(e))
+    kho_db.ghi_thao_tac(toi, "mau_bao_cao", None, f"báo cáo #{bc_id} ô {o_id}: {gia_tri}"[:200])
+    return _quay_ve(f"/bao-cao-ky/{bc_id}", bao=bao)
+
+
+@app.post("/bao-cao-ky/{bc_id}/viec")
+def bao_cao_ky_viec(request: Request, bc_id: int, viec: str = Form(...)):
+    """viec: lay_lai | viet_lai | luu_kho | xoa."""
+    toi = yeu_cau(request, "bao_cao_mau")
+    bc, m = _can_bc(bc_id)
+    try:
+        if viec == "lay_lai":
+            if bc["trang_thai"] == "da_luu":
+                raise ValueError("Báo cáo đã lưu vào kho, không sửa được nữa.")
+            bao = dien_mau.lay_so(bc_id)
+        elif viec == "viet_lai":
+            if not kho_ai.co_ai():
+                raise ValueError("Chưa bật AI: quản trị dán khóa ở trang Cài đặt AI.")
+            bao = dien_mau.viet_lai(bc_id)
+        elif viec == "luu_kho":
+            bao = dien_mau.luu_kho(bc_id, toi)
+        elif viec == "xoa":
+            if bc["trang_thai"] == "da_luu":
+                yeu_cau(request, "quan_ly_tai_khoan")
+            dien_mau.xoa(bc_id)
+            kho_db.ghi_thao_tac(toi, "mau_bao_cao", None, f"xóa báo cáo #{bc_id} của mẫu #{m['id']}")
+            return _quay_ve(f"/mau-bao-cao/{m['id']}", bao="Đã xóa bản nháp.")
+        else:
+            raise ValueError("Việc không hợp lệ.")
+    except ValueError as e:
+        return _quay_ve(f"/bao-cao-ky/{bc_id}", loi=str(e))
+    kho_db.ghi_thao_tac(toi, "mau_bao_cao", bc.get("ho_so_id"), f"báo cáo #{bc_id}: {viec}")
+    return _quay_ve(f"/bao-cao-ky/{bc_id}", bao=bao)
 
 
 # ---------- GĐ9: cập nhật từ Google Drive (BGH, quản trị) ----------
