@@ -32,11 +32,12 @@ def kho(tmp_path, monkeypatch):
     def goi(loi_nhac, phu=None, toi_da=None):
         dem["goi"] += 1
         ham = next(h for d, h in (("TÁCH TIÊU CHÍ", may._tach_y), ("KẾ HOẠCH TÌM", may._tim_mc), ("XÉT MINH CHỨNG", may._xet_mc),
-                                  ("VIẾT HIỆN TRẠNG", may._viet_ht), ("ĐỌC LẠI BÁO CÁO", may._doc_lai)) if d in loi_nhac)
+                                  ("VIẾT HIỆN TRẠNG", may._viet_ht), ("ĐỌC LẠI BÁO CÁO", may._doc_lai),
+                                  ("ĐỐI CHIẾU TỪNG CÂU", may._doi_chieu), ("SO SỐ GIỮA CÁC Ý", may._so_so)) if d in loi_nhac)
         y = ham(loi_nhac)
         if dem["sua"]:
             y = dem["sua"](ham.__name__, y)
-        return json.dumps({"y": y}, ensure_ascii=False), {"nguon": "claude", "mo_hinh": "gia", "token_vao": 5000, "token_ra": 500}
+        return json.dumps({gemma_gia.KHOA_TRA.get(ham.__name__, "y"): y}, ensure_ascii=False), {"nguon": "claude", "mo_hinh": "gia", "token_vao": 5000, "token_ra": 500}
     monkeypatch.setattr(ai, "goi", goi)
     from app.kho import tu_danh_gia as t
     t.them_thong_tu("TT mẫu", (tmp_path / "tt.docx").read_bytes(), "Người thử")
@@ -149,16 +150,16 @@ def test_doc_lai_chi_lam_chat_hon(kho):
     """Viết xong AI đọc lại: chỉ hạ mức, bỏ minh chứng hoặc viết lại; ý người đã quyết chỉ nhắc; trả lại được bản trước."""
     t, lam = kho["t"], _lam(kho)
     t.sua_muc_do(lam, _y(kho, lam, "2.3")["id"], "mot_phan", "người ghi")
-    truoc = _y(kho, lam, "1.1")
-    kho["dem"]["sua"] = lambda h, y: y + [{"id": 2, "ly_do": "thử nâng", "muc_do": "co", "bo": [], "thieu": "", "viet_lai": False},
-                                          {"id": 99, "ly_do": "ý không có", "muc_do": "chua"}] if h == "_doc_lai" else y
+    truoc, thieu_12 = _y(kho, lam, "1.1"), _y(kho, lam, "1.2")["thieu"]
+    kho["dem"]["sua"] = lambda h, y: [{**x, "muc_do": "co", "ly_do": "thử nâng"} if x["id"] == 2 else x for x in y] \
+        + [{"id": 99, "ly_do": "ý không có", "muc_do": "chua"}] if h == "_doc_lai" else y
     t.viet(lam, chay_nen=False)
     ds = t.ket_qua(lam)
     dl = t.xem_doc_lai(t.lay(lam), ds)
     y1 = _y(kho, lam, "1.1")
     assert t.dem(ds)["co"] == 0 or y1["muc_do"] != "co"
     assert "định mức" in y1["thieu"] and y1["can_cu"] == truoc["can_cu"]
-    assert _y(kho, lam, "1.2")["muc_do"] == "mot_phan"                 # AI không được nâng mức
+    assert _y(kho, lam, "1.2")["muc_do"] == "mot_phan" and _y(kho, lam, "1.2")["thieu"] == thieu_12   # AI không được nâng mức
     assert [x["y"]["ma"] for x in dl["nhac"]] == ["2.3"] and _y(kho, lam, "2.3")["thieu"] == "người ghi"
     assert _y(kho, lam, "1.9")["muc_do"] == "mot_phan" and all(x["tra_duoc"] for x in dl["sua"]) and not dl["cu"]
     t.tra_lai(lam, y1["id"])
@@ -170,6 +171,38 @@ def test_doc_lai_chi_lam_chat_hon(kho):
     t.tim_lai(lam, chay_nen=False)
     t.viet(lam, chay_nen=False)
     assert t.lay(lam)["trang_thai"] == "da_viet" and "chưa đọc lại được" in t.lay(lam)["loi"] and _y(kho, lam, "1.1")["van"]
+
+
+@tc("BM3")
+def test_cau_bia_bi_bo(kho):
+    """Lỗi đo được 23/12 với AI thật: viết lại thì thêm "Kế hoạch ... đặt mục tiêu" không có trong minh chứng."""
+    t, lam = kho["t"], _lam(kho)
+    bia = " Kế hoạch năm học do AI tự thêm mục tiêu mới (MC.2.2.03)."
+
+    def sua(h, y):
+        if h == "_viet_ht":
+            return [{**x, "van": x["van"] + bia} for x in y]
+        return [{**x, "kq": "cat", "sua": "Câu AI viết mới hẳn chứ không cắt (MC.2.2.03)."} if x["id"] == "1.1" else x for x in y] if h == "_doi_chieu" else y
+    kho["dem"]["sua"] = sua
+    t.viet(lam, chay_nen=False)
+    ds = t.ket_qua(lam)
+    dl = t.xem_doc_lai(t.lay(lam), ds)
+    assert not any("tự thêm" in y["van"] or "mới hẳn" in y["van"] for y in ds) and len(dl["bo_cau"]) >= 9
+    t.viet(lam, _y(kho, lam, "1.2")["id"], chay_nen=False)              # viết riêng một ý: báo ngay ở ý đó
+    y = _y(kho, lam, "1.2")
+    assert "tự thêm" not in y["van"] and "đã bỏ phần không có" in y["canh_bao"]
+    t._ghi_kq(lam, y["id"], van="Trường có đủ giáo viên các môn phần thừa (MC.2.2.01)." + bia, canh_bao=None)
+    kho["dem"]["sua"] = None
+    t.doc_lai(lam, chay_nen=False)                                     # báo cáo viết từ trước cũng được đối chiếu
+    assert _y(kho, lam, "1.2")["van"] == "Trường có đủ giáo viên các môn (MC.2.2.01)."
+    assert t._chi_cat("Trường có 42 giáo viên", "Trường hiện có 42 giáo viên giỏi") and not t._chi_cat("Trường có đủ 42 giáo viên", "Trường có 42 giáo viên")
+    assert t.tach_cau("Sở GD TP. Hồ Chí Minh mở lớp (MC.2.2.01). Kế hoạch 5 nêu rõ (MC.2.2.02).")[1].startswith("Kế hoạch")
+    t._ghi_kq(lam, y["id"], van="Trường có đủ giáo viên các môn (MC.2.2.01)." + bia)
+    kho["dem"]["sua"] = lambda h, y: 1 / 0 if h == "_doc_lai" else y     # đọc lại hỏng: câu đã bỏ vẫn hiện ra cho người xem
+    t.doc_lai(lam, chay_nen=False)
+    assert t.lay(lam)["loi"] and "tự thêm" in t.xem_doc_lai(t.lay(lam), t.ket_qua(lam))["bo_cau"][0]["cau"]
+    lech = {"mo_ta": "x", "dung": 0, "chon": [{"gia_tri": "04", "nguon": "a", "mc": ["MC.2.2.01"]}]}
+    assert t.soat_van("Có 04 thạc sĩ (MC.2.2.01).", [], "2026-2027", lech) is None
 
 
 @tc("BM3")
