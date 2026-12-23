@@ -1,0 +1,56 @@
+{% extends "nen.html" %}{% block tieu_de %}Soát trước khi nộp{% endblock %}
+{% block noi_dung %}
+<p><a href="{{ '/soat-truoc-khi-nop/' ~ bo.id if bo and bo.lan else '/soat-truoc-khi-nop' if bo else '/tu-danh-gia' }}">← {{ "Kết quả soát" if bo and bo.lan else "Soát trước khi nộp" if bo else "Báo cáo tự đánh giá" }}</a></p>
+<div class="dau-trang"><div><h1>{{ "Thay tệp và soát lại" if bo and bo.lan else "Soát trước khi nộp" }}</h1>
+<p class="mo">{% if bo %}{{ bo.ten }}, năm học {{ bo.nam_hoc }}. {% if bo.lan %}Web chỉ đọc lại tệp mới. Chỗ đã bỏ qua không báo lại.{% endif %}{% else %}Chọn bộ hồ sơ sắp nộp. Web đọc chéo các tệp và chỉ ra chỗ cần sửa.{% endif %}</p></div></div>
+{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}<p class="loi" id="loi" {% if not loi %}hidden{% endif %}>{{ loi or "" }}</p>
+{% if ds %}<div class="cuon" style="margin-bottom:18px"><table class="bang"><tr><th>Bộ đã soát</th><th>Còn lại</th><th style="width:150px">Soát lúc</th></tr>
+{% for b in ds %}<tr><td><a href="/soat-truoc-khi-nop/{{ b.id }}"><b>{{ b.ten }}</b></a> <span class="mo">{{ b.nam_hoc }}</span></td>
+<td>{% if b.trang_thai == "ban" %}<span class="tt tim">Đang soát</span>{% elif not b.lan %}<span class="tt xam">Chưa soát</span>{% else %}{% if b.dem.sua %}<span class="tt do">{{ b.dem.sua }} phải sửa</span> {% endif %}{% if b.dem.xem %}<span class="tt cam">{{ b.dem.xem }} nên xem</span> {% endif %}{% if b.dem.goi_y %}<span class="tt xam">{{ b.dem.goi_y }} gợi ý</span>{% endif %}{% if not b.dem %}<span class="tt xanh">✓ Không còn chỗ nào</span>{% endif %}{% endif %}</td>
+<td class="mo">{{ b.soat_luc|gio if b.soat_luc else "—" }}</td></tr>{% endfor %}</table></div>
+<h2>Soát bộ mới</h2>{% endif %}
+{% macro phan(vai, so, tieu_de, phu) %}
+<div class="hop" {% if vai == "nop" %}style="margin-top:0"{% endif %}><b>{{ so }}. {{ tieu_de }}</b>{% if phu %} <span class="mo">· {{ phu }}</span>{% endif %}
+  <div id="ds-{{ vai }}">
+  {% set cu = tep|selectattr("vai", "equalto", vai)|list %}
+  {% if vai == "nop" %}{% for t in cu %}<div class="soat-tep"><b>{{ t.ten }}{% if t.ghi_chu %}<span class="dong-nho cam">{{ t.ghi_chu }}</span>{% endif %}</b>
+    <button type="button" class="nut-nho2 vien" data-thay="{{ t.id }}" data-ten="{{ t.ten }}">Thay tệp</button>
+    <form method="post" action="/soat-truoc-khi-nop/{{ bo.id }}/viec"><input type="hidden" name="viec" value="bo_tep"><input type="hidden" name="tep_id" value="{{ t.id }}"><button class="nut-nho2 vien" onclick="return confirm('Bỏ tệp này khỏi bộ?')">Bỏ</button></form></div>{% endfor %}
+  {% elif cu %}<details class="soat-cu"><summary>{{ cu|length }} tệp đang có</summary>{% for muc, cac in cu|groupby("muc") %}<p class="soat-muc">{{ muc or "Ngoài thư mục" }}</p>{% for t in cac %}<div class="soat-tep"><b>{{ t.ten }}{% if t.ghi_chu %}<span class="dong-nho cam">{{ t.ghi_chu }}</span>{% endif %}</b>
+    <button type="button" class="nut-nho2 vien" data-thay="{{ t.id }}" data-ten="{{ t.ten }}">Thay tệp</button>
+    <form method="post" action="/soat-truoc-khi-nop/{{ bo.id }}/viec"><input type="hidden" name="viec" value="bo_tep"><input type="hidden" name="tep_id" value="{{ t.id }}"><button class="nut-nho2 vien" onclick="return confirm('Bỏ tệp này khỏi bộ?')">Bỏ</button></form></div>{% endfor %}{% endfor %}</details>{% endif %}
+  </div>
+  <div id="moi-{{ vai }}"></div>
+  <div class="hang-nut">{% if vai == "mc" %}<label class="nut-nho2 vien soat-nut">Tải cả thư mục<input type="file" id="o-thu-muc" webkitdirectory multiple></label>{% endif %}
+    <label class="nut-nho2 vien soat-nut">Tải tệp lên<input type="file" id="o-{{ vai }}" multiple></label>
+    {% if ho_so %}<select id="kho-{{ vai }}" class="soat-kho" aria-label="Chọn từ kho"><option value="">Chọn từ kho…</option>{% for h in ho_so %}<option value="{{ h.id }}">{{ (h.ten_hien_thi or h.ten_goc)[:100] }}</option>{% endfor %}</select>{% endif %}</div></div>
+{% endmacro %}
+<div class="hai-ben-bc" id="soat" data-bo="{{ bo.id if bo else '' }}" data-co-nop="{{ tep|selectattr('vai', 'equalto', 'nop')|list|length }}" data-dong="{{ dong }}">
+<div>
+  {% if not bo %}<div class="hop soat-dau" style="margin-top:0"><label>Tên bộ hồ sơ<input id="ten-bo" maxlength="120" placeholder="vd: Trường học xanh"></label>
+    <label>Năm học<select id="nam-hoc">{% for n in cac_nam %}<option {% if n == nam_hien %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label></div><div style="height:16px"></div>{% endif %}
+  {{ phan("nop", 1, "Văn bản sẽ nộp", "") }}
+  {{ phan("mc", 2, "Minh chứng kèm theo", "không bắt buộc") }}
+  <div class="hop soat-xem" id="can-xem" hidden><b>Xem trước khi gửi</b><div id="can-xem-ds"></div>
+    <label class="dong"><input type="checkbox" id="da-xem"> <span>Đã xem. Các tệp trên không có tên học sinh.</span></label></div>
+  <p class="mo" id="tien-do" role="status"></p>
+  <div class="nut"><a class="nut-vien" href="{{ '/soat-truoc-khi-nop/' ~ bo.id if bo and bo.lan else '/soat-truoc-khi-nop' }}">Hủy</a><button type="button" class="chinh" id="nut-soat">{{ "Soát lại →" if bo and bo.lan else "Bắt đầu soát →" }}</button></div>
+</div>
+<div><div class="hop" style="margin-top:0"><b>Web sẽ soát</b>
+  <p class="soat-ai"><span class="nhan-soat may">Chương trình</span> <b>0 đồng</b></p>
+  <ul><li>Chỗ mẫu chưa điền</li><li>So số liệu với Dữ liệu trường</li><li>Ảnh trùng</li><li>Minh chứng của năm học cũ</li><li>Tên học sinh chưa che</li></ul>
+  <p class="soat-ai"><span class="nhan-soat ai">AI đọc</span> <b>khoảng {{ dong }} đ mỗi văn bản</b></p>
+  <ul><li>Số, ngày lệch giữa các văn bản</li><li>Câu viết rộng hơn minh chứng</li><li>Tồn tại có trong biên bản mà báo cáo bỏ sót</li></ul>
+  <label class="dong"><input type="checkbox" id="dung-ai" {% if co_ai and (not bo or bo.dung_ai) %}checked{% endif %} {% if not co_ai %}disabled{% endif %}> <span>Dùng AI{% if not co_ai %} <span class="mo">(chưa bật ở Cài đặt AI)</span>{% endif %}</span></label>
+  <p class="mo" id="uoc" style="font-size:13px;margin:4px 0 0"></p>
+  <div id="bang-ma" style="font-size:13px;margin-top:12px"></div></div>
+{% if bo %}<form method="post" action="/soat-truoc-khi-nop/{{ bo.id }}/viec" style="text-align:center"><input type="hidden" name="viec" value="xoa"><button class="phu nut-nho2" onclick="return confirm('Xóa bộ này cùng mọi tệp đã tải lên? Hồ sơ trong kho không bị xóa.')">Xóa bộ này</button></form>{% endif %}
+</div></div>
+<input type="file" id="o-thay" hidden aria-label="Tệp thay">
+<script type="application/json" id="can-bo">{{ can_bo|tojson }}</script>
+<script src="/static/che-ten/loi.js?v=2"></script>
+<script src="/static/che-ten/bang-ma.js?v=3"></script>
+<script src="/static/che-ten/thu-vien/jszip.min.js"></script>
+<script src="/static/che-ten/che-tep.js?v=1"></script>
+<script src="/static/che-ten/soat-chon.js?v=1"></script>
+{% endblock %}

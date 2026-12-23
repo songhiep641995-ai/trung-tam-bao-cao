@@ -63,6 +63,9 @@ class May(BaseHTTPRequestHandler):
             return self._cong_thuc(loi_nhac)
         if "viết các đoạn NHẬN XÉT" in loi_nhac:   # GĐ14 nhận xét
             return self._nhan_xet(loi_nhac)
+        if "SOÁT HỒ SƠ TRƯỚC KHI NỘP" in loi_nhac or "KIỂM LẠI CHỖ BỎ SÓT" in loi_nhac:   # GĐ16 soát trước khi nộp
+            time.sleep(float(os.environ.get("GEMMA_GIA_CHAM", "0")))
+            return self._tra(self._soat(loi_nhac), loi_nhac)
         for dau, ham in (("TÁCH TIÊU CHÍ", self._tach_y), ("KẾ HOẠCH TÌM MINH CHỨNG", self._tim_mc),   # GĐ15 tự đánh giá
                          ("XÉT MINH CHỨNG", self._xet_mc), ("VIẾT HIỆN TRẠNG", self._viet_ht)):
             if dau in loi_nhac:
@@ -90,6 +93,31 @@ class May(BaseHTTPRequestHandler):
         tra = json.dumps({"dung": dung, "gan": gan, "nhan_xet": nx}, ensure_ascii=False)
         self._gui(200, {"candidates": [{"content": {"parts": [{"text": "```json\n" + tra + "\n```"}]}}],
                         "usageMetadata": {"promptTokenCount": len(loi_nhac) // 3, "candidatesTokenCount": 40}})
+
+    def _soat(self, loi_nhac):
+        """GĐ16: nêu các lỗi cài sẵn trong thu-nghiem/tao_ho_so_soat.py nếu cả hai câu đều có trong lời nhắc, kèm một chỗ bịa."""
+        if "KIỂM LẠI CHỖ BỎ SÓT" in loi_nhac:
+            cau = "Nhà vệ sinh học sinh đôi lúc còn mùi, trường đã phân công trực"
+            return {"da_nhac": [{"so": 1, "trich": cau}] if cau in loi_nhac else []}
+        tep = re.split(r"^\[T(\d+)\] ", loi_nhac.split("ĐÃ BÁO RỒI")[0], flags=re.M)
+        khoi = [(f"T{a}", re.sub(r"\s+", " ", b)) for a, b in zip(tep[1::2], tep[2::2])]
+        tim = lambda c: next((t for t, b in khoi if c in b), None)
+        ra = [{"loai": "lech", "ten": "Chỗ AI tự bịa ra", "chi_tiet": "Không có trong tệp nào.", "trich": [
+            {"tep": khoi[0][0], "trich": "câu này không có trong tệp", "gia_tri": "1"}, {"tep": khoi[0][0], "trich": "câu kia cũng không có 2", "gia_tri": "2"}]}]
+        a, b = "Ngày 13/11/2026 trường đón Đoàn kiểm tra an toàn thực phẩm", "ngày 05/11/2026, Đoàn kiểm tra an toàn thực phẩm"
+        if tim(a) and tim(b):
+            ra.append({"loai": "lech", "ten": "Ngày đoàn kiểm tra lệch: 13/11 và 05/11/2026", "chi_tiet": "Báo cáo ghi khác biên bản của đoàn.",
+                       "trich": [{"tep": tim(a), "trich": a, "gia_tri": "13/11/2026"}, {"tep": tim(b), "trich": b, "gia_tri": "05/11/2026"}],
+                       "de_nghi": {"tep": tim(a), "cu": a, "moi": a.replace("13/11", "05/11")}})
+        a, b = "Cán bộ quản lý, giáo viên hoàn thành lớp bồi dưỡng", "mỗi trường cử 01 hiệu trưởng hoặc cấp phó"
+        if tim(a) and tim(b):
+            ra.append({"loai": "rong", "ten": "Câu viết rộng hơn minh chứng", "chi_tiet": "Báo cáo ghi cả giáo viên, kế hoạch của Sở chỉ mời hiệu trưởng hoặc cấp phó.",
+                       "trich": [{"tep": tim(a), "trich": a}, {"tep": tim(b), "trich": b}]})
+        b = "nhà vệ sinh học sinh đôi lúc còn mùi, khu tập kết rác chưa được vệ sinh thường xuyên"
+        if tim(b):
+            ra.append({"loai": "sot", "ten": "Bỏ sót tồn tại đã ghi nhận", "chi_tiet": "Báo cáo không nhắc tồn tại về nhà vệ sinh và khu tập kết rác.",
+                       "trich": [{"tep": tim(b), "trich": b}]})
+        return {"cho": ra}
 
     def _doc_hieu(self, loi_nhac):
         """Câu có chữ "saiso" thì cố tình trả số không có trong câu (để kiểm chương trình bỏ số sai)."""

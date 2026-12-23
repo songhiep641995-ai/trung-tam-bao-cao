@@ -1,0 +1,26 @@
+{% extends "nen.html" %}{% block tieu_de %}{{ x.ten }}{% endblock %}
+{% block noi_dung %}
+{% set goc = "/soat-truoc-khi-nop/" ~ bo.id %}{% set ban = bo.trang_thai == "ban" %}
+{% macro mo(n) %}{% if n.t %}<a href="{{ goc }}/tep/{{ n.tep }}{% if n.trang and n.t.duoi == '.pdf' %}#page={{ n.trang }}{% endif %}" target="_blank" rel="noopener">{% if n.trang and n.t.duoi == ".pdf" %}Mở đúng trang {{ n.trang }}{% elif n.t.duoi in (".pdf", ".jpg", ".jpeg", ".png") %}Mở tệp{% else %}Tải tệp{% endif %}</a>{% endif %}{% endmacro %}
+<p><a href="{{ goc }}">← {{ tong }} chỗ cần xem</a></p>
+<div class="dau-trang"><div><h1>{{ x.ten }}</h1><p class="mo">Chỗ {{ so }} trong {{ tong }} · {{ MUC[x.muc] }} · <span class="nhan-soat {{ 'ai' if x.nguon == 'ai' else 'may' }}">{{ "AI đọc" if x.nguon == "ai" else "Chương trình" }}</span>
+{% if x.trang_thai == "da_sua" %}<span class="tt xanh">✓ Đã sửa</span>{% elif x.trang_thai == "bo_qua" %}<span class="tt xam">Bỏ qua</span>{% elif x.trang_thai == "ghi" %}<span class="tt tim">Đã ghi vào danh sách sửa</span>{% endif %}</p></div></div>
+{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+<div class="hai-ben-bc"><div>
+<div class="hop" style="margin-top:0">
+{% if x.loai == "trung" %}<p style="margin-top:0">{{ x.chi_tiet }}</p>
+  {% if x.noi[0].nhom %}{% for nhom, cac in x.noi|groupby("nhom") %}<p class="soat-muc">{{ (cac[0].t.muc if cac[0].t else '') or 'Nhóm ' ~ nhom }}: {{ cac|length }} ảnh giống nhau</p><div class="dai-anh-nho dai-anh-lon">{% for n in cac if n.t %}<a href="{{ goc }}/tep/{{ n.tep }}" target="_blank" rel="noopener" title="{{ n.t.muc }} / {{ n.t.ten }}"><img src="{{ goc }}/tep/{{ n.tep }}" alt="{{ n.t.ten }}" loading="lazy"></a>{% endfor %}</div>{% endfor %}
+  {% else %}{% for n in x.noi if n.t %}<div class="nguon-o"><b>{{ n.t.ten }}</b>{% if n.t.muc %}<span class="dong-nho">{{ n.t.muc }}</span>{% endif %}{{ mo(n) }}</div>{% endfor %}{% endif %}
+{% else %}
+  <b style="font-size:17px">{{ "Hai nơi ghi khác nhau" if x.loai in ("lech", "so_truong") and x.noi|length > 1 else "Nằm ở đây" }}</b>
+  <div class="{{ 'soat-doi' if x.noi|length > 1 }}">{% for n in x.noi %}<div class="nguon-o {{ 'lech' if loop.first }}"><b>{{ n.ten_ngan }}</b>{% if n.t and n.t.ten != n.ten_ngan %}<span class="dong-nho">{{ n.t.ten }}</span>{% endif %}
+    {% if n.trich %}<div class="trich">{% if n.gia_tri and n.gia_tri in n.trich %}{% set p = n.trich.split(n.gia_tri, 1) %}“{{ p[0] }}<mark>{{ n.gia_tri }}</mark>{{ p[1] }}”{% else %}“{{ n.trich }}”{% endif %}</div>{% elif n.trang %}<div>Trang {{ n.trang }}</div>{% endif %}{{ mo(n) }}</div>{% endfor %}</div>
+  {% if x.chi_tiet %}<p style="margin-bottom:0">{{ x.chi_tiet }}</p>{% endif %}{% endif %}</div>
+<div class="hop">{% if x.de_nghi %}<b>Đề nghị sửa</b><div class="cu-moi"><div><div class="cu">{{ x.de_nghi.cu }}</div></div><div><div class="moi">{{ x.de_nghi.moi }}</div></div></div>{% else %}<b>Thầy cô quyết định</b>{% endif %}
+  {% if ban %}<p class="mo">Web đang soát lại bộ này.</p>{% else %}<form method="post" action="{{ goc }}/cho/{{ x.id }}" class="hang-nut"><input type="hidden" name="sau" value="{{ sau.id if sau else 0 }}">
+  {% if x.trang_thai in ("da_sua", "bo_qua") %}<button class="nut-nho2 vien" name="viec" value="mo">Mở lại chỗ này</button>
+  {% else %}{% if x.trang_thai != "ghi" %}<button class="nut-nho2 chinh" name="viec" value="ghi">Ghi vào danh sách sửa</button>{% endif %}<button class="nut-nho2 vien" name="viec" value="bo_qua">Đã đúng, bỏ qua</button><button class="nut-nho2 vien" name="viec" value="da_sua">Đã sửa rồi</button>{% endif %}</form>{% endif %}</div>
+<div class="nut">{% if truoc %}<a class="nut-vien" href="{{ goc }}/cho/{{ truoc.id }}">← Chỗ trước</a>{% endif %}{% if sau %}<a class="nut-lien" href="{{ goc }}/cho/{{ sau.id }}">Chỗ tiếp theo →</a>{% endif %}</div>
+</div>
+<div class="hop" style="margin-top:0"><b>Cách sửa</b><ol class="soat-cach">{% if x.loai in ('trung', 'nam_cu') %}<li>Bỏ hoặc thay minh chứng trong hồ sơ của trường.</li>{% else %}<li>Sửa trong tệp của trường.</li><li>Trình ký lại nếu văn bản đã ký.</li>{% endif %}<li><a href="{{ goc }}/tep-ho-so">Tải bản mới lên</a> và bấm Soát lại.</li></ol><p class="mo" style="font-size:13px;margin:0">Web không tự sửa văn bản của trường.</p></div></div>
+{% endblock %}

@@ -37,7 +37,7 @@ from .kho import hoi as kho_hoi
 from .kho import so_lieu as kho_so_lieu, dong_bo_drive
 from .kho import du_lieu_truong as dlt, hoi_du_lieu, hoi_sql, ai as kho_ai
 from .kho import ocr as kho_ocr, tu_dien_ocr
-from .kho import web_truong, ghep_anh, doc_hieu, bao_cao_mau, dien_mau, tu_danh_gia as tdg
+from .kho import web_truong, ghep_anh, doc_hieu, bao_cao_mau, dien_mau, tu_danh_gia as tdg, soat
 from .kho import lay_chu as kho_lay_chu
 
 THU_MUC = os.path.dirname(__file__)
@@ -69,7 +69,8 @@ mau.env.globals["TEN_THAO_TAC"] = {"nop": "nộp", "sua": "sửa thông tin", "t
                                   "du_lieu_truong": "dữ liệu trường", "cai_dat_ai": "cài đặt AI",
                                   "dang_nhap_sai": "đăng nhập sai", "web_truong": "đọc website trường",
                                   "ghep_anh": "ghép ảnh minh chứng", "su_kien": "sổ sự kiện",
-                                  "doc_hieu": "AI đọc hiểu", "mau_bao_cao": "mẫu báo cáo", "tu_danh_gia": "tự đánh giá"}
+                                  "doc_hieu": "AI đọc hiểu", "mau_bao_cao": "mẫu báo cáo", "tu_danh_gia": "tự đánh giá",
+                                  "soat": "soát trước khi nộp"}
 mau.env.filters["co"] = lambda n: (f"{n / 1048576:.1f} MB" if n >= 1048576 else f"{max(1, round(n / 1024))} KB").replace(".", ",")
 from .kho.dat_ten import LOAI_VAN_BAN as _LOAI
 _TEN_LOAI = {}
@@ -92,6 +93,7 @@ def _bat_dau():
     bao_cao_mau.khoi_tao()
     dien_mau.khoi_tao()
     tdg.khoi_tao()
+    soat.khoi_tao()
     doc_hieu.khoi_dong()            # chỉ đọc khi quản trị đã bật (sau khi xem báo giá)
     if os.environ.get("TAT_THO_NAP") != "1":
         tho_nap.khoi_dong()
@@ -481,36 +483,45 @@ async def nop_ho_so(request: Request, tep: list[UploadFile] = File(default=[]), 
 MANH_TOI_DA = 4 * 1024 * 1024   # mỗi mảnh 4 MB: mạng chậm vẫn gửi xong trong 60 giây (giới hạn của cổng Traefik)
 
 
-@app.post("/nop-ho-so/manh")
-async def nop_ho_so_manh(request: Request, manh: UploadFile = File(...), ma: str = Form(...), stt: int = Form(...),
-                         tong: int = Form(...), ten: str = Form(...), pham_vi: str = Form("rieng")):
-    """Nhận tệp lớn theo từng mảnh. Mảnh cuối thì ghép lại và nộp như tệp thường."""
-    import re as _re
+async def _ghep_manh(toi, manh: UploadFile, ma: str, stt: int, tong: int) -> bytes | None:
+    """Cất một mảnh của tệp đang tải lên. Mảnh cuối thì trả cả tệp, chưa đủ thì trả None."""
     import shutil
-    toi = yeu_cau(request, "nop_ho_so")
-    if not _re.fullmatch(r"[A-Za-z0-9-]{8,40}", ma) or not (1 <= tong <= nhan_tep.CO_TOI_DA // MANH_TOI_DA + 2) \
-            or not (0 <= stt < tong):
-        return JSONResponse({"loi": "Mảnh tệp không hợp lệ."}, status_code=400)
+    if not re.fullmatch(r"[A-Za-z0-9-]{8,40}", ma) or not (1 <= tong <= nhan_tep.CO_TOI_DA // MANH_TOI_DA + 2) or not (0 <= stt < tong):
+        raise nhan_tep.TuChoi("Mảnh tệp không hợp lệ.")
     thu_muc = os.path.join(kho_db.THU_MUC_KHO, "dang-tai", f"{toi['id']}-{ma}")
     os.makedirs(thu_muc, exist_ok=True)
     du_lieu = await manh.read(MANH_TOI_DA + 1)
     if len(du_lieu) > MANH_TOI_DA:
-        return JSONResponse({"loi": "Mảnh tệp quá lớn."}, status_code=400)
+        raise nhan_tep.TuChoi("Mảnh tệp quá lớn.")
     with open(os.path.join(thu_muc, f"{stt:04d}"), "wb") as f:
         f.write(du_lieu)
     if stt < tong - 1:
-        return JSONResponse({"xong": False})
+        return None
     try:
         phan = [os.path.join(thu_muc, f"{i:04d}") for i in range(tong)]
         if not all(os.path.isfile(x) for x in phan):
-            return JSONResponse({"loi": "Thiếu mảnh tệp, hãy nộp lại."}, status_code=400)
-        if sum(os.path.getsize(x) for x in phan) > nhan_tep.CO_TOI_DA:
-            kq = {"ten": ten, "loai": "tu_choi", "noi": "Tệp quá lớn (tối đa 50 MB)."}
-        else:
-            toan_bo = b"".join(open(x, "rb").read() for x in phan)
-            kq = _nhan_mot(toi, ten, lambda: nhan_tep.luu(ten, toan_bo, toi, pham_vi))
+            raise nhan_tep.TuChoi("Thiếu mảnh tệp, hãy nộp lại.")
+        ra = b""
+        for x in phan:
+            with open(x, "rb") as f:
+                ra += f.read()
+        return ra                       # quá 50 MB thì nhan_tep.kiem_tra báo
     finally:
         shutil.rmtree(thu_muc, ignore_errors=True)
+
+
+@app.post("/nop-ho-so/manh")
+async def nop_ho_so_manh(request: Request, manh: UploadFile = File(...), ma: str = Form(...), stt: int = Form(...),
+                         tong: int = Form(...), ten: str = Form(...), pham_vi: str = Form("rieng")):
+    """Nhận tệp lớn theo từng mảnh. Mảnh cuối thì ghép lại và nộp như tệp thường."""
+    toi = yeu_cau(request, "nop_ho_so")
+    try:
+        toan_bo = await _ghep_manh(toi, manh, ma, stt, tong)
+    except nhan_tep.TuChoi as e:
+        return JSONResponse({"loi": str(e)}, status_code=400)
+    if toan_bo is None:
+        return JSONResponse({"xong": False})
+    kq = _nhan_mot(toi, ten, lambda: nhan_tep.luu(ten, toan_bo, toi, pham_vi))
     request.session["ket_qua_manh"] = (request.session.get("ket_qua_manh", []) + [kq])[-20:]
     return JSONResponse({"xong": True, "ket_qua": kq})
 
@@ -1380,6 +1391,157 @@ def tdg_y_viec(request: Request, lam_id: int, y_id: int, viec: str = Form(...), 
         return _quay_ve(duong, loi=str(e))
     kho_db.ghi_thao_tac(toi, "tu_danh_gia", ho_so_id or None, f"tiêu chí {tc['ma']}: {viec}. {bao}"[:200])
     return _quay_ve(duong, bao=bao)
+
+
+# ---------- GĐ16: soát trước khi nộp ----------
+
+SOAT = "/soat-truoc-khi-nop"
+KIEU_XEM = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}   # mở ngay trên trình duyệt; loại khác thì tải về
+
+
+def _can_bo(bo_id: int) -> dict:
+    bo = soat.lay(bo_id)
+    if not bo:
+        raise HTTPException(404, "Không thấy bộ hồ sơ")
+    return bo
+
+
+def _trang_chon_tep(request: Request, bo: dict | None, loi: str = "", bao: str = ""):
+    cac_nam, hien = _nam_hoc_chon()
+    with kho_db.ket_noi() as c:
+        ho_so = [dict(r) for r in c.execute("SELECT id, ten_hien_thi, ten_goc FROM ho_so WHERE trang_thai='xong' AND an=0 ORDER BY nap_luc DESC LIMIT 300")]
+        can_bo = sorted({r[0] for r in c.execute("SELECT DISTINCT ho_ten FROM dl_giao_vien WHERE ho_ten<>''")})
+    return trang(request, "soat_chon.html", bo=bo, tep=soat.cac_tep(bo["id"]) if bo else [], ds=[] if bo else soat.danh_sach(), ho_so=ho_so,
+                 can_bo=can_bo, cac_nam=cac_nam, nam_hien=hien, co_ai=kho_ai.co_ai(), nao=kho_ai.mo_ta_nao(), dong=soat.DONG_MOT_VAN_BAN,
+                 bao=bao[:300] or None, loi=loi[:300] or None)
+
+
+@app.get(SOAT, response_class=HTMLResponse)
+def soat_ds(request: Request, bao: str = "", loi: str = ""):
+    yeu_cau(request, "bao_cao_mau")
+    return _trang_chon_tep(request, None, loi, bao)
+
+
+@app.post(SOAT + "/moi")
+def soat_moi(request: Request, ten: str = Form(""), nam_hoc: str = Form("")):
+    toi = yeu_cau(request, "bao_cao_mau")
+    try:
+        bo_id = soat.tao(ten, nam_hoc.strip(), toi["ho_ten"])
+    except ValueError as e:
+        return JSONResponse({"loi": str(e)}, status_code=400)
+    kho_db.ghi_thao_tac(toi, "soat", None, f"tạo bộ #{bo_id}: {ten}"[:200])
+    return JSONResponse({"id": bo_id})
+
+
+@app.get(SOAT + "/{bo_id}", response_class=HTMLResponse)
+def soat_xem(request: Request, bo_id: int, bao: str = "", loi: str = ""):
+    yeu_cau(request, "bao_cao_mau")
+    bo = _can_bo(bo_id)
+    if bo["trang_thai"] == "cho":
+        return _trang_chon_tep(request, bo, loi or bo["loi"] or "", bao)
+    ds, tep = soat.cac_cho(bo_id), soat.cac_tep(bo_id)
+    return trang(request, "soat_ket_qua.html", bo=bo, ds=ds, dem=soat.dem(ds), MUC=soat.MUC, so_nop=sum(t["vai"] == "nop" for t in tep),
+                 so_mc=sum(t["vai"] == "mc" for t in tep), bao=bao[:300] or None, loi=loi[:300] or None)
+
+
+@app.get(SOAT + "/{bo_id}/tep-ho-so", response_class=HTMLResponse)
+def soat_doi_tep(request: Request, bo_id: int, bao: str = "", loi: str = ""):
+    yeu_cau(request, "bao_cao_mau")
+    bo = _can_bo(bo_id)
+    if bo["trang_thai"] == "ban":
+        return _quay_ve(f"{SOAT}/{bo_id}")
+    return _trang_chon_tep(request, bo, loi, bao)
+
+
+@app.get(SOAT + "/{bo_id}/trang-thai")
+def soat_tt(request: Request, bo_id: int):
+    yeu_cau(request, "bao_cao_mau")
+    bo = _can_bo(bo_id)
+    return JSONResponse({"ban": bo["trang_thai"] == "ban", "buoc": bo["buoc"]})
+
+
+@app.post(SOAT + "/{bo_id}/manh")
+async def soat_manh(request: Request, bo_id: int, manh: UploadFile = File(...), ma: str = Form(...), stt: int = Form(...), tong: int = Form(...),
+                    ten: str = Form(...), vai: str = Form("nop"), duong: str = Form(""), so_ten: int = Form(0), thay: int = Form(0)):
+    """Nhận tệp của bộ soát theo từng mảnh. Tệp đã được che tên học sinh trên máy trường (static/che-ten/soat-chon.js)."""
+    toi = yeu_cau(request, "bao_cao_mau")
+    _can_bo(bo_id)
+    try:
+        du_lieu = await _ghep_manh(toi, manh, ma, stt, tong)
+        if du_lieu is None:
+            return JSONResponse({"xong": False})
+        return JSONResponse({"xong": True, "id": soat.them_tep(bo_id, vai, ten, du_lieu, duong, so_ten, thay)})
+    except ValueError as e:              # gồm cả nhan_tep.TuChoi
+        return JSONResponse({"loi": str(e)}, status_code=400)
+
+
+@app.post(SOAT + "/{bo_id}/viec")
+def soat_viec(request: Request, bo_id: int, viec: str = Form(...), dung_ai: str = Form(""), ho_so_id: int = Form(0), vai: str = Form("nop"), tep_id: int = Form(0)):
+    """viec: soat | tu_kho | bo_tep | xoa."""
+    toi = yeu_cau(request, "bao_cao_mau")
+    bo, bao, duong = _can_bo(bo_id), "", f"{SOAT}/{bo_id}"
+    try:
+        if viec == "soat":
+            soat.bat_dau(bo_id, dung_ai == "1")
+        elif viec == "tu_kho":
+            soat.them_tu_kho(bo_id, vai, ho_so_id)
+        elif viec == "bo_tep":
+            duong += "/tep-ho-so"
+            bao = soat.bo_tep(bo_id, tep_id)
+        elif viec == "xoa":
+            soat.xoa(bo_id)
+            duong, bao = SOAT, f"Đã xóa bộ “{bo['ten']}” và các tệp đã tải lên."
+        else:
+            raise ValueError("Việc không hợp lệ.")
+    except ValueError as e:
+        if request.headers.get("x-js"):
+            return JSONResponse({"loi": str(e)}, status_code=400)
+        return _quay_ve(duong if viec != "soat" else f"{SOAT}/{bo_id}/tep-ho-so", loi=str(e))
+    kho_db.ghi_thao_tac(toi, "soat", ho_so_id or None, f"bộ #{bo_id} {bo['ten']}: {viec}"[:200])
+    return JSONResponse({"xong": True}) if request.headers.get("x-js") else _quay_ve(duong, bao=bao)
+
+
+@app.get(SOAT + "/{bo_id}/danh-sach.docx")
+def soat_word(request: Request, bo_id: int):
+    yeu_cau(request, "bao_cao_mau")
+    _can_bo(bo_id)
+    ten, du_lieu = soat.tao_word(bo_id)
+    return Response(du_lieu, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(ten)}"})
+
+
+@app.get(SOAT + "/{bo_id}/tep/{tep_id}")
+def soat_tep(request: Request, bo_id: int, tep_id: int):
+    yeu_cau(request, "bao_cao_mau")
+    t = soat.lay_tep(bo_id, tep_id)
+    if not t or not os.path.isfile(kho_db.duong_dan_that(t["duong_dan"])):
+        raise HTTPException(404, "Không thấy tệp")
+    kieu = KIEU_XEM.get(t["duoi"])
+    return FileResponse(kho_db.duong_dan_that(t["duong_dan"]), media_type=kieu or "application/octet-stream", filename=t["ten"],
+                        content_disposition_type="inline" if kieu else "attachment", headers={"X-Content-Type-Options": "nosniff"})
+
+
+@app.get(SOAT + "/{bo_id}/cho/{cho_id}", response_class=HTMLResponse)
+def soat_mot_cho(request: Request, bo_id: int, cho_id: int, bao: str = "", loi: str = ""):
+    yeu_cau(request, "bao_cao_mau")
+    bo, ds = _can_bo(bo_id), soat.cac_cho(bo_id)
+    i = next((i for i, x in enumerate(ds) if x["id"] == cho_id), None)
+    if i is None:
+        raise HTTPException(404, "Không thấy chỗ này")
+    return trang(request, "soat_mot_cho.html", bo=bo, x=ds[i], so=i + 1, tong=len(ds), truoc=ds[i - 1] if i else None,
+                 sau=ds[i + 1] if i + 1 < len(ds) else None, MUC=soat.MUC, bao=bao[:300] or None, loi=loi[:300] or None)
+
+
+@app.post(SOAT + "/{bo_id}/cho/{cho_id}")
+def soat_quyet(request: Request, bo_id: int, cho_id: int, viec: str = Form(...), sau: int = Form(0)):
+    toi = yeu_cau(request, "bao_cao_mau")
+    _can_bo(bo_id)
+    try:
+        bao = soat.quyet(bo_id, cho_id, viec, toi["ho_ten"])
+    except ValueError as e:
+        return _quay_ve(f"{SOAT}/{bo_id}", loi=str(e))
+    kho_db.ghi_thao_tac(toi, "soat", None, f"bộ #{bo_id}, chỗ #{cho_id}: {viec}")
+    return _quay_ve(f"{SOAT}/{bo_id}/cho/{sau}" if sau and viec != "mo" else f"{SOAT}/{bo_id}/cho/{cho_id}" if viec == "mo" else f"{SOAT}/{bo_id}", bao=bao)
 
 
 # ---------- GĐ9: cập nhật từ Google Drive (BGH, quản trị) ----------

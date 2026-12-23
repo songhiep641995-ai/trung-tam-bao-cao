@@ -4,7 +4,7 @@
 <title>{% block tieu_de %}Trung tâm báo cáo{% endblock %} – TH Đống Đa</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/static/kieu.css?v=20">
+<link rel="stylesheet" href="/static/kieu.css?v=21">
 </head><body>
 {% if toi %}
 {% set IC = {
@@ -32,7 +32,7 @@
       {{ nhom("Hồ sơ", "ho_so", [("/ho-so", "Hồ sơ")], [("/hoi-kho", ""), ("/nop-ho-so", ""), ("/quan-ly-kho", "")]) }}
     {% endif %}
     {% if co_quyen(toi, "quan_ly_kho") %}
-      {{ nhom("Dữ liệu", "du_lieu", [("/du-lieu-truong", "Dữ liệu trường"), ("/so-su-kien", "Sổ sự kiện"), ("/mau-bao-cao", "Mẫu báo cáo"), ("/tu-danh-gia", "Báo cáo tự đánh giá")]) }}
+      {{ nhom("Dữ liệu", "du_lieu", [("/du-lieu-truong", "Dữ liệu trường"), ("/so-su-kien", "Sổ sự kiện"), ("/mau-bao-cao", "Mẫu báo cáo"), ("/tu-danh-gia", "Báo cáo tự đánh giá"), ("/soat-truoc-khi-nop", "Soát trước khi nộp")]) }}
     {% endif %}
     {% set ht = [] %}
     {% if co_quyen(toi, "quan_ly_tai_khoan") %}{% set ht = [("/tai-khoan", "Tài khoản"), ("/cai-dat-ai", "Cài đặt AI")] %}{% endif %}
