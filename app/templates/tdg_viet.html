@@ -1,0 +1,43 @@
+{% extends "nen.html" %}{% import "_tdg_dau.html" as d %}{% block tieu_de %}Bản viết tiêu chí {{ tc.ma }}{% endblock %}
+{% block noi_dung %}
+<p><a href="/tu-danh-gia">← Báo cáo tự đánh giá</a></p>
+<div class="dau-trang"><div><h1>Tiêu chí {{ tc.ma }}. {{ tc.ten }}</h1><p class="mo">Năm học {{ lam.nam_hoc }}. AI chỉ viết điều có minh chứng, kèm mã. Bấm vào câu để sửa, bấm vào mã để xem nguồn.</p></div></div>
+{{ d.buoc(3, tc, lam) }}
+{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+{% set ban = lam.trang_thai == "ban" %}
+{% if ban %}{{ d.dang_lam("/tu-danh-gia/" ~ lam.id ~ "/trang-thai", lam.buoc) }}{% elif lam.loi %}<p class="loi">{{ lam.loi }}</p>{% endif %}
+{{ d.khoi_moi(lam, moi, de_nghi, van_html, MUC_DO) }}
+<div class="hai-ben-bc rong"><div class="giay-bc tdg" id="giay">
+  <p class="dam">Tiêu chí {{ tc.ma }}: {{ tc.ten }}</p><p class="dam">Mô tả hiện trạng:</p>
+  <table class="bang-bc"><tr><th style="width:66px">Mức</th><th>Hiện trạng, kết quả đạt được (kèm mã minh chứng)</th><th style="width:100px">Đánh giá</th></tr>
+  {% for muc, cac in ds|groupby("muc") %}<tr><td>Mức {{ muc }}</td><td>{% for y in cac %}<p class="cau{{ ' cb' if y.canh_bao or y.can_viet and y.can_cu }}" data-y="{{ y.id }}" tabindex="0"><b>{{ y.ten }}.</b> {{ van_html(y.van)|safe }}{% if y.muc_do != "co" and y.thieu %} <span class="thieu">[Thiếu: {{ y.thieu }}]</span>{% endif %}</p>{% endfor %}</td><td>{{ dg[muc] }}</td></tr>{% endfor %}</table>
+  <p><b>Tự đánh giá:</b> Tiêu chí đạt Mức ........ (Hội đồng tự đánh giá kết luận).</p></div>
+<div class="ben-bc">
+  <div class="hop the-o" id="the" hidden>
+    {% for m in mc %}<div class="ct" id="mc-{{ m.ma|replace('.', '-') }}" hidden><span class="mc chon">{{ m.ma }}</span> <b>{{ m.ten }}</b><p>Dùng ở ý {{ m.y|join(", ") }}. Mỗi minh chứng chỉ có một mã.</p><a href="{{ m.link }}">Mở minh chứng</a></div>{% endfor %}
+    {% for y in ds %}<div class="ct" id="cau-{{ y.id }}" hidden><b>Ý {{ y.ma }}. {{ y.ten }}</b> <span class="tt {{ d.mau(y.muc_do) }}">{{ MUC_DO[y.muc_do] }}</span>
+      {% if y.canh_bao %}<p class="dong-nho cam">⚠ {{ y.canh_bao }}</p>{% endif %}{% if y.can_viet and y.can_cu %}<p class="dong-nho cam">⚠ Minh chứng đã đổi, câu này chưa viết lại.</p>{% endif %}{% if y.sua_tay %}<p class="dong-nho">{{ y.nguoi }} đã sửa</p>{% endif %}
+      {% if not ban %}<form method="post" action="/tu-danh-gia/{{ lam.id }}/y/{{ y.id }}"><input type="hidden" name="ve" value="bc"><textarea name="van" rows="8" maxlength="3000" aria-label="Câu trong báo cáo">{{ y.van }}</textarea><button class="nut-nho2 chinh" name="viec" value="sua_van">Lưu câu</button></form>{% endif %}
+      <p><a href="/tu-danh-gia/{{ lam.id }}/y/{{ y.id }}">Xem minh chứng của ý này</a></p></div>{% endfor %}
+  </div>
+  <div class="hop kiem-bc"><b>Kiểm tra trước khi duyệt</b><ul>
+    <li>{% if kt.canh_bao %}⚠️ {{ kt.canh_bao|length }} câu có số hoặc mã cần xem lại (nền cam){% else %}✅ Mọi con số khớp minh chứng, câu nào cũng có mã{% endif %}</li>
+    <li>{% if kt.thieu %}⚠️ {{ kt.thieu|length }}/{{ ds|length }} ý còn thiếu minh chứng{% else %}✅ Đủ minh chứng cả {{ ds|length }} ý{% endif %}</li>
+    {% for y in kt.lech %}<li>{{ "✅" if y.lech.nguoi else "⚠️" }} <a href="/tu-danh-gia/{{ lam.id }}/y/{{ y.id }}">Lệch số ở ý {{ y.ma }}</a>: {{ "đã chọn" if y.lech.nguoi else "đang tạm dùng" }} {{ y.lech.chon[y.lech.dung].gia_tri }}</li>{% endfor %}
+    {% if kt.can_viet %}<li>⚠️ {{ kt.can_viet|length }} ý vừa đổi minh chứng, chưa viết lại</li>{% endif %}</ul>
+    <div class="cot-nut">{% if kt.can_viet and not ban %}<form method="post" action="/tu-danh-gia/{{ lam.id }}/viec"><input type="hidden" name="viec" value="viet"><button class="chinh">✦ Viết lại ý đã đổi</button></form>{% endif %}
+      <a class="nut-vien" href="/tu-danh-gia/{{ lam.id }}/tep">Tải bản Word</a><a class="nut-vien" href="/tu-danh-gia/{{ lam.id }}/tep?danh_muc=1">Tải danh mục minh chứng</a></div></div>
+  {% if lam.ho_so_id %}<div class="hop"><span class="tt xanh">✓ Đã lưu kho</span> <span class="dong-nho">{{ lam.luu_boi }} · {{ lam.luu_luc|gio }}</span>{% if lam.sua_luc and lam.sua_luc > lam.luu_luc %}<p class="dong-nho cam">Báo cáo đã đổi sau lần lưu này.</p>{% endif %}<p><a href="/ho-so/{{ lam.ho_so_id }}">Mở trong Hồ sơ</a></p></div>{% endif %}
+  <form method="post" action="/tu-danh-gia/{{ lam.id }}/viec"><input type="hidden" name="viec" value="luu_kho"><button class="chinh rong-het" {% if ban or kt.can_viet or lam.trang_thai != "da_viet" %}disabled{% endif %}>Duyệt và lưu vào kho</button></form>
+  <p class="mo"><small>Thiếu minh chứng vẫn lưu được, tệp ghi là bản nháp. AI không kết luận Đạt.</small></p>
+  {% if not ban %}<form method="post" action="/tu-danh-gia/{{ lam.id }}/viec" style="text-align:center"><input type="hidden" name="viec" value="xoa"><button class="phu" onclick="return confirm('Xóa báo cáo này? Hồ sơ trong kho không bị xóa.')">Xóa báo cáo này</button></form>{% endif %}
+  <p class="mo"><small>AI: {{ lam.lan_goi }} lần gọi · {{ "%.4f"|format(lam.usd or 0)|replace(".", ",") }} USD{% if lam.mo_hinh %} · {{ lam.mo_hinh }}{% endif %}</small></p>
+</div></div>
+<script>
+const mo = (id, el) => { const ct = document.getElementById(id); if (!ct) return; document.querySelectorAll("#the .ct").forEach(x => x.hidden = true);
+  document.querySelectorAll("#giay .chon").forEach(x => x.classList.remove("chon")); el.classList.add("chon"); const t = document.getElementById("the"); t.hidden = false; ct.hidden = false;
+  const k = t.getBoundingClientRect(); if (innerWidth < 860 || k.top < 0 || k.top > innerHeight - 80) t.scrollIntoView({behavior: "smooth", block: "start"}); };
+document.querySelectorAll("#giay .cau").forEach(p => { p.addEventListener("click", e => { const m = e.target.closest(".mc"); e.preventDefault(); m ? mo("mc-" + m.dataset.mc.replaceAll(".", "-"), m) : mo("cau-" + p.dataset.y, p); });
+  p.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === p) mo("cau-" + p.dataset.y, p); }); });
+</script>
+{% endblock %}

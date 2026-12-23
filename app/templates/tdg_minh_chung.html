@@ -1,0 +1,29 @@
+{% extends "nen.html" %}{% import "_tdg_dau.html" as d %}{% block tieu_de %}Minh chứng tiêu chí {{ tc.ma }}{% endblock %}
+{% block noi_dung %}
+<p><a href="/tu-danh-gia">← Báo cáo tự đánh giá</a></p>
+<div class="dau-trang"><div><h1>Tiêu chí {{ tc.ma }}. {{ tc.ten }}</h1><p class="mo">Năm học {{ lam.nam_hoc }}. Tìm trong Dữ liệu trường và Kho hồ sơ. Có bao nhiêu dùng bấy nhiêu, thiếu thì ghi thiếu.</p></div></div>
+{{ d.buoc(2, tc, lam) }}
+{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+{% set ban = lam.trang_thai == "ban" %}
+{% if ban %}{{ d.dang_lam("/tu-danh-gia/" ~ lam.id ~ "/trang-thai", lam.buoc) }}{% elif lam.loi %}<p class="loi">{{ lam.loi }}</p>{% endif %}
+{{ d.khoi_moi(lam, moi, de_nghi, van_html, MUC_DO) }}
+{% if not ban or lam.da_xem %}
+<div class="tdg-dem">{% for m, n in dem.items() %}<span class="tt {{ d.mau(m) }}">{{ n }} {{ MUC_DO[m]|lower }}</span>{% endfor %}
+<div class="tdg-thanh">{% for m, n in dem.items() %}<i class="{{ m }}" style="width:{{ 100 * n / (ds|length or 1) }}%"></i>{% endfor %}</div>
+<select id="loc" style="width:auto;margin:0" aria-label="Lọc ý"><option value="">Tất cả {{ ds|length }} ý</option>{% for m, t in MUC_DO.items() %}<option value="{{ m }}">{{ t }}</option>{% endfor %}<option value="lech">Có chỗ lệch số</option></select></div>
+<div class="cuon"><table class="bang bang-y"><tr><th>Ý</th><th style="width:220px">Yêu cầu</th><th>Tìm được gì, còn thiếu gì</th><th style="width:125px">Minh chứng</th></tr>
+{% for muc, cac in ds|groupby("muc") %}<tr class="nhom-muc"><td colspan="4">Mức {{ muc }}</td></tr>
+{% for y in cac %}<tr data-m="{{ y.muc_do }}" data-lech="{{ 1 if y.lech else 0 }}"><td class="so-y">{{ y.ma }}</td><td><a href="/tu-danh-gia/{{ lam.id }}/y/{{ y.id }}"><b>{{ y.ten }}</b></a></td>
+<td class="tim-duoc">{% for n in y.can_cu %}<div>{% if n.loai == "dl" %}<span class="ng dl">Dữ liệu trường</span>{{ n.nhan }}: {{ n.chu|truncate(170) }}{% else %}<span class="ng kho">Kho hồ sơ</span>{{ n.ten|truncate(110) }}{% endif %}</div>{% endfor %}
+{% if y.lech %}<div class="cam"><b>⚠ Hai nguồn lệch: {{ y.lech.mo_ta }} {{ y.lech.chon|map(attribute="gia_tri")|join(" và ") }}</b>, đang dùng {{ y.lech.chon[y.lech.dung].gia_tri }}</div>{% endif %}
+{% if y.muc_do != "co" and y.thieu %}<div class="mo">Thiếu: {{ y.thieu }}</div>{% endif %}</td>
+<td><span class="tt {{ d.mau(y.muc_do) }}">{% if y.muc_do == "co" %}✓ {% endif %}{{ MUC_DO[y.muc_do] }}</span></td></tr>{% endfor %}{% endfor %}</table></div>
+{% endif %}
+{% if not ban %}<div class="nut cuoi-ct">
+<form method="post" action="/tu-danh-gia/{{ lam.id }}/viec"><input type="hidden" name="viec" value="tim_lai"><button class="nut-vien" onclick="return confirm('Tìm lại từ đầu? Các câu đã viết, đã sửa của tiêu chí này sẽ bị thay.')">Tìm lại từ đầu</button></form>
+{% if lam.da_xem %}{% if lam.trang_thai == "da_viet" and not ds|selectattr("can_viet")|list %}<a class="nut-lien" href="/tu-danh-gia/{{ lam.id }}?buoc=3">Mở bản viết →</a>{% else %}
+<form method="post" action="/tu-danh-gia/{{ lam.id }}/viec"><input type="hidden" name="viec" value="viet"><button class="chinh">{% if lam.trang_thai == "da_viet" %}Viết lại {{ ds|selectattr("can_viet")|list|length }} ý đã đổi →{% else %}Viết báo cáo với minh chứng hiện có →{% endif %}</button></form>{% endif %}{% endif %}
+</div>{% endif %}
+<p class="mo"><small>AI: {{ lam.lan_goi }} lần gọi · {{ "%.4f"|format(lam.usd or 0)|replace(".", ",") }} USD{% if lam.mo_hinh %} · {{ lam.mo_hinh }}{% endif %}</small></p>
+<script>(l => l && l.addEventListener("change", () => document.querySelectorAll(".bang-y tr[data-m]").forEach(t => t.hidden = !!l.value && (l.value === "lech" ? t.dataset.lech !== "1" : t.dataset.m !== l.value))))(document.getElementById("loc"));</script>
+{% endblock %}

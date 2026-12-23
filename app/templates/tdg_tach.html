@@ -1,0 +1,35 @@
+{% extends "nen.html" %}{% import "_tdg_dau.html" as d %}{% block tieu_de %}Tiêu chí {{ tc.ma }}{% endblock %}
+{% block noi_dung %}
+<p><a href="/tu-danh-gia">← Báo cáo tự đánh giá</a></p>
+<div class="dau-trang"><div><h1>Tiêu chí {{ tc.ma }}. {{ tc.ten }}</h1><p class="mo">{{ tc.van_ban }}. AI tách tiêu chí thành từng ý phải chứng minh. Duyệt một lần, các năm sau dùng lại.</p></div></div>
+{{ d.buoc(1, tc) }}
+{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}{% if tc.loi %}<p class="loi">{{ tc.loi }}</p>{% endif %}
+{% if tc.trang_thai == "dang_tach" %}{{ d.dang_lam("/tu-danh-gia/tieu-chi/" ~ tc.id ~ "/trang-thai", "AI đang tách ý…") }}{% endif %}
+<div class="hai-ben-bc"><div>
+  {% for m, chu in to.items() %}<div class="hop" {% if loop.first %}style="margin-top:0"{% endif %}><b>Mức {{ m }}</b> <span class="mo">{% set n = ds|selectattr("muc", "equalto", m)|list|length %}{% if n %}· {{ n }} ý{% endif %}{% if m != "1" %} · chỉ xét khi Mức 1 đạt{% endif %}</span><div class="tdg-chu">{{ chu|safe }}</div></div>{% endfor %}
+</div><div class="ben-bc">
+  {% if not ds %}<div class="hop"><b>Chưa tách ý</b><p class="mo">AI đánh dấu từng yêu cầu ngay trong lời thông tư. Khoảng 0,001 USD ({{ nao }}).</p></div>
+  {% else %}<div class="hop" id="chua-chon"><b>Bấm vào đoạn tô màu</b><p class="mo">để xem ý đó cần chứng minh bằng gì, sửa, tách đôi hoặc gộp.</p></div>{% endif %}
+  {% for y in ds %}<div class="hop ct-y" id="y{{ y.id }}" hidden><b>Ý {{ y.ma }}. {{ y.ten }}</b>
+    {% if y.can %}<p class="mo" style="margin:8px 0 2px">Cần chứng minh bằng:</p><ul style="margin:0 0 10px;padding-left:18px;font-size:14px">{% for x in y.can.splitlines() %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+    <details class="sua-o"><summary>Sửa ý</summary><form method="post" action="/tu-danh-gia/tieu-chi/{{ tc.id }}/y/{{ y.id }}"><label>Tên ý<input name="ten" value="{{ y.ten }}" maxlength="80" required></label><label>Cần chứng minh bằng (mỗi dòng một loại)<textarea name="can" rows="4">{{ y.can }}</textarea></label><button class="nut-nho2 chinh" name="viec" value="sua">Lưu</button></form></details>
+    {% if not lam %}<details class="sua-o"><summary>Tách đôi</summary><form method="post" action="/tu-danh-gia/tieu-chi/{{ tc.id }}/y/{{ y.id }}"><label>Tên ý thứ nhất<input name="ten" value="{{ y.ten }}" maxlength="80" required></label><label>Tên ý thứ hai<input name="ten_2" maxlength="80" required></label><button class="nut-nho2 chinh" name="viec" value="tach_doi">Tách</button></form></details>
+    <form method="post" action="/tu-danh-gia/tieu-chi/{{ tc.id }}/y/{{ y.id }}" class="hang-nut"><button class="nut-nho2 vien" name="viec" value="gop">Gộp với ý sau</button><button class="nut-nho2 vien" name="viec" value="xoa" onclick="return confirm('Xóa ý {{ y.ma }}?')">Xóa ý</button></form>{% endif %}</div>{% endfor %}
+</div></div>
+<div class="nut cuoi-ct">
+{% if tc.trang_thai != "dang_tach" %}
+  {% if not lam %}<form method="post" action="/tu-danh-gia/tieu-chi/{{ tc.id }}/viec"><input type="hidden" name="viec" value="tach"><button class="{{ 'nut-vien' if ds else 'chinh' }}" {% if ds %}onclick="return confirm('Bỏ các ý hiện tại và cho AI tách lại?')"{% endif %}>{{ "Cho AI tách lại" if ds else "Cho AI tách ý" }}</button></form>{% endif %}
+  {% if ds %}<form method="post" action="/tu-danh-gia/tieu-chi/{{ tc.id }}/viec" class="hang-nut" style="margin:0"><input type="hidden" name="viec" value="lam">
+    <select name="nam_hoc" style="width:auto;margin:0" aria-label="Năm học">{% for n in cac_nam %}<option {% if n == nam_hien %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+    <button class="chinh">{% if tc.trang_thai != "da_duyet" %}Duyệt {{ ds|length }} ý, tìm minh chứng →{% else %}Tìm minh chứng năm học này →{% endif %}</button>
+    <span class="mo">Tìm và viết: khoảng {{ "%.3f"|format(uoc)|replace(".", ",") }} USD ({{ nao }}).</span></form>{% endif %}
+{% endif %}</div>
+{% if lam %}<p class="mo">Đã có báo cáo: {% for l in lam %}<a href="/tu-danh-gia/{{ l.id }}">năm học {{ l.nam_hoc }}</a>{% if not loop.last %}, {% endif %}{% endfor %}. Muốn đổi số ý thì xóa báo cáo trước.</p>{% endif %}
+<script>
+document.querySelectorAll(".tdg-chu [data-y]").forEach(el => { const mo = () => {
+  document.querySelectorAll(".ct-y").forEach(x => x.hidden = true); document.querySelectorAll(".tdg-chu .chon").forEach(x => x.classList.remove("chon"));
+  const o = document.getElementById("chua-chon"); if (o) o.hidden = true;
+  el.classList.add("chon"); const ct = document.getElementById("y" + el.dataset.y); ct.hidden = false; if (innerWidth < 860) ct.scrollIntoView({behavior: "smooth"}); };
+  el.addEventListener("click", mo); el.addEventListener("keydown", e => { if (e.key === "Enter") mo(); }); });
+</script>
+{% endblock %}

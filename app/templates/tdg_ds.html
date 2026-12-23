@@ -1,0 +1,29 @@
+{% extends "nen.html" %}{% block tieu_de %}Báo cáo tự đánh giá{% endblock %}
+{% block noi_dung %}
+<div class="dau-trang"><div><h1>Báo cáo tự đánh giá</h1>
+<p class="mo">Mỗi tiêu chí được tách thành từng ý, tìm minh chứng cho từng ý rồi mới viết. Có bao nhiêu dùng bấy nhiêu, thiếu thì ghi thiếu.</p></div></div>
+{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+{% macro nap() %}
+<form method="post" action="/tu-danh-gia/thong-tu" enctype="multipart/form-data" class="luoi-form">
+  <label>Tên văn bản<input name="van_ban" value="Thông tư 57/2026/TT-BGDĐT" maxlength="120" required></label>
+  <label>Tệp Word của thông tư<input type="file" name="tep" accept=".docx"></label>
+  {% if ho_so %}<label>Hoặc chọn từ Hồ sơ<select name="ho_so_id"><option value="0">—</option>{% for h in ho_so %}<option value="{{ h.id }}">{{ (h.ten_hien_thi or h.ten_goc)[:110] }}</option>{% endfor %}</select></label>{% endif %}
+  <div><button class="chinh">Đọc các tiêu chí</button> <span class="mo">Chương trình đọc, 0 đồng.</span></div>
+</form>{% endmacro %}
+{% if not ds %}
+<div class="hop"><b>Chưa có tiêu chí nào. Đưa thông tư vào trước.</b><p class="mo">Cần tệp Word có bảng tiêu chí (cột Tiêu chí, Mức 1, Mức 2), vd Phụ lục II Thông tư 57/2026. Bản quét PDF không đọc được.</p>{{ nap() }}</div>
+{% else %}
+{% for vb, cac in ds|groupby("van_ban") %}
+<div class="cuon"><table class="bang"><tr><th>{{ vb }}</th><th style="width:300px">Báo cáo</th><th style="width:140px"></th></tr>
+{% for t in cac|sort(attribute="id") %}
+<tr><td class="ten-tep"><a href="/tu-danh-gia/tieu-chi/{{ t.id }}"><b>{{ t.ma }}. {{ t.ten }}</b></a>
+  <span class="dong-nho">{% if t.trang_thai == "da_duyet" %}{{ t.so_y }} ý, đã duyệt{% elif t.trang_thai == "cho_duyet" %}{{ t.so_y }} ý, chờ duyệt{% elif t.trang_thai == "dang_tach" %}AI đang tách ý{% else %}chưa tách ý{% endif %}</span></td>
+<td>{% for l in t.lam %}<div style="margin-bottom:4px"><a href="/tu-danh-gia/{{ l.id }}">{{ l.nam_hoc }}</a>
+  {% if l.trang_thai == "ban" %}<span class="tt tim">AI đang làm</span>{% else %}{% for m, n in l.dem.items() %}<span class="tt {{ {'co':'xanh','mot_phan':'cam','chua':'do'}[m] }}">{{ n }} {{ MUC_DO[m]|lower }}</span> {% endfor %}{% endif %}
+  {% if l.ho_so_id %}<span class="dong-nho">đã lưu kho {{ l.luu_luc|gio }}</span>{% endif %}</div>{% else %}<span class="mo">—</span>{% endfor %}</td>
+<td><a class="{{ 'nut-vien' if t.lam else 'nut-lien' }} nut-nho2" href="{{ '/tu-danh-gia/' ~ t.lam[0].id if t.lam else '/tu-danh-gia/tieu-chi/' ~ t.id }}">{{ "Mở báo cáo" if t.lam else "Làm" }}</a></td></tr>
+{% endfor %}</table></div>
+{% endfor %}
+<details class="hop"><summary>Thêm thông tư khác</summary>{{ nap() }}</details>
+{% endif %}
+{% endblock %}

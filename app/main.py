@@ -37,7 +37,7 @@ from .kho import hoi as kho_hoi
 from .kho import so_lieu as kho_so_lieu, dong_bo_drive
 from .kho import du_lieu_truong as dlt, hoi_du_lieu, hoi_sql, ai as kho_ai
 from .kho import ocr as kho_ocr, tu_dien_ocr
-from .kho import web_truong, ghep_anh, doc_hieu, bao_cao_mau, dien_mau
+from .kho import web_truong, ghep_anh, doc_hieu, bao_cao_mau, dien_mau, tu_danh_gia as tdg
 from .kho import lay_chu as kho_lay_chu
 
 THU_MUC = os.path.dirname(__file__)
@@ -69,7 +69,7 @@ mau.env.globals["TEN_THAO_TAC"] = {"nop": "nộp", "sua": "sửa thông tin", "t
                                   "du_lieu_truong": "dữ liệu trường", "cai_dat_ai": "cài đặt AI",
                                   "dang_nhap_sai": "đăng nhập sai", "web_truong": "đọc website trường",
                                   "ghep_anh": "ghép ảnh minh chứng", "su_kien": "sổ sự kiện",
-                                  "doc_hieu": "AI đọc hiểu", "mau_bao_cao": "mẫu báo cáo"}
+                                  "doc_hieu": "AI đọc hiểu", "mau_bao_cao": "mẫu báo cáo", "tu_danh_gia": "tự đánh giá"}
 mau.env.filters["co"] = lambda n: (f"{n / 1048576:.1f} MB" if n >= 1048576 else f"{max(1, round(n / 1024))} KB").replace(".", ",")
 from .kho.dat_ten import LOAI_VAN_BAN as _LOAI
 _TEN_LOAI = {}
@@ -91,6 +91,7 @@ def _bat_dau():
     ghep_anh.khoi_tao()
     bao_cao_mau.khoi_tao()
     dien_mau.khoi_tao()
+    tdg.khoi_tao()
     doc_hieu.khoi_dong()            # chỉ đọc khi quản trị đã bật (sau khi xem báo giá)
     if os.environ.get("TAT_THO_NAP") != "1":
         tho_nap.khoi_dong()
@@ -1165,6 +1166,220 @@ def bao_cao_ky_viec(request: Request, bc_id: int, viec: str = Form(...)):
         return _quay_ve(f"/bao-cao-ky/{bc_id}", loi=str(e))
     kho_db.ghi_thao_tac(toi, "mau_bao_cao", bc.get("ho_so_id"), f"báo cáo #{bc_id}: {viec}")
     return _quay_ve(f"/bao-cao-ky/{bc_id}", bao=bao)
+
+
+# ---------- GĐ15: báo cáo tự đánh giá theo từng ý của tiêu chí ----------
+
+def _tdg_ai():
+    if not kho_ai.co_ai():
+        raise ValueError("Chưa bật AI: quản trị dán khóa ở trang Cài đặt AI.")
+
+
+def _can_tc(tc_id: int) -> dict:
+    tc = tdg.lay_tc(tc_id)
+    if not tc:
+        raise HTTPException(404, "Không thấy tiêu chí")
+    return tc
+
+
+def _can_lam(lam_id: int) -> tuple[dict, dict]:
+    lam = tdg.lay(lam_id)
+    if not lam:
+        raise HTTPException(404, "Không thấy báo cáo")
+    return lam, tdg.lay_tc(lam["tc_id"])
+
+
+@app.get("/tu-danh-gia", response_class=HTMLResponse)
+def tdg_ds(request: Request, bao: str = "", loi: str = ""):
+    yeu_cau(request, "bao_cao_mau")
+    with kho_db.ket_noi() as c:
+        ho_so = [dict(r) for r in c.execute("SELECT id, ten_hien_thi, ten_goc FROM ho_so WHERE trang_thai='xong' AND an=0 "
+                                            "AND duoi='.docx' ORDER BY (loai='TT') DESC, nap_luc DESC LIMIT 200")]
+    return trang(request, "tdg_ds.html", ds=tdg.danh_sach(), ho_so=ho_so, MUC_DO=tdg.MUC_DO, bao=bao[:300] or None, loi=loi[:300] or None)
+
+
+@app.post("/tu-danh-gia/thong-tu")
+async def tdg_thong_tu(request: Request, tep: UploadFile | None = File(None), ho_so_id: int = Form(0), van_ban: str = Form("")):
+    toi = yeu_cau(request, "bao_cao_mau")
+    try:
+        if tep is not None and tep.filename:
+            du_lieu = await tep.read(TEP_TOI_DA + 1)
+            if len(du_lieu) > TEP_TOI_DA:
+                raise ValueError("Tệp quá 20 MB.")
+        elif ho_so_id:
+            h = kho_db.lay(ho_so_id)
+            if not h or h["duoi"] != ".docx" or not os.path.isfile(kho_db.duong_dan_that(h["duong_dan"])):
+                raise ValueError("Không mở được hồ sơ này.")
+            with open(kho_db.duong_dan_that(h["duong_dan"]), "rb") as f:
+                du_lieu = f.read()
+        else:
+            raise ValueError("Chọn tệp Word của thông tư.")
+        bao = tdg.them_thong_tu(van_ban, du_lieu, toi["ho_ten"])
+    except ValueError as e:
+        return _quay_ve("/tu-danh-gia", loi=str(e))
+    kho_db.ghi_thao_tac(toi, "tu_danh_gia", None, bao[:200])
+    return _quay_ve("/tu-danh-gia", bao=bao)
+
+
+@app.get("/tu-danh-gia/tieu-chi/{tc_id}", response_class=HTMLResponse)
+def tdg_tieu_chi(request: Request, tc_id: int, bao: str = "", loi: str = ""):
+    yeu_cau(request, "bao_cao_mau")
+    tc, ds = _can_tc(tc_id), tdg.cac_y(tc_id)
+    cac_nam, hien = _nam_hoc_chon()
+    lam = next((t["lam"] for t in tdg.danh_sach() if t["id"] == tc_id), [])
+    return trang(request, "tdg_tach.html", tc=tc, ds=ds, to=tdg.to_mau(tc, ds), cac_nam=cac_nam, nam_hien=hien, lam=lam,
+                 uoc=tdg.uoc_tinh(len(ds)), nao=kho_ai.mo_ta_nao(), bao=bao[:300] or None, loi=loi[:300] or None)
+
+
+@app.get("/tu-danh-gia/tieu-chi/{tc_id}/trang-thai")
+def tdg_tieu_chi_tt(request: Request, tc_id: int):
+    yeu_cau(request, "bao_cao_mau")
+    return JSONResponse({"ban": _can_tc(tc_id)["trang_thai"] == "dang_tach"})
+
+
+@app.post("/tu-danh-gia/tieu-chi/{tc_id}/viec")
+def tdg_tieu_chi_viec(request: Request, tc_id: int, viec: str = Form(...), nam_hoc: str = Form("")):
+    """viec: tach | lam (duyệt bộ ý nếu chưa, rồi tìm minh chứng cho năm học)."""
+    toi = yeu_cau(request, "bao_cao_mau")
+    tc = _can_tc(tc_id)
+    duong = f"/tu-danh-gia/tieu-chi/{tc_id}"
+    try:
+        _tdg_ai()
+        if viec == "tach":
+            tdg.bat_dau_tach(tc_id)
+        elif viec == "lam":
+            if tc["trang_thai"] != "da_duyet":
+                tdg.duyet_y(tc_id, toi["ho_ten"])
+            duong = f"/tu-danh-gia/{tdg.tao(tc_id, nam_hoc.strip(), toi['ho_ten'])}"
+        else:
+            raise ValueError("Việc không hợp lệ.")
+    except ValueError as e:
+        return _quay_ve(duong, loi=str(e))
+    kho_db.ghi_thao_tac(toi, "tu_danh_gia", None, f"tiêu chí {tc['ma']}: {viec} {nam_hoc}"[:200])
+    return _quay_ve(duong)
+
+
+@app.post("/tu-danh-gia/tieu-chi/{tc_id}/y/{y_id}")
+def tdg_sua_y(request: Request, tc_id: int, y_id: int, viec: str = Form(...), ten: str = Form(""), can: str = Form(""), ten_2: str = Form("")):
+    toi = yeu_cau(request, "bao_cao_mau")
+    _can_tc(tc_id)
+    try:
+        bao = tdg.sua_y(tc_id, y_id, viec, ten, can, ten_2)
+    except ValueError as e:
+        return _quay_ve(f"/tu-danh-gia/tieu-chi/{tc_id}", loi=str(e))
+    kho_db.ghi_thao_tac(toi, "tu_danh_gia", None, bao[:200])
+    return _quay_ve(f"/tu-danh-gia/tieu-chi/{tc_id}", bao=bao)
+
+
+@app.get("/tu-danh-gia/{lam_id}", response_class=HTMLResponse)
+def tdg_xem(request: Request, lam_id: int, buoc: int = 0, bao: str = "", loi: str = ""):
+    """Bước 2 (bảng minh chứng) hoặc bước 3 (bản viết). Không chỉ rõ: đã viết thì mở bản viết."""
+    yeu_cau(request, "bao_cao_mau")
+    lam, tc = _can_lam(lam_id)
+    ds = tdg.ket_qua(lam_id)
+    buoc = buoc if buoc in (2, 3) else 3 if lam["trang_thai"] == "da_viet" else 2
+    mc = tdg.cac_mc(lam_id, ds)
+    ten_mc = {m["ma"]: m["ten"] for m in mc}
+    chung = dict(lam=lam, tc=tc, ds=ds, dem=tdg.dem(ds), MUC_DO=tdg.MUC_DO, bao=bao[:300] or None, loi=loi[:300] or None,
+                 moi=tdg.ho_so_moi(lam_id, ds) if lam["trang_thai"] != "ban" else [], de_nghi=[y for y in ds if y["de_nghi"]],
+                 van_html=lambda v: tdg.van_html(v, ten_mc))
+    if buoc == 2:
+        return trang(request, "tdg_minh_chung.html", **chung)
+    return trang(request, "tdg_viet.html", **chung, mc=mc, kt=tdg.kiem_tra(ds), dg=tdg.danh_gia(ds))
+
+
+@app.get("/tu-danh-gia/{lam_id}/trang-thai")
+def tdg_tt(request: Request, lam_id: int):
+    yeu_cau(request, "bao_cao_mau")
+    lam, _ = _can_lam(lam_id)
+    return JSONResponse({"ban": lam["trang_thai"] == "ban", "buoc": lam["buoc"]})
+
+
+@app.get("/tu-danh-gia/{lam_id}/tep")
+def tdg_tep(request: Request, lam_id: int, danh_muc: int = 0):
+    yeu_cau(request, "bao_cao_mau")
+    _can_lam(lam_id)
+    ten, du_lieu = tdg.tao_word(lam_id, bool(danh_muc))
+    return Response(du_lieu, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(ten)}"})
+
+
+@app.get("/tu-danh-gia/{lam_id}/y/{y_id}", response_class=HTMLResponse)
+def tdg_mot_y(request: Request, lam_id: int, y_id: int, bao: str = "", loi: str = ""):
+    yeu_cau(request, "bao_cao_mau")
+    lam, tc = _can_lam(lam_id)
+    ds = tdg.ket_qua(lam_id)
+    y = next((x for x in ds if x["id"] == y_id), None)
+    if not y:
+        raise HTTPException(404, "Không thấy ý này")
+    with kho_db.ket_noi() as c:
+        ho_so = sorted(tdg._ho_so_dung_duoc(c, lam["nam_hoc"]).values(), key=lambda h: -h["id"])[:300]
+    ten_mc = {m["ma"]: m["ten"] for m in tdg.cac_mc(lam_id, ds)}
+    return trang(request, "tdg_y.html", lam=lam, tc=tc, y=y, ho_so=ho_so, MUC_DO=tdg.MUC_DO, van_html=lambda v: tdg.van_html(v, ten_mc),
+                 bao=bao[:300] or None, loi=loi[:300] or None)
+
+
+@app.post("/tu-danh-gia/{lam_id}/viec")
+def tdg_viec(request: Request, lam_id: int, viec: str = Form(...)):
+    """viec: tim_lai | viet | xet_moi | luu_kho | xoa."""
+    toi = yeu_cau(request, "bao_cao_mau")
+    lam, tc = _can_lam(lam_id)
+    duong, bao = f"/tu-danh-gia/{lam_id}", ""
+    try:
+        if viec in ("tim_lai", "viet", "xet_moi"):
+            _tdg_ai()
+        if viec == "tim_lai":
+            tdg.tim_lai(lam_id)
+            duong += "?buoc=2"
+        elif viec == "viet":
+            tdg.viet(lam_id)
+            duong += "?buoc=3"
+        elif viec == "xet_moi":
+            tdg.xet_ho_so_moi(lam_id)
+        elif viec == "luu_kho":
+            bao = tdg.luu_kho(lam_id, toi)
+        elif viec == "xoa":
+            if lam["trang_thai"] == "ban":
+                raise ValueError("AI đang làm, chờ xong rồi xóa.")
+            tdg.xoa(lam_id)
+            duong, bao = f"/tu-danh-gia/tieu-chi/{tc['id']}", f"Đã xóa báo cáo tiêu chí {tc['ma']} năm học {lam['nam_hoc']} (bản đã lưu trong kho, nếu có, vẫn còn)."
+        else:
+            raise ValueError("Việc không hợp lệ.")
+    except ValueError as e:
+        return _quay_ve(duong, loi=str(e))
+    kho_db.ghi_thao_tac(toi, "tu_danh_gia", None, f"tiêu chí {tc['ma']} năm học {lam['nam_hoc']}: {viec}")
+    return _quay_ve(duong, bao=bao)
+
+
+@app.post("/tu-danh-gia/{lam_id}/y/{y_id}")
+def tdg_y_viec(request: Request, lam_id: int, y_id: int, viec: str = Form(...), so: int = Form(0), muc_do: str = Form(""),
+               thieu: str = Form(""), van: str = Form(""), ho_so_id: int = Form(0), ve: str = Form("y")):
+    """viec: chon_lech | bo | muc_do | sua_van | viet_lai | them_ho_so | nhan | sua | giu. ve: quay về trang ý (y) hay trang báo cáo (bc)."""
+    toi = yeu_cau(request, "bao_cao_mau")
+    _, tc = _can_lam(lam_id)
+    duong = f"/tu-danh-gia/{lam_id}/y/{y_id}" if ve == "y" else f"/tu-danh-gia/{lam_id}"
+    bao = ""
+    try:
+        if viec in ("viet_lai", "them_ho_so"):
+            _tdg_ai()
+        if viec == "chon_lech":
+            bao = tdg.chon_lech(lam_id, y_id, so, toi["ho_ten"])
+        elif viec == "bo":
+            bao = tdg.bo_can_cu(lam_id, y_id, so)
+        elif viec == "muc_do":
+            bao = tdg.sua_muc_do(lam_id, y_id, muc_do, thieu)
+        elif viec == "sua_van":
+            bao = tdg.sua_van(lam_id, y_id, van, toi["ho_ten"])
+        elif viec == "viet_lai":
+            tdg.viet(lam_id, y_id)
+        elif viec == "them_ho_so":
+            tdg.them_ho_so(lam_id, y_id, ho_so_id)
+        else:
+            bao = tdg.quyet_de_nghi(lam_id, y_id, viec, toi["ho_ten"], van)
+    except ValueError as e:
+        return _quay_ve(duong, loi=str(e))
+    kho_db.ghi_thao_tac(toi, "tu_danh_gia", ho_so_id or None, f"tiêu chí {tc['ma']}: {viec}. {bao}"[:200])
+    return _quay_ve(duong, bao=bao)
 
 
 # ---------- GĐ9: cập nhật từ Google Drive (BGH, quản trị) ----------
