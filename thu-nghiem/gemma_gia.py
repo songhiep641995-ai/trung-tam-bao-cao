@@ -39,6 +39,8 @@ class May(BaseHTTPRequestHandler):
         CUOI = loi_nhac
         if "lập CÔNG THỨC điền mẫu" in loi_nhac:   # GĐ13 mẫu báo cáo
             return self._cong_thuc(loi_nhac)
+        if "viết các đoạn NHẬN XÉT" in loi_nhac:   # GĐ14 nhận xét
+            return self._nhan_xet(loi_nhac)
         if '"su_kien"' in loi_nhac:   # GĐ11 đọc hiểu: lấy con số đầu tiên (không phải năm) của mỗi câu
             time.sleep(float(os.environ.get("GEMMA_GIA_CHAM", "0")))   # chụp ảnh lúc "ĐANG ĐỌC"
             return self._doc_hieu(loi_nhac)
@@ -105,6 +107,8 @@ class May(BaseHTTPRequestHandler):
                 o.update(nguon="du_lieu", chac=False, mo_ta="Học sinh đang học, dân tộc khác “Kinh”",
                          hoi="Mẫu chỉ ghi “học sinh dân tộc”. Em hiểu là học sinh dân tộc thiểu số (không phải Kinh). Đúng không ạ?",
                          sql="SELECT COUNT(*) FROM dl_hoc_sinh WHERE dan_toc != 'Kinh' AND trang_thai='Đang học'")
+            elif "khen thuong" in kd:
+                o.update(nguon="tay", ly_do="Kho chưa có danh sách khen thưởng", mo_ta="Kho chưa có danh sách khen thưởng")
             elif " nu" in f" {kd}" and "hoc sinh" in kd:
                 o.update(nguon="du_lieu", sql="SELECT COUNT(*) FROM dl_hoc_sinh WHERE gioi_tinh='Nữ' AND trang_thai='Đang học'",
                          mo_ta="Học sinh đang học, giới tính Nữ")
@@ -129,6 +133,23 @@ class May(BaseHTTPRequestHandler):
         tra = json.dumps({"o": ra}, ensure_ascii=False)
         self._gui(200, {"candidates": [{"content": {"parts": [{"text": "```json\n" + tra + "\n```"}]}}],
                         "usageMetadata": {"promptTokenCount": len(loi_nhac) // 3, "candidatesTokenCount": 60 * len(ra)}})
+
+    def _nhan_xet(self, loi_nhac):
+        """GĐ14: viết đoạn nhận xét dùng đúng các số đã điền (lấy 2 số đầu) và tên kế hoạch đầu tiên."""
+        so = re.findall(r"^- \[.*?\] (.*?): (.+)$", loi_nhac.split("Kế hoạch, hoạt động")[0], re.M)
+        kh = re.findall(r"^- (.+)$", loi_nhac.split("Kế hoạch, hoạt động")[1].split("Các đoạn cần viết")[0], re.M)
+        ra = []
+        for so_tt, _ in re.findall(r"^(\d+)\. (.*)$", loi_nhac.split("Các đoạn cần viết")[-1], re.M):
+            cau = "Trong kỳ, nhà trường duy trì ổn định nền nếp dạy và học"
+            if len(so) >= 2:
+                cau += f", với {so[0][1]} lớp và {so[1][1]} học sinh"
+            cau += "."
+            if kh:
+                cau += f" Tiêu biểu là hoạt động theo {kh[0]}."
+            ra.append({"id": int(so_tt), "van": cau + " Các hoạt động được tổ chức đúng kế hoạch, có minh chứng hình ảnh."})
+        tra = json.dumps({"doan": ra}, ensure_ascii=False)
+        self._gui(200, {"candidates": [{"content": {"parts": [{"text": tra}]}}],
+                        "usageMetadata": {"promptTokenCount": len(loi_nhac) // 3, "candidatesTokenCount": 80 * len(ra)}})
 
     def _gui(self, ma, obj):
         b = json.dumps(obj).encode()

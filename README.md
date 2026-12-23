@@ -11,7 +11,7 @@ Tên học sinh được che thành mã ngay trong trình duyệt, máy chủ kh
 | Hồ sơ | Thẻ Toàn kho `/ho-so?tab=toan-kho` (lọc, ẩn, xóa, Chung/Riêng hàng loạt; nút Drive). Đường cũ `/hoi-kho`, `/nop-ho-so`, `/ho-so-cua-toi`, `/quan-ly-kho` vẫn mở trang này | BGH, quản trị |
 | Dữ liệu | Dữ liệu trường `/du-lieu-truong` (nạp Excel HS/GV/lớp theo năm học + bảng mã HS) | BGH, quản trị |
 | Dữ liệu | Sổ sự kiện `/so-su-kien`: thẻ Kế hoạch & ảnh minh chứng (đọc Tin tức sự kiện của website trường, lưu ảnh vào kho; tự đọc mỗi sáng 6:00, nút Đọc lại ngay) | BGH, quản trị |
-| Dữ liệu | Mẫu báo cáo `/mau-bao-cao` (GĐ13): tải mẫu Word/Excel bất kỳ + văn bản hướng dẫn; chương trình tìm ô cần điền, AI lập công thức từng ô (Dữ liệu trường / Sổ sự kiện / Kho hồ sơ / nhập tay), chương trình chạy thử số, người duyệt và lưu công thức | BGH, quản trị |
+| Dữ liệu | Mẫu báo cáo `/mau-bao-cao` (GĐ13): tải mẫu Word/Excel bất kỳ + văn bản hướng dẫn; chương trình tìm ô cần điền, AI lập công thức từng ô (Dữ liệu trường / Sổ sự kiện / Kho hồ sơ / nhập tay), chương trình chạy thử số, người duyệt và lưu công thức. GĐ14: “Làm báo cáo kỳ này” `/bao-cao-ky/<số>`: chương trình điền số theo công thức, AI viết nhận xét (soát số lạ), bản nháp bấm số xem nguồn/sửa, duyệt và lưu tệp Word/Excel đã điền vào kho | BGH, quản trị |
 | Hệ thống | Tài khoản `/tai-khoan`, Cài đặt AI `/cai-dat-ai` | quản trị |
 | Hệ thống | Nhật ký `/nhat-ky` (thao tác, câu hỏi kho) | BGH, quản trị |
 | (mọi trang) | Bé Mây: tìm hồ sơ, lấy số liệu trong hồ sơ, hỏi Dữ liệu trường | mọi người (số liệu: BGH) |
@@ -25,7 +25,7 @@ Tên học sinh được che thành mã ngay trong trình duyệt, máy chủ kh
   chương trình kiểm rồi chạy), `ai` (Claude Haiku / Gemma / OpenRouter), `dong_bo_drive`,
   `web_truong` (đọc tin + tải ảnh từ website trường; web giả để thử: `thu-nghiem/web_truong_gia.py`),
   `ghep_anh` (ghép tin ảnh ↔ kế hoạch: số hiệu trong tin hoặc khớp ≥ 90% thì tự gắn, còn lại quản trị xác nhận ở /so-su-kien/xac-nhan),
-  `bao_cao_mau` (GĐ13 mẫu báo cáo: tìm ô cần điền, AI lập công thức, chương trình chạy thử; mẫu giả để thử: `thu-nghiem/tao_mau_bao_cao.py`),
+  `bao_cao_mau` (GĐ13 mẫu báo cáo: tìm ô cần điền, AI lập công thức, chương trình chạy thử; mẫu giả để thử: `thu-nghiem/tao_mau_bao_cao.py`), `dien_mau` (GĐ14: điền số cho một kỳ, AI viết nhận xét, xem trước, điền tệp gốc, lưu kho),
   `doc_hieu` (AI đọc hiểu con số: chương trình cắt câu có số, AI chỉ gọi tên, số phải có nguyên văn trong câu; chỉ chạy sau khi quản trị xem báo giá và bấm "Bắt đầu đọc")
 - `app/tho_nap.py` – thợ nạp chạy ngầm, lần lượt nạp từng hồ sơ
 - `app/static/che-ten/` – che tên học sinh trong trình duyệt (bảng mã AES-GCM khóa mật khẩu, che Word/Excel/PPT/PDF)

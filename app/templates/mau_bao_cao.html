@@ -30,13 +30,13 @@
     {% elif m.trang_thai == "da_duyet" %}<span class="tt xanh">✓ Đã duyệt {{ m.can_dien }} ô</span><span class="dong-nho">lưu {{ m.duyet_luc|gio }}{% if m.tay %} · {{ m.tay }} ô nhập tay{% endif %}</span>
     {% else %}<span class="tt cam">Chờ duyệt công thức</span><span class="dong-nho">{% if m.can_xem %}{{ m.can_xem }} ô cần xem{% else %}{{ m.can_dien }} ô, chờ bấm duyệt{% endif %}</span>{% endif %}
   </td>
-  <td>{% if m.trang_thai == "da_duyet" %}<a class="nut-vien nut-nho2" href="/mau-bao-cao/{{ m.id }}">Xem công thức</a>
+  <td>{% if m.trang_thai == "da_duyet" %}<a class="nut-lien nut-nho2" href="/mau-bao-cao/{{ m.id }}#lam">Làm kỳ này</a>
+      {% if dem_ky.get(m.id) %}<span class="dong-nho">{{ dem_ky[m.id][0] }} lần làm · {{ dem_ky[m.id][1] }} đã lưu</span>{% endif %}
       {% elif m.trang_thai == "cho_duyet" %}<a class="nut-lien nut-nho2" href="/mau-bao-cao/{{ m.id }}">Duyệt công thức</a>
       {% else %}<a class="nut-vien nut-nho2" href="/mau-bao-cao/{{ m.id }}">Xem</a>{% endif %}</td>
 </tr>
 {% endfor %}
 </table></div>
 {% endif %}
-<p class="mo"><small>Bước điền mẫu, AI viết nhận xét, duyệt và lưu vào kho (nút “Làm kỳ này”) sẽ có ở giai đoạn sau (GĐ14).</small></p>
 {% if tq.dang_doc %}<script>setTimeout(() => location.reload(), 4000)</script>{% endif %}
 {% endblock %}

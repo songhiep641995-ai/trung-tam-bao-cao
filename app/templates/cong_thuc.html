@@ -3,10 +3,26 @@
 <p><a href="/mau-bao-cao">← Mẫu báo cáo</a></p>
 <div class="dau-trang"><div><h1>Công thức: {{ m.ten }}</h1>
 <p class="mo">{% if m.trang_thai == "dang_doc" %}AI đang đọc mẫu, trang tự cập nhật.{% else %}Mẫu <a href="/mau-bao-cao/{{ m.id }}/tep">{{ m.ten_tep }}</a>{% if m.ten_huong_dan %} + hướng dẫn {{ m.ten_huong_dan }}{% endif %}. Thầy cô xem từng ô lấy số ở đâu, số thử ra bao nhiêu.{% endif %}</p></div></div>
-<div class="buoc-bc"><span class="xong">✓ 1. Tải mẫu</span><span class="{{ 'xong' if m.trang_thai == 'da_duyet' else 'dang' }}">{{ '✓ ' if m.trang_thai == 'da_duyet' }}2. Duyệt công thức</span><span>3. Điền + nhận xét</span><span>4. Duyệt &amp; lưu kho</span></div>
+<div class="buoc-bc"><span class="xong">✓ 1. Tải mẫu</span><span class="{{ 'xong' if m.trang_thai == 'da_duyet' else 'dang' }}">{{ '✓ ' if m.trang_thai == 'da_duyet' }}2. Duyệt công thức</span><span class="{{ 'dang' if m.trang_thai == 'da_duyet' }}">3. Điền + nhận xét</span><span>4. Duyệt &amp; lưu kho</span></div>
 
 {% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
 {% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+
+{% if m.trang_thai == "da_duyet" %}
+<div class="hop lam-ky" id="lam">
+  <b>Làm báo cáo kỳ này</b> <span class="mo">· chương trình lấy số theo công thức đã duyệt (0 đồng), AI chỉ viết nhận xét.</span>
+  <form method="post" action="/mau-bao-cao/{{ m.id }}/lam" class="dong-ky" style="padding:10px 0 0">
+    <select name="nam_hoc" aria-label="Năm học">{% for n in cac_nam %}<option {% if n == m.nam_hoc %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+    <span>từ</span><input type="date" name="ky_tu" value="{{ m.ky_tu or '' }}" aria-label="Từ ngày">
+    <span>đến</span><input type="date" name="ky_den" value="{{ m.ky_den or '' }}" aria-label="Đến ngày">
+    <button class="chinh nut-nho2">Làm báo cáo kỳ này</button>
+  </form>
+  {% if cac_ky %}<table class="bang" style="margin-top:12px">
+  {% for k in cac_ky %}<tr><td><a href="/bao-cao-ky/{{ k.id }}">{{ k.ten_ky }}</a><span class="dong-nho">{{ k.nguoi }} · {{ k.tao_luc|gio }}</span></td>
+    <td style="width:170px">{% if k.trang_thai == "da_luu" %}<span class="tt xanh">✓ Đã lưu vào kho</span>{% elif k.trang_thai == "dang_viet" %}<span class="tt tim">AI đang viết</span>{% else %}<span class="tt cam">Bản nháp</span>{% endif %}</td></tr>{% endfor %}
+  </table>{% endif %}
+</div>
+{% endif %}
 
 {% if m.trang_thai == "dang_doc" %}
 <div class="hop trong" id="dang-doc"><b>{{ m.buoc or "AI đang đọc mẫu…" }}</b><p class="mo">Mẫu vài trang mất khoảng nửa phút; mẫu lớn vài phút.</p></div>
@@ -86,6 +102,6 @@ setInterval(async () => {
   {% else %}<form method="post" action="/mau-bao-cao/{{ m.id }}/viec"><input type="hidden" name="viec" value="duyet"><button class="chinh" {% if tk.can_xem %}disabled title="Còn ô cần xem"{% endif %}>Duyệt công thức</button></form>{% endif %}
 </div>
 <p class="mo"><small>AI đã gọi {{ m.lan_goi }} lần · {{ "{:,}".format((m.token_vao or 0) + (m.token_ra or 0)).replace(",", ".") }} token · {{ "%.4f"|format(m.usd or 0)|replace(".", ",") }} USD{% if m.mo_hinh %} · {{ m.mo_hinh }}{% endif %}.
-  Bước điền mẫu + AI viết nhận xét + lưu vào kho: giai đoạn sau (GĐ14).</small></p>
+  {% if m.trang_thai != "da_duyet" %}Duyệt công thức xong thì làm báo cáo từng kỳ ở ô “Làm báo cáo kỳ này”.{% endif %}</small></p>
 {% endif %}
 {% endblock %}
