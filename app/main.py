@@ -36,6 +36,7 @@ from .kho import tim as kho_tim
 from .kho import hoi as kho_hoi
 from .kho import so_lieu as kho_so_lieu, dong_bo_drive
 from .kho import du_lieu_truong as dlt, hoi_du_lieu, hoi_sql, ai as kho_ai
+from .kho import ocr as kho_ocr, tu_dien_ocr
 from .kho import web_truong, ghep_anh, doc_hieu, bao_cao_mau
 from .kho import lay_chu as kho_lay_chu
 
@@ -299,13 +300,28 @@ def _trang_cai_dat_ai(request, bao=None, loi=None, ket_qua=None):
     return trang(request, "cai_dat_ai.html", cd=cd, nao=kho_ai.mo_ta_nao(), mo_hinh=kho_ai.MO_HINH_CLAUDE,
                  mo_hinh_chon=kho_ai.mo_hinh_claude(), co_khoa=bool(khoa), duoi_khoa=khoa[-4:],
                  ban_do=cd.get("ban_do") or hoi_sql.BAN_DO_MAC_DINH, so_cau=len(hoi_sql.BO_THU),
-                 ten_tro_ly=os.environ.get("TEN_TRO_LY", "Bé Mây"), bao=bao, loi=loi, ket_qua=ket_qua)
+                 ten_tro_ly=os.environ.get("TEN_TRO_LY", "Bé Mây"), bao=bao, loi=loi, ket_qua=ket_qua,
+                 ocr=kho_ocr.bao_gia_doc_lai(), so_tu_san=len(tu_dien_ocr.TU_MAC_DINH))
 
 
 @app.get("/cai-dat-ai", response_class=HTMLResponse)
 def cai_dat_ai(request: Request, bao: str = ""):
     yeu_cau(request, "quan_ly_tai_khoan")
-    return _trang_cai_dat_ai(request, bao={"luu": "Đã lưu cài đặt AI."}.get(bao))
+    return _trang_cai_dat_ai(request, bao={"luu": "Đã lưu cài đặt AI.", "ocr": "Đã lưu cài đặt đọc ảnh quét."}.get(bao)
+                             or (f"Đã xếp {bao[8:]} hồ sơ quét vào hàng đọc lại." if bao.startswith("doc_lai_") else None))
+
+
+@app.post("/cai-dat-ai/ocr")
+def luu_cai_dat_ocr(request: Request, ocr_ai: str = Form(""), tu_dien: str = Form(""), hanh_dong: str = Form("luu")):
+    toi = yeu_cau(request, "quan_ly_tai_khoan")
+    bat = bool(ocr_ai) and kho_ai.dung_claude()
+    kho_ai.luu_cai_dat(ocr_ai_bat=bat, tu_dien_ocr="\n".join(tu_dien_ocr.chuan_danh_sach(tu_dien)))
+    kho_db.ghi_thao_tac(toi, "cai_dat_ai", None, f"Đọc ảnh quét bằng AI: {'bật' if bat else 'tắt'}")
+    if hanh_dong == "doc_lai":
+        so = kho_ocr.doc_lai_ho_so_quet()
+        kho_db.ghi_thao_tac(toi, "cai_dat_ai", None, f"Đọc lại {so} hồ sơ quét ({'AI' if bat else 'Tesseract'})")
+        return RedirectResponse(f"/cai-dat-ai?bao=doc_lai_{so}#ocr", status_code=303)
+    return RedirectResponse("/cai-dat-ai?bao=ocr#ocr", status_code=303)
 
 
 @app.post("/cai-dat-ai")
