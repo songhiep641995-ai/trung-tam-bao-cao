@@ -32,7 +32,7 @@ def kho(tmp_path, monkeypatch):
     def goi(loi_nhac, phu=None, toi_da=None):
         dem["goi"] += 1
         ham = next(h for d, h in (("TÁCH TIÊU CHÍ", may._tach_y), ("KẾ HOẠCH TÌM", may._tim_mc), ("XÉT MINH CHỨNG", may._xet_mc),
-                                  ("VIẾT HIỆN TRẠNG", may._viet_ht)) if d in loi_nhac)
+                                  ("VIẾT HIỆN TRẠNG", may._viet_ht), ("ĐỌC LẠI BÁO CÁO", may._doc_lai)) if d in loi_nhac)
         y = ham(loi_nhac)
         if dem["sua"]:
             y = dem["sua"](ham.__name__, y)
@@ -142,6 +142,49 @@ def test_ho_so_moi_chi_dung_y_lien_quan(kho):
     y = _y(kho, lam, "1.10")
     assert y["muc_do"] == "co" and "47/48" in y["van"] and t.ho_so_moi(lam) == []
     assert re.findall(r"MC\.2\.2\.\d+", y["van"])
+
+
+@tc("BM3")
+def test_doc_lai_chi_lam_chat_hon(kho):
+    """Viết xong AI đọc lại: chỉ hạ mức, bỏ minh chứng hoặc viết lại; ý người đã quyết chỉ nhắc; trả lại được bản trước."""
+    t, lam = kho["t"], _lam(kho)
+    t.sua_muc_do(lam, _y(kho, lam, "2.3")["id"], "mot_phan", "người ghi")
+    truoc = _y(kho, lam, "1.1")
+    kho["dem"]["sua"] = lambda h, y: y + [{"id": 2, "ly_do": "thử nâng", "muc_do": "co", "bo": [], "thieu": "", "viet_lai": False},
+                                          {"id": 99, "ly_do": "ý không có", "muc_do": "chua"}] if h == "_doc_lai" else y
+    t.viet(lam, chay_nen=False)
+    ds = t.ket_qua(lam)
+    dl = t.xem_doc_lai(t.lay(lam), ds)
+    y1 = _y(kho, lam, "1.1")
+    assert t.dem(ds)["co"] == 0 or y1["muc_do"] != "co"
+    assert "định mức" in y1["thieu"] and y1["can_cu"] == truoc["can_cu"]
+    assert _y(kho, lam, "1.2")["muc_do"] == "mot_phan"                 # AI không được nâng mức
+    assert [x["y"]["ma"] for x in dl["nhac"]] == ["2.3"] and _y(kho, lam, "2.3")["thieu"] == "người ghi"
+    assert _y(kho, lam, "1.9")["muc_do"] == "mot_phan" and all(x["tra_duoc"] for x in dl["sua"]) and not dl["cu"]
+    t.tra_lai(lam, y1["id"])
+    assert _y(kho, lam, "1.1")["thieu"] == truoc["thieu"]
+    t.doc_lai(lam, chay_nen=False)                                     # đã trả lại: lần sau chỉ nhắc
+    assert _y(kho, lam, "1.1")["thieu"] == truoc["thieu"]
+    assert "1.1" in [x["y"]["ma"] for x in t.xem_doc_lai(t.lay(lam), t.ket_qua(lam))["nhac"]]
+    kho["dem"]["sua"] = lambda h, y: 1 / 0 if h == "_doc_lai" else y   # đọc lại hỏng: bản viết vẫn còn
+    t.tim_lai(lam, chay_nen=False)
+    t.viet(lam, chay_nen=False)
+    assert t.lay(lam)["trang_thai"] == "da_viet" and "chưa đọc lại được" in t.lay(lam)["loi"] and _y(kho, lam, "1.1")["van"]
+
+
+@tc("BM3")
+def test_lech_so_ap_dung_cho_moi_y(kho):
+    """Lỗi đo được 23/12 với AI thật: ý 1.3 dùng 04 nhưng ý 2.4 trích cùng hồ sơ vẫn viết 05."""
+    t, lam = kho["t"], _lam(kho)
+    y3, y2 = _y(kho, lam, "1.3"), _y(kho, lam, "2.3")
+    cung = next(n for n in y3["can_cu"] if n["loai"] == "kho")
+    t._ghi_kq(lam, y2["id"], can_cu=[cung], muc_do="mot_phan", thieu="x", lech=None)
+    t._ghi_kq(lam, _y(kho, lam, "1.2")["id"], can_cu=[{**cung, "trich": "Trường có 05 phòng máy tính và 02 sân chơi rộng."}])
+    assert t.lan_lech(lam) == 1 and t.lan_lech(lam) == 0
+    assert _y(kho, lam, "2.3")["lech"]["lay_tu"] == y3["id"] and not _y(kho, lam, "1.2")["lech"]   # số 05 khác nghĩa: không đụng
+    assert t._soat_lech("Có 05/48 giáo viên trên chuẩn.", _y(kho, lam, "2.3")["lech"])
+    t.chon_lech(lam, y3["id"], 1, "Người thử")                         # chọn một lần, áp cho cả hai ý
+    assert _y(kho, lam, "2.3")["lech"]["dung"] == 1 and len(t.kiem_tra(t.ket_qua(lam))["lech"]) == 1
 
 
 @tc("BM1")

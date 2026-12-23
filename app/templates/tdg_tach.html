@@ -22,7 +22,7 @@
   {% if ds %}<form method="post" action="/tu-danh-gia/tieu-chi/{{ tc.id }}/viec" class="hang-nut" style="margin:0"><input type="hidden" name="viec" value="lam">
     <select name="nam_hoc" style="width:auto;margin:0" aria-label="Năm học">{% for n in cac_nam %}<option {% if n == nam_hien %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
     <button class="chinh">{% if tc.trang_thai != "da_duyet" %}Duyệt {{ ds|length }} ý, tìm minh chứng →{% else %}Tìm minh chứng năm học này →{% endif %}</button>
-    <span class="mo">Tìm và viết: khoảng {{ "%.3f"|format(uoc)|replace(".", ",") }} USD ({{ nao }}).</span></form>{% endif %}
+    <span class="mo">Tìm, viết và đọc lại: khoảng {{ "%.3f"|format(uoc)|replace(".", ",") }} USD ({{ nao }}).</span></form>{% endif %}
 {% endif %}</div>
 {% if lam %}<p class="mo">Đã có báo cáo: {% for l in lam %}<a href="/tu-danh-gia/{{ l.id }}">năm học {{ l.nam_hoc }}</a>{% if not loop.last %}, {% endif %}{% endfor %}. Muốn đổi số ý thì xóa báo cáo trước.</p>{% endif %}
 <script>

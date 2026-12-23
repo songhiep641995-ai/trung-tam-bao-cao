@@ -1296,7 +1296,8 @@ def tdg_xem(request: Request, lam_id: int, buoc: int = 0, bao: str = "", loi: st
                  van_html=lambda v: tdg.van_html(v, ten_mc))
     if buoc == 2:
         return trang(request, "tdg_minh_chung.html", **chung)
-    return trang(request, "tdg_viet.html", **chung, mc=mc, kt=tdg.kiem_tra(ds), dg=tdg.danh_gia(ds))
+    return trang(request, "tdg_viet.html", **chung, mc=mc, kt=tdg.kiem_tra(ds), dg=tdg.danh_gia(ds),
+                 dl=tdg.xem_doc_lai(lam, ds), uoc_dl=tdg.uoc_doc_lai(sum(bool(y["van"]) for y in ds)))
 
 
 @app.get("/tu-danh-gia/{lam_id}/trang-thai")
@@ -1332,18 +1333,21 @@ def tdg_mot_y(request: Request, lam_id: int, y_id: int, bao: str = "", loi: str 
 
 @app.post("/tu-danh-gia/{lam_id}/viec")
 def tdg_viec(request: Request, lam_id: int, viec: str = Form(...)):
-    """viec: tim_lai | viet | xet_moi | luu_kho | xoa."""
+    """viec: tim_lai | viet | doc_lai | xet_moi | luu_kho | xoa."""
     toi = yeu_cau(request, "bao_cao_mau")
     lam, tc = _can_lam(lam_id)
     duong, bao = f"/tu-danh-gia/{lam_id}", ""
     try:
-        if viec in ("tim_lai", "viet", "xet_moi"):
+        if viec in ("tim_lai", "viet", "doc_lai", "xet_moi"):
             _tdg_ai()
         if viec == "tim_lai":
             tdg.tim_lai(lam_id)
             duong += "?buoc=2"
         elif viec == "viet":
             tdg.viet(lam_id)
+            duong += "?buoc=3"
+        elif viec == "doc_lai":
+            tdg.doc_lai(lam_id)
             duong += "?buoc=3"
         elif viec == "xet_moi":
             tdg.xet_ho_so_moi(lam_id)
@@ -1365,7 +1369,7 @@ def tdg_viec(request: Request, lam_id: int, viec: str = Form(...)):
 @app.post("/tu-danh-gia/{lam_id}/y/{y_id}")
 def tdg_y_viec(request: Request, lam_id: int, y_id: int, viec: str = Form(...), so: int = Form(0), muc_do: str = Form(""),
                thieu: str = Form(""), van: str = Form(""), ho_so_id: int = Form(0), ve: str = Form("y")):
-    """viec: chon_lech | bo | muc_do | sua_van | viet_lai | them_ho_so | nhan | sua | giu. ve: quay về trang ý (y) hay trang báo cáo (bc)."""
+    """viec: chon_lech | bo | muc_do | sua_van | viet_lai | them_ho_so | tra_lai | nhan | sua | giu. ve: quay về trang ý (y) hay trang báo cáo (bc)."""
     toi = yeu_cau(request, "bao_cao_mau")
     _, tc = _can_lam(lam_id)
     duong = f"/tu-danh-gia/{lam_id}/y/{y_id}" if ve == "y" else f"/tu-danh-gia/{lam_id}"
@@ -1385,6 +1389,8 @@ def tdg_y_viec(request: Request, lam_id: int, y_id: int, viec: str = Form(...), 
             tdg.viet(lam_id, y_id)
         elif viec == "them_ho_so":
             tdg.them_ho_so(lam_id, y_id, ho_so_id)
+        elif viec == "tra_lai":
+            bao = tdg.tra_lai(lam_id, y_id)
         else:
             bao = tdg.quyet_de_nghi(lam_id, y_id, viec, toi["ho_ten"], van)
     except ValueError as e:

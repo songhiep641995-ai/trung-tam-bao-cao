@@ -67,7 +67,8 @@ class May(BaseHTTPRequestHandler):
             time.sleep(float(os.environ.get("GEMMA_GIA_CHAM", "0")))
             return self._tra(self._soat(loi_nhac), loi_nhac)
         for dau, ham in (("TÁCH TIÊU CHÍ", self._tach_y), ("KẾ HOẠCH TÌM MINH CHỨNG", self._tim_mc),   # GĐ15 tự đánh giá
-                         ("XÉT MINH CHỨNG", self._xet_mc), ("VIẾT HIỆN TRẠNG", self._viet_ht)):
+                         ("XÉT MINH CHỨNG", self._xet_mc), ("VIẾT HIỆN TRẠNG", self._viet_ht),
+                         ("ĐỌC LẠI BÁO CÁO", self._doc_lai)):
             if dau in loi_nhac:
                 time.sleep(float(os.environ.get("GEMMA_GIA_CHAM", "0")))
                 return self._tra({"y": ham(loi_nhac)}, loi_nhac)
@@ -298,6 +299,21 @@ class May(BaseHTTPRequestHandler):
                     continue                    # chỗ lệch: theo số đã chọn (nguồn Dữ liệu trường)
                 cau.append(f"Theo {t.group(1)}: {t.group(2).rstrip('.')} ({ma})." if t else f"{nd.rstrip('.')} ({ma}).")
             ra.append({"id": int(m.group(1)), "van": " ".join(cau)})
+        return ra
+
+    def _doc_lai(self, loi_nhac):
+        """Bắt lỗi giống người thẩm định: số lượng đứng một mình, chuyên đề không phải vận dụng; ý sinh hoạt viết lại."""
+        ra = []
+        for so, ten in re.findall(r"^Ý (\d+) \(Mức \d\)\. (.*?)\. Lời thông tư", loi_nhac, re.M):
+            kd = bo_dau(ten)
+            if kd.startswith("so luong"):
+                ra.append({"id": int(so), "ly_do": "Chỉ có số giáo viên và số lớp, chưa có định mức để so nên chưa thể ghi là đủ.", "muc_do": "mot_phan",
+                           "bo": [], "thieu": "định mức giáo viên trên lớp để so", "viet_lai": False})
+            elif kd.startswith("duy tri"):
+                ra.append({"id": int(so), "ly_do": "Báo cáo năm trước không nói gì về việc duy trì đội ngũ năm nay.", "muc_do": "chua", "bo": [1],
+                           "thieu": "bảng so sánh đội ngũ hai năm", "viet_lai": False})
+            elif kd.startswith("sinh hoat"):
+                ra.append({"id": int(so), "ly_do": "Câu viết coi kế hoạch như việc đã làm xong.", "muc_do": "co", "bo": [], "thieu": "", "viet_lai": True})
         return ra
 
     def _gui(self, ma, obj):
