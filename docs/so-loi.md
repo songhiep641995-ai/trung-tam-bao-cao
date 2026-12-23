@@ -3,6 +3,15 @@
 Đọc sổ này trước khi sửa lỗi hoặc giao tính năng mới. Mục mới ghi lên đầu.
 Không ghi tên học sinh, số định danh hay dữ liệu thật; chỉ mô tả kiểu dữ liệu và số dòng.
 
+## 4. Báo cáo tự đánh giá: ý này dùng số 04, ý khác vẫn viết 05 (23/12/2026)
+- Triệu chứng: chạy AI thật với tiêu chí 2.2 (20 ý, 24 hồ sơ): ý 1.3 báo đúng hai nguồn lệch số và chọn 04, nhưng ý 2.4 trích cùng hồ sơ đó vẫn viết 05.
+- Nguyên nhân gốc: `app/kho/tu_danh_gia.py` xét chỗ lệch riêng trong từng ý, mỗi ý viết riêng nên ý khác không biết số đã chọn.
+- Cách sửa: `lan_lech` áp chỗ lệch cho mọi ý trích cùng số, cùng hồ sơ, cùng cụm chữ quanh số (số giống nhau nhưng nghĩa khác thì không đụng);
+  người chọn số một lần, mọi ý đổi theo. Thêm bước AI đọc lại cả báo cáo sau khi viết.
+- Phép thử chặn tái phát: `kiem-thu/test_tu_danh_gia.py::test_lech_so_ap_dung_cho_moi_y` (dữ liệu giả 48 giáo viên; chưa chạy lại với AI thật).
+- Bài học chung: việc chia nhỏ cho AI làm từng phần thì phải có một bước nhìn lại toàn bộ.
+- PR: #32
+
 ## 3. Đọc bản quét kẹt hàng phút khi hai người cùng nạp (23/12/2026)
 - Triệu chứng: lộ ra khi chạy thử GĐ16: hai bản quét đọc cùng lúc thì mỗi trang mất hơn 60 giây (một mình chỉ 1,8 giây), web chậm theo.
 - Nguyên nhân gốc: Tesseract tự mở nhiều luồng (OpenMP); hai tiến trình cùng chạy thì tranh nhau lõi máy và gần như đứng yên.
