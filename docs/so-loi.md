@@ -3,6 +3,14 @@
 Đọc sổ này trước khi sửa lỗi hoặc giao tính năng mới. Mục mới ghi lên đầu.
 Không ghi tên học sinh, số định danh hay dữ liệu thật; chỉ mô tả kiểu dữ liệu và số dòng.
 
+## 3. Đọc bản quét kẹt hàng phút khi hai người cùng nạp (23/12/2026)
+- Triệu chứng: lộ ra khi chạy thử GĐ16: hai bản quét đọc cùng lúc thì mỗi trang mất hơn 60 giây (một mình chỉ 1,8 giây), web chậm theo.
+- Nguyên nhân gốc: Tesseract tự mở nhiều luồng (OpenMP); hai tiến trình cùng chạy thì tranh nhau lõi máy và gần như đứng yên.
+- Cách sửa: `app/kho/ocr.py` đặt `OMP_THREAD_LIMIT=1`. Đo trên máy 4 lõi: hai bản cùng lúc còn 1,8 giây mỗi trang, một bản không chậm đi.
+- Phép thử chặn tái phát: `kiem-thu/test_soat.py::test_hai_ban_quet_cung_luc` (code cũ treo, code mới đạt).
+- Bài học chung: chương trình ngoài chạy từ web phải thử cả khi hai người dùng cùng lúc.
+- PR: #31
+
 ## 2. Bản quét: số hiệu viết tay đọc sai, ngày ký lấy nhầm, số La Mã thành chữ (18/12/2026)
 - Triệu chứng: nạp 24 kế hoạch/báo cáo PDF đã ký (bản quét) lên Tủ hồ sơ trên mây: hồ sơ 469 hiện "462/KH-ĐĐ", 432 hiện "432/KH-UBND";
   hồ sơ 470 ngày ký 16/10/2023 (thật 16/11/2026); 194, 477 cũng lấy ngày của văn bản "Căn cứ"; ở Sổ sự kiện "giải II/III" hiện "giải H/IH";

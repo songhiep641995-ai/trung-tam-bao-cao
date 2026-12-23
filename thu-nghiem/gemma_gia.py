@@ -24,6 +24,28 @@ def bo_dau(s):
     return "".join(c for c in s if unicodedata.category(c) != "Mn")
 
 
+# GĐ15: cách tách thử cho tiêu chí 2.2 trong thu-nghiem/tao_tu_danh_gia.py (tiêu chí khác tách theo dấu câu)
+Y_GIA = [("số lượng", "Số lượng", ["Danh sách giáo viên", "Danh sách lớp"]),
+         ("cơ cấu môn học và hoạt động giáo dục", "Cơ cấu môn học", ["Danh sách giáo viên theo môn", "Số tiết từng môn"]),
+         ("trình độ đào tạo", "Trình độ đào tạo", ["Danh sách giáo viên có trình độ"]),
+         ("phẩm chất, đạo đức nghề nghiệp", "Phẩm chất, đạo đức", ["Kết quả xếp loại viên chức", "Biên bản xét kỷ luật (nếu có)"]),
+         ("chuẩn nghề nghiệp hoặc tiêu chuẩn chức danh", "Chuẩn nghề nghiệp", ["Kết quả đánh giá chuẩn nghề nghiệp"]),
+         ("phân công nhiệm vụ phù hợp", "Phân công phù hợp", ["Quyết định phân công nhiệm vụ", "Bảng phân công chuyên môn có số tiết"]),
+         ("kế hoạch giáo dục, kế hoạch bài dạy", "Kế hoạch giáo dục, bài dạy", ["Kế hoạch giáo dục nhà trường", "Biên bản duyệt kế hoạch bài dạy"]),
+         ("đánh giá học sinh", "Đánh giá học sinh", ["Biên bản kiểm tra hồ sơ đánh giá học sinh"]),
+         ("sinh hoạt chuyên môn", "Sinh hoạt chuyên môn", ["Biên bản sinh hoạt tổ chuyên môn"]),
+         ("bồi dưỡng", "Bồi dưỡng", ["Kế hoạch bồi dưỡng thường xuyên", "Kết quả bồi dưỡng thường xuyên"]),
+         ("theo dõi, rà soát tình hình đội ngũ giáo viên", "Theo dõi, rà soát đội ngũ", ["Biên bản rà soát đội ngũ"]),
+         ("điều chỉnh phân công, bồi dưỡng, hỗ trợ chuyên môn", "Điều chỉnh, hỗ trợ", ["Bằng chứng trước và sau điều chỉnh"]),
+         ("duy trì hoặc nâng cao mức độ đáp ứng", "Duy trì, nâng cao", ["Số liệu đội ngũ 3 năm học"]),
+         ("vận dụng kết quả bồi dưỡng, sinh hoạt chuyên môn, kết quả đánh giá học sinh, sản phẩm học tập và phản hồi phù hợp để điều chỉnh phương pháp dạy học, giáo dục",
+          "Vận dụng để đổi mới dạy học", ["Biên bản chuyên đề, dự giờ góp ý"]),
+         ("nâng cao hiệu quả thực hiện Chương trình", "Nâng cao hiệu quả", ["Kết quả học sinh qua các năm"])]
+MUC_GIA = {y[0]: "2" for y in Y_GIA[10:]}
+THIEU_GIA = {"so": "định mức Tổng phụ trách Đội", "co": "số tiết từng môn", "phan": "quyết định phân công nhiệm vụ", "ke": "kết quả thực hiện",
+             "sinh": "biên bản sinh hoạt tổ chuyên môn", "boi": "kết quả bồi dưỡng", "duy": "số liệu năm học trước", "van": "biên bản góp ý sau chuyên đề"}
+
+
 class May(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -41,6 +63,14 @@ class May(BaseHTTPRequestHandler):
             return self._cong_thuc(loi_nhac)
         if "viết các đoạn NHẬN XÉT" in loi_nhac:   # GĐ14 nhận xét
             return self._nhan_xet(loi_nhac)
+        if "SOÁT HỒ SƠ TRƯỚC KHI NỘP" in loi_nhac or "KIỂM LẠI CHỖ BỎ SÓT" in loi_nhac:   # GĐ16 soát trước khi nộp
+            time.sleep(float(os.environ.get("GEMMA_GIA_CHAM", "0")))
+            return self._tra(self._soat(loi_nhac), loi_nhac)
+        for dau, ham in (("TÁCH TIÊU CHÍ", self._tach_y), ("KẾ HOẠCH TÌM MINH CHỨNG", self._tim_mc),   # GĐ15 tự đánh giá
+                         ("XÉT MINH CHỨNG", self._xet_mc), ("VIẾT HIỆN TRẠNG", self._viet_ht)):
+            if dau in loi_nhac:
+                time.sleep(float(os.environ.get("GEMMA_GIA_CHAM", "0")))
+                return self._tra({"y": ham(loi_nhac)}, loi_nhac)
         if '"su_kien"' in loi_nhac:   # GĐ11 đọc hiểu: lấy con số đầu tiên (không phải năm) của mỗi câu
             time.sleep(float(os.environ.get("GEMMA_GIA_CHAM", "0")))   # chụp ảnh lúc "ĐANG ĐỌC"
             return self._doc_hieu(loi_nhac)
@@ -63,6 +93,31 @@ class May(BaseHTTPRequestHandler):
         tra = json.dumps({"dung": dung, "gan": gan, "nhan_xet": nx}, ensure_ascii=False)
         self._gui(200, {"candidates": [{"content": {"parts": [{"text": "```json\n" + tra + "\n```"}]}}],
                         "usageMetadata": {"promptTokenCount": len(loi_nhac) // 3, "candidatesTokenCount": 40}})
+
+    def _soat(self, loi_nhac):
+        """GĐ16: nêu các lỗi cài sẵn trong thu-nghiem/tao_ho_so_soat.py nếu cả hai câu đều có trong lời nhắc, kèm một chỗ bịa."""
+        if "KIỂM LẠI CHỖ BỎ SÓT" in loi_nhac:
+            cau = "Nhà vệ sinh học sinh đôi lúc còn mùi, trường đã phân công trực"
+            return {"da_nhac": [{"so": 1, "trich": cau}] if cau in loi_nhac else []}
+        tep = re.split(r"^\[T(\d+)\] ", loi_nhac.split("ĐÃ BÁO RỒI")[0], flags=re.M)
+        khoi = [(f"T{a}", re.sub(r"\s+", " ", b)) for a, b in zip(tep[1::2], tep[2::2])]
+        tim = lambda c: next((t for t, b in khoi if c in b), None)
+        ra = [{"loai": "lech", "ten": "Chỗ AI tự bịa ra", "chi_tiet": "Không có trong tệp nào.", "trich": [
+            {"tep": khoi[0][0], "trich": "câu này không có trong tệp", "gia_tri": "1"}, {"tep": khoi[0][0], "trich": "câu kia cũng không có 2", "gia_tri": "2"}]}]
+        a, b = "Ngày 13/11/2026 trường đón Đoàn kiểm tra an toàn thực phẩm", "ngày 05/11/2026, Đoàn kiểm tra an toàn thực phẩm"
+        if tim(a) and tim(b):
+            ra.append({"loai": "lech", "ten": "Ngày đoàn kiểm tra lệch: 13/11 và 05/11/2026", "chi_tiet": "Báo cáo ghi khác biên bản của đoàn.",
+                       "trich": [{"tep": tim(a), "trich": a, "gia_tri": "13/11/2026"}, {"tep": tim(b), "trich": b, "gia_tri": "05/11/2026"}],
+                       "de_nghi": {"tep": tim(a), "cu": a, "moi": a.replace("13/11", "05/11")}})
+        a, b = "Cán bộ quản lý, giáo viên hoàn thành lớp bồi dưỡng", "mỗi trường cử 01 hiệu trưởng hoặc cấp phó"
+        if tim(a) and tim(b):
+            ra.append({"loai": "rong", "ten": "Câu viết rộng hơn minh chứng", "chi_tiet": "Báo cáo ghi cả giáo viên, kế hoạch của Sở chỉ mời hiệu trưởng hoặc cấp phó.",
+                       "trich": [{"tep": tim(a), "trich": a}, {"tep": tim(b), "trich": b}]})
+        b = "nhà vệ sinh học sinh đôi lúc còn mùi, khu tập kết rác chưa được vệ sinh thường xuyên"
+        if tim(b):
+            ra.append({"loai": "sot", "ten": "Bỏ sót tồn tại đã ghi nhận", "chi_tiet": "Báo cáo không nhắc tồn tại về nhà vệ sinh và khu tập kết rác.",
+                       "trich": [{"tep": tim(b), "trich": b}]})
+        return {"cho": ra}
 
     def _doc_hieu(self, loi_nhac):
         """Câu có chữ "saiso" thì cố tình trả số không có trong câu (để kiểm chương trình bỏ số sai)."""
@@ -150,6 +205,100 @@ class May(BaseHTTPRequestHandler):
         tra = json.dumps({"doan": ra}, ensure_ascii=False)
         self._gui(200, {"candidates": [{"content": {"parts": [{"text": tra}]}}],
                         "usageMetadata": {"promptTokenCount": len(loi_nhac) // 3, "candidatesTokenCount": 80 * len(ra)}})
+
+    # ---------- GĐ15 tự đánh giá ----------
+    def _tra(self, obj, loi_nhac):
+        tra = json.dumps(obj, ensure_ascii=False)
+        self._gui(200, {"candidates": [{"content": {"parts": [{"text": tra}]}}],
+                        "usageMetadata": {"promptTokenCount": len(loi_nhac) // 3, "candidatesTokenCount": len(tra) // 3}})
+
+    def _tach_y(self, loi_nhac):
+        """Tách theo dấu phẩy, chấm phẩy, chấm; bỏ mẩu quá ngắn. Tên ý lấy ở bảng TEN_Y nếu có."""
+        ra = []
+        for muc, chu in re.findall(r"^Mức (\d): (.+)$", loi_nhac, re.M):
+            for trich, ten, can in Y_GIA:
+                if trich in chu and MUC_GIA.get(trich, "1") == muc:
+                    ra.append({"muc": muc, "trich": trich, "ten": ten, "can": can})
+            if not any(x["muc"] == muc for x in ra):
+                for m in re.split(r"[,;.]\s+|\.$", chu):
+                    if len(m.strip()) > 8:
+                        ra.append({"muc": muc, "trich": m.strip(), "ten": " ".join(m.split()[:6]), "can": ["Hồ sơ liên quan"]})
+        return ra
+
+    def _tim_mc(self, loi_nhac):
+        ra = []
+        gv = "FROM dl_giao_vien WHERE vi_tri='Giáo viên' AND trang_thai='Đang làm việc'"
+        for so, ten in re.findall(r"^(\d+)\. \(Mức \d\) (.*?): \"", loi_nhac, re.M):
+            kd, sql, tu = bo_dau(ten), [], [ten]
+            if "so luong" in kd:
+                sql = [("Số giáo viên đang làm việc", f"SELECT COUNT(*) {gv}"), ("Số lớp học", "SELECT COUNT(*) FROM dl_lop"),
+                       ("Tên giáo viên", "SELECT ho_ten FROM dl_giao_vien LIMIT 5")]          # cố tình: chương trình phải bỏ câu này
+                tu = ["định mức giáo viên"]
+            elif "co cau" in kd:
+                sql, tu = [("Giáo viên theo môn dạy", f"SELECT mon_day, COUNT(*) AS \"số giáo viên\" {gv} GROUP BY mon_day ORDER BY 2 DESC")], ["số tiết từng môn"]
+            elif "trinh do" in kd:
+                sql, tu = [("Giáo viên theo trình độ", f"SELECT trinh_do, COUNT(*) AS \"số giáo viên\" {gv} GROUP BY trinh_do ORDER BY 2 DESC")], ["trên chuẩn"]
+            elif "phan cong" in kd:
+                sql, tu = [("Lớp có giáo viên chủ nhiệm", "SELECT COUNT(gvcn) AS \"lớp có chủ nhiệm\", COUNT(*) AS \"tổng số lớp\" FROM dl_lop")], ["phân công chuyên môn"]
+            elif "sinh hoat" in kd:
+                tu = ["sinh hoạt chuyên môn"]
+            elif "boi duong" in kd:
+                tu = ["bồi dưỡng thường xuyên"]
+            elif "ke hoach" in kd:
+                tu = ["kế hoạch bài dạy", "kế hoạch giáo dục"]
+            elif "doi moi" in kd:
+                tu = ["chuyên đề", "phương pháp dạy học"]
+            elif "duy tri" in kd:
+                tu = ["biên chế giáo viên"]
+            ra.append({"id": int(so), "sql": [{"nhan": a, "sql": b} for a, b in sql], "tu_khoa": tu})
+        return ra
+
+    def _xet_mc(self, loi_nhac):
+        nguon = dict(re.findall(r"^\[([SD]\d+)\] (.*)$", loi_nhac, re.M))
+        ra = []
+        for so, ten, cac in re.findall(r"^(\d+)\. \(Mức \d\) (.*?): \".*Nguồn: (.*)$", loi_nhac, re.M):
+            kd, cc, chu = bo_dau(ten), [], ""
+            for n in cac.split(", "):
+                if n[0] == "S":
+                    cc.append({"nguon": n})
+                else:
+                    nd = nguon[n].split(": ", 1)[1]
+                    khoa = {"trinh": "tren chuan", "sinh": "sinh hoat chuyen mon", "boi": "boi duong", "ke h": "ke hoach bai day",
+                            "van": "chuyen de", "doi": "chuyen de", "duy": "bien che"}
+                    k = next((v for d, v in khoa.items() if kd.startswith(d)), "")
+                    cau = [c for c in re.split(r"(?<=\.)\s", nd) if k and k in bo_dau(c) and "không liên quan" not in c]
+                    if cau:
+                        cc.append({"nguon": n, "trich": cau[0]})
+                        chu += cau[0]
+            o = {"id": int(so), "can_cu": cc, "muc_do": "mot_phan" if cc else "chua", "thieu": THIEU_GIA.get(kd.split()[0], ""), "lech": None}
+            if kd.startswith("trinh do"):
+                o.update(muc_do="co", thieu="")
+                s = next((n for n in cac.split(", ") if n[0] == "S"), None)
+                d = next((x["nguon"] for x in cc if x["nguon"][0] == "D"), None)
+                a = s and re.search(r"Thạc sĩ: (\d+)", nguon[s])
+                b = d and re.search(r"trên chuẩn (\d+)/", nguon[d])
+                if a and b and a.group(1) != b.group(1):
+                    o["lech"] = {"mo_ta": "Số giáo viên thạc sĩ", "nen": a.group(1),
+                                 "chon": [{"gia_tri": a.group(1), "nguon": s}, {"gia_tri": b.group(1), "nguon": d}]}
+            if kd.startswith("boi duong") and "đã hoàn thành" in chu:
+                o.update(muc_do="co", thieu="")
+            ra.append(o)
+        return ra
+
+    def _viet_ht(self, loi_nhac):
+        ra = []
+        for khoi in re.split(r"\n\n(?=Ý \d+\.)", loi_nhac.split("\nQuy tắc:")[0])[0:]:
+            m = re.search(r"Ý (\d+)\. ", khoi)
+            if not m:
+                continue
+            cau = []
+            for ma, nd in re.findall(r"^- \((MC[^)]*)\) (.*)$", khoi, re.M):
+                t = re.match(r"«(.*?)».*?: \"(.*)\"$", nd)
+                if t and "DÙNG SỐ" in khoi:
+                    continue                    # chỗ lệch: theo số đã chọn (nguồn Dữ liệu trường)
+                cau.append(f"Theo {t.group(1)}: {t.group(2).rstrip('.')} ({ma})." if t else f"{nd.rstrip('.')} ({ma}).")
+            ra.append({"id": int(m.group(1)), "van": " ".join(cau)})
+        return ra
 
     def _gui(self, ma, obj):
         b = json.dumps(obj).encode()

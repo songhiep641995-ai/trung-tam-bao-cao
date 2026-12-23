@@ -1,0 +1,33 @@
+{% extends "nen.html" %}{% import "_tdg_dau.html" as d %}{% block tieu_de %}Ý {{ y.ma }} – tiêu chí {{ tc.ma }}{% endblock %}
+{% block noi_dung %}
+<p><a href="/tu-danh-gia/{{ lam.id }}?buoc=2">← Các ý của tiêu chí {{ tc.ma }}</a></p>
+<div class="dau-trang"><div><h1>Ý {{ y.ma }}. {{ y.ten }}</h1><p class="mo">Tiêu chí {{ tc.ma }}. {{ tc.ten }}, năm học {{ lam.nam_hoc }}. Lời thông tư: “{{ y.trich }}”.</p></div></div>
+{{ d.buoc(2, tc, lam) }}
+{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+{% set ban = lam.trang_thai == "ban" %}{% set url = "/tu-danh-gia/" ~ lam.id ~ "/y/" ~ y.id %}
+{% if ban %}{{ d.dang_lam("/tu-danh-gia/" ~ lam.id ~ "/trang-thai", lam.buoc) }}{% elif lam.loi %}<p class="loi">{{ lam.loi }}</p>{% endif %}
+{% if y.de_nghi %}{{ d.de_nghi(lam, y, van_html, MUC_DO) }}{% endif %}
+<div class="hai-ben-bc"><div class="hop" style="margin-top:0">
+  <div style="display:flex;justify-content:space-between"><b style="font-size:17px">Minh chứng</b><span class="tt {{ d.mau(y.muc_do) }}">{{ MUC_DO[y.muc_do] }}</span></div>
+  {% for n in y.can_cu %}<div class="nguon-o">
+    {% if n.loai == "dl" %}<span class="ng dl">Dữ liệu trường</span>{% for m in n.mc %}<span class="mc">{{ m }}</span> {% endfor %}<b>{{ n.nhan }}</b><div style="margin-top:8px">{{ n.chu }}</div><details class="sql"><summary>Cách chương trình đếm</summary><code>{{ n.sql }}</code></details>
+    {% else %}<span class="ng kho">Kho hồ sơ</span><span class="mc">{{ n.mc[0] }}</span> <b>{{ n.ten }}</b><div class="trich">“{{ n.trich }}”</div>{% endif %}
+    <form method="post" action="{{ url }}" class="hang-nut">{% if n.loai == "kho" %}<a href="/ho-so/{{ n.ho_so_id }}">Mở bản gốc{% if n.trang %} (trang {{ n.trang }}){% endif %}</a>{% else %}<a href="/du-lieu-truong">Mở Dữ liệu trường</a>{% endif %}
+      {% if not ban %}<input type="hidden" name="so" value="{{ loop.index0 }}"><button class="nut-nho2 vien" name="viec" value="bo" onclick="return confirm('Bỏ minh chứng này khỏi ý {{ y.ma }}? Hồ sơ trong kho không bị xóa.')">Bỏ khỏi ý này</button>{% endif %}</form></div>
+  {% else %}<p class="mo">Chưa tìm thấy minh chứng nào cho ý này.</p>{% endfor %}
+  {% if y.lech %}<div class="nguon-o lech"><b>⚠ Hai nguồn lệch nhau: {{ y.lech.mo_ta }}</b>
+    <ul style="margin:8px 0;padding-left:18px">{% for x in y.lech.chon %}<li><b>{{ x.gia_tri }}</b> theo {{ x.nguon }}</li>{% endfor %}</ul>
+    <p style="margin:0">{% if y.lech.nguoi %}{{ y.lech.nguoi }} đã chọn {{ y.lech.chon[y.lech.dung].gia_tri }}.{% else %}Đang tạm dùng {{ y.lech.chon[y.lech.dung].gia_tri }}. Không chọn vẫn làm tiếp được.{% endif %}</p>
+    {% if not ban %}<div class="hang-nut">{% for x in y.lech.chon %}<form method="post" action="{{ url }}"><input type="hidden" name="so" value="{{ loop.index0 }}"><button class="nut-nho2 {{ 'chinh' if loop.index0 == y.lech.dung else 'vien' }}" name="viec" value="chon_lech">Dùng {{ x.gia_tri }}</button></form>{% endfor %}</div>{% endif %}</div>{% endif %}
+  {% if y.muc_do != "co" and y.thieu %}<p><span class="thieu">Thiếu: {{ y.thieu }}</span></p>{% endif %}
+  {% if not ban %}<details class="sua-o"><summary>Sửa mức độ hoặc phần còn thiếu</summary><form method="post" action="{{ url }}" class="dong-sua"><select name="muc_do" style="width:auto;margin:0" aria-label="Mức độ">{% for m, t in MUC_DO.items() %}<option value="{{ m }}" {% if m == y.muc_do %}selected{% endif %}>{{ t }}</option>{% endfor %}</select><input name="thieu" value="{{ y.thieu }}" maxlength="160" placeholder="Còn thiếu gì"><button class="nut-nho2 chinh" name="viec" value="muc_do">Lưu</button></form></details>{% endif %}
+</div><div class="ben-bc">
+  <div class="hop"><b>Câu trong báo cáo</b>
+    {% if y.van %}<div class="ai-viet">{{ van_html(y.van)|safe }}</div>{% if y.canh_bao %}<p class="dong-nho cam">⚠ {{ y.canh_bao }}</p>{% endif %}{% if y.can_viet %}<p class="dong-nho cam">Minh chứng đã đổi, câu này cần viết lại.</p>{% endif %}{% if y.sua_tay %}<p class="dong-nho">{{ y.nguoi }} đã sửa</p>{% endif %}
+    {% else %}<p class="mo">{{ "Chưa viết." if y.can_cu else "Chưa có minh chứng nên AI không viết. Báo cáo ghi rõ phần thiếu." }}</p>{% endif %}
+    {% if not ban %}<details class="sua-o"><summary>{{ "Sửa câu này" if y.van else "Tự viết" }}</summary><form method="post" action="{{ url }}"><textarea name="van" rows="7" maxlength="3000">{{ y.van }}</textarea><button class="nut-nho2 chinh" name="viec" value="sua_van">Lưu câu</button></form></details>
+    {% if y.can_cu %}<form method="post" action="{{ url }}" class="hang-nut"><button class="nut-nho2 vien" name="viec" value="viet_lai" {% if y.sua_tay %}onclick="return confirm('Câu thầy cô đã sửa sẽ bị thay. Viết lại?')"{% endif %}>✦ AI viết {{ "lại " if y.van }}ý này</button></form>{% endif %}{% endif %}</div>
+  {% if not ban %}<div class="hop"><b>Thêm minh chứng cho ý này</b><p class="mo">Không bắt buộc.</p>
+    <form method="post" action="{{ url }}"><select name="ho_so_id" required aria-label="Hồ sơ"><option value="">Chọn từ kho…</option>{% for h in ho_so %}<option value="{{ h.id }}">{{ (h.ten_hien_thi or h.ten_goc)[:110] }}</option>{% endfor %}</select><div class="hang-nut"><button class="nut-nho2 vien" name="viec" value="them_ho_so">Cho AI đọc hồ sơ này</button><a href="/ho-so">Nộp tệp mới</a></div></form></div>{% endif %}
+</div></div>
+{% endblock %}

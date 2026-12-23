@@ -16,6 +16,9 @@ import threading
 import time
 import urllib.request
 
+# Mỗi lần đọc dùng 1 luồng. Để Tesseract tự mở nhiều luồng thì hai bản quét đọc cùng lúc tranh nhau lõi máy, một trang từ 2 giây thành hơn 60 giây.
+os.environ.setdefault("OMP_THREAD_LIMIT", "1")
+
 TRANG_TOI_DA = int(os.environ.get("OCR_TRANG_TOI_DA", "60"))   # PDF scan dài quá thì chỉ đọc chừng này trang
 NGON_NGU = os.environ.get("OCR_NGON_NGU", "vie")
 BO_CHU_TOT_URL = os.environ.get("OCR_BO_CHU_URL",
