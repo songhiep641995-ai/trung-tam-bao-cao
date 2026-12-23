@@ -21,6 +21,21 @@
     <textarea name="ban_do" rows="9">{{ ban_do }}</textarea></label>
   <button class="chinh">Lưu</button>
 </form>
+<form method="post" action="/cai-dat-ai/ocr" class="hop" id="ocr">
+  <h2>Đọc ảnh quét (OCR)</h2>
+  <p class="nho">Bộ chữ Tesseract: {% if ocr.bo_chu_tot %}bản tốt nhất (12 MB){% else %}bản rút gọn (đang tải bản tốt nhất){% endif %}.
+    Trong kho có {{ ocr.ho_so }} hồ sơ quét, khoảng {{ ocr.trang }} trang{% if ocr.da_ai %}, {{ ocr.da_ai }} hồ sơ đã do AI đọc{% endif %}.</p>
+  <label><input type="checkbox" name="ocr_ai" value="1" {% if cd.get('ocr_ai_bat') %}checked{% endif %} {% if not co_khoa %}disabled{% endif %}>
+    Dùng Claude (Haiku) chép chữ trang quét – chính xác hơn, đọc được cả chữ viết tay; khoảng 0,001 USD (~25đ) một trang</label>
+  <p class="nho">Đọc lại {{ ocr.trang }} trang đang có bằng AI: ước tính {{ "%.4f"|format(ocr.usd)|replace(".", ",") }} – {{ "%.4f"|format(ocr.usd_cao)|replace(".", ",") }} USD
+    (chưa gồm đọc hiểu con số lại, xem ở Sổ sự kiện).{% if ocr.da_trang %} Đã tiêu cho {{ ocr.da_trang }} trang: {{ "%.4f"|format(ocr.da_tieu)|replace(".", ",") }} USD.{% endif %}
+    Tắt ô trên thì đọc lại bằng Tesseract bản tốt + từ điển (miễn phí).</p>
+  <label>Từ điển sửa dấu của trường (mỗi dòng một cụm từ hai chữ trở lên; OCR đọc cùng chữ cái mà sai dấu thì sửa theo đây)
+    <textarea name="tu_dien" rows="6" placeholder="Ngô Thị Mỹ Linh&#10;Lớp học mở">{{ cd.get('tu_dien_ocr', '') }}</textarea></label>
+  <p class="nho"><small>Đã có sẵn {{ so_tu_san }} cụm hay gặp (Đống Đa, Tân Hòa, triển khai, kết quả, Hiệu trưởng…).</small></p>
+  <button class="chinh" name="hanh_dong" value="luu">Lưu</button>
+  {% if ocr.ho_so %}<button name="hanh_dong" value="doc_lai">Lưu và đọc lại {{ ocr.ho_so }} hồ sơ quét</button>{% endif %}
+</form>
 <form method="post" action="/cai-dat-ai/thu" class="hop">
   <h2>Chạy bộ câu hỏi thử</h2>
   <p class="nho">Hỏi {{ so_cau }} câu mẫu (đếm, hỏi tên, hỏi nối tiếp, câu mơ hồ). Mất khoảng 1 phút, tốn khoảng 0,01 USD với Haiku.</p>

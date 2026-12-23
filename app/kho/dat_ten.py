@@ -118,8 +118,12 @@ def doc(chu: str, ten_goc: str, goi_y: str = "", goc_trai: str = "") -> dict:
 
     # Số hiệu: chỉ ở góc trên trái (dòng "Số:"), không bao giờ lấy số của văn bản được nhắc tới trong thân bài.
     so, ky_hieu = _so_hieu_trong(goc_trai) if goc_trai else (None, None)
+    so_ca_trang, ky_ca_trang = _so_hieu_trong(phan_dau)
     if not ky_hieu:
-        so, ky_hieu = _so_hieu_trong(phan_dau)
+        so, ky_hieu = so_ca_trang, ky_ca_trang
+    elif ky_ca_trang and ky_ca_trang != ky_hieu and bo_dau(ky_ca_trang) == bo_dau(ky_hieu) \
+            and ky_ca_trang.count("Đ") > ky_hieu.count("Đ"):
+        ky_hieu = ky_ca_trang     # OCR hay đọc mất nét ngang của Đ ("KH-ĐD"), hiếm khi thêm nét: lấy bản nhiều Đ hơn
     m_tep = RE_SO_HIEU_TEN_TEP.match(goc_ten.strip()) or RE_SO_HIEU_TEN_TEP_2.match(goc_ten.strip())
     so_tep = m_tep.group(1) if m_tep else None
     if ky_hieu:

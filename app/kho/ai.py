@@ -143,6 +143,41 @@ def doc_so_hieu_trong_anh(anh_png: bytes) -> str:
     return so if re.fullmatch(r"\d{1,5}", so) else ""
 
 
+LOI_NHAC_CHEP_TRANG = """Ảnh là một trang văn bản tiếng Việt được quét (kế hoạch, báo cáo, quyết định... của trường học).
+Hãy CHÉP LẠI NGUYÊN VĂN mọi chữ trên trang, đúng chính tả và đúng DẤU tiếng Việt như trong ảnh.
+- Giữ thứ tự từ trên xuống, mỗi dòng của văn bản một dòng. Phần đầu hai cột (tên cơ quan bên trái, quốc hiệu bên phải) thì chép cột trái trước rồi cột phải.
+- Giữ nguyên mọi con số, dấu chấm phẩy trong số (1.318; 92,35%), số hiệu (Số: 432/KH-ĐĐ), ngày tháng.
+- Số La Mã viết đúng chữ La Mã: I, II, III, IV, V, VI... (không viết thành H, IH, Ill).
+- Bảng: mỗi hàng một dòng, các ô cách nhau bằng " | ".
+- Chữ viết tay (số hiệu, ngày, chữ ký) đọc được thì chép; không đọc được thì ghi [?]. Không đoán, không thêm, không tóm tắt, không sửa nội dung.
+- Bỏ qua hình con dấu và chữ ký (chỉ chép chữ in trong dấu nếu đọc rõ).
+Chỉ trả về phần chữ đã chép, không viết lời giải thích."""
+
+# Giá Claude Haiku 5.5 (USD / 1 triệu token, prompt dưới 100k) – trang giá Anthropic 12/2026
+GIA_VAO, GIA_RA = 0.10, 0.50
+
+
+def chep_trang_anh(anh_jpeg: bytes, giay: int = 120) -> tuple[str, dict]:
+    """Nhờ Claude (nhìn ảnh) chép nguyên văn một trang quét. Trả (chữ, {mo_hinh, token_vao, token_ra, usd})."""
+    import base64
+    goc = os.environ.get("KHO_AI_CLAUDE_URL", "https://api.anthropic.com/v1").rstrip("/")
+    mo_hinh = mo_hinh_claude()
+    kq = _post(f"{goc}/messages",
+               {"model": mo_hinh, "max_tokens": 8000, "output_config": {"effort": "low"},
+                "messages": [{"role": "user", "content": [
+                    {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                 "data": base64.b64encode(anh_jpeg).decode()}},
+                    {"type": "text", "text": LOI_NHAC_CHEP_TRANG}]}]},
+               {"x-api-key": _khoa_claude(), "anthropic-version": "2023-06-01", "Content-Type": "application/json"}, giay)
+    if kq.get("stop_reason") in ("refusal", "max_tokens"):
+        raise LoiAI(f"Claude không chép hết trang ({kq.get('stop_reason')})")
+    van_ban = "".join(b.get("text", "") for b in kq.get("content", []) if b.get("type") == "text").strip()
+    u = kq.get("usage", {})
+    vao, ra = u.get("input_tokens") or 0, u.get("output_tokens") or 0
+    return van_ban, {"mo_hinh": mo_hinh, "token_vao": vao, "token_ra": ra,
+                     "usd": (vao * GIA_VAO + ra * GIA_RA) / 1e6}
+
+
 def thu_claude(khoa: str, mo_hinh: str) -> str:
     """Thử khóa mới trước khi lưu. Trả '' nếu được, ngược lại là lời báo lỗi dễ hiểu."""
     goc = os.environ.get("KHO_AI_CLAUDE_URL", "https://api.anthropic.com/v1").rstrip("/")

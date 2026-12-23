@@ -69,18 +69,28 @@ def nap_mot(ho_so_id: int):
             p = csdl.duong_dan_that(h["duong_dan"])
             da_ocr = True
             try:
+                tk = {}
                 if h["duoi"] == ".pdf":
                     trang_co_chu = {so for so, _ in kq.trang}
                     if 1 not in trang_co_chu:
                         goc_trai, anh_goc = _doc_goc(p, h["duoi"])
-                    them = ocr.doc_pdf(p, trang_co_chu)
+                    them = ocr.doc_pdf(p, trang_co_chu, ho_so_id, tk)
                     kq.trang = sorted(kq.trang + them, key=lambda x: x[0] or 0)
                 else:
                     goc_trai, anh_goc = _doc_goc(p, h["duoi"])
-                    kq.trang = ocr.doc_anh(p)
+                    kq.trang = ocr.doc_anh(p, ho_so_id, tk)
                     kq.so_trang = 1
-                kq.ghi_chu = ("Chữ đọc từ ảnh bằng OCR, có thể sai vài chữ." if len(kq.chu) >= 30
-                              else "Đã thử đọc ảnh bằng OCR nhưng gần như không thấy chữ.")
+                if 1 in tk.get("trang_ai", ()):
+                    goc_trai = ""        # AI đã chép trang 1 (cả dòng "Số:") – tin bản AI hơn Tesseract đọc góc
+                if len(kq.chu) < 30:
+                    kq.ghi_chu = "Đã thử đọc ảnh bằng OCR nhưng gần như không thấy chữ."
+                elif tk.get("trang_ai") and not tk.get("trang_tess"):
+                    kq.ghi_chu = f"Chữ đọc từ ảnh bằng AI ({ai.mo_ta_nao()})."
+                elif tk.get("trang_ai"):
+                    kq.ghi_chu = (f"Chữ đọc từ ảnh: {len(tk['trang_ai'])} trang bằng AI, {len(tk['trang_tess'])} trang bằng "
+                                  "OCR (có thể sai vài chữ).")
+                else:
+                    kq.ghi_chu = "Chữ đọc từ ảnh bằng OCR, có thể sai vài chữ."
             except Exception as e:   # ảnh hỏng, định dạng lạ: vẫn giữ bản gốc trong kho, chỉ không có chữ
                 traceback.print_exc()
                 kq.ghi_chu = f"Không đọc được chữ trong ảnh ({type(e).__name__}). Bản gốc vẫn lưu, tìm theo tên tệp."
