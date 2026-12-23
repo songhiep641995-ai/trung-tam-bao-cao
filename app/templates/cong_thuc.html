@@ -1,0 +1,91 @@
+{% extends "nen.html" %}{% block tieu_de %}Công thức: {{ m.ten }}{% endblock %}
+{% block noi_dung %}
+<p><a href="/mau-bao-cao">← Mẫu báo cáo</a></p>
+<div class="dau-trang"><div><h1>Công thức: {{ m.ten }}</h1>
+<p class="mo">{% if m.trang_thai == "dang_doc" %}AI đang đọc mẫu, trang tự cập nhật.{% else %}Mẫu <a href="/mau-bao-cao/{{ m.id }}/tep">{{ m.ten_tep }}</a>{% if m.ten_huong_dan %} + hướng dẫn {{ m.ten_huong_dan }}{% endif %}. Thầy cô xem từng ô lấy số ở đâu, số thử ra bao nhiêu.{% endif %}</p></div></div>
+<div class="buoc-bc"><span class="xong">✓ 1. Tải mẫu</span><span class="{{ 'xong' if m.trang_thai == 'da_duyet' else 'dang' }}">{{ '✓ ' if m.trang_thai == 'da_duyet' }}2. Duyệt công thức</span><span>3. Điền + nhận xét</span><span>4. Duyệt &amp; lưu kho</span></div>
+
+{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
+{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+
+{% if m.trang_thai == "dang_doc" %}
+<div class="hop trong" id="dang-doc"><b>{{ m.buoc or "AI đang đọc mẫu…" }}</b><p class="mo">Mẫu vài trang mất khoảng nửa phút; mẫu lớn vài phút.</p></div>
+<script>
+setInterval(async () => {
+  try { const r = await (await fetch("/mau-bao-cao/{{ m.id }}/trang-thai")).json();
+    if (r.trang_thai !== "dang_doc") location.reload();
+    else if (r.buoc) document.querySelector("#dang-doc b").textContent = r.buoc; } catch (e) {}
+}, 3000);
+</script>
+{% elif m.trang_thai == "loi" %}
+<div class="hop"><p class="loi">{{ m.loi }}</p>
+<form method="post" action="/mau-bao-cao/{{ m.id }}/viec"><input type="hidden" name="viec" value="doc_lai"><button class="chinh">Cho AI đọc lại</button></form></div>
+{% else %}
+
+<form method="post" action="/mau-bao-cao/{{ m.id }}/ky" class="hop dong-ky">
+  <b>Kỳ chạy thử:</b> <span>{{ ten_ky }}</span>
+  <select name="nam_hoc" aria-label="Năm học">{% for n in cac_nam %}<option {% if n == m.nam_hoc %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+  <input type="date" name="ky_tu" value="{{ m.ky_tu or '' }}" aria-label="Từ ngày"><input type="date" name="ky_den" value="{{ m.ky_den or '' }}" aria-label="Đến ngày">
+  <button class="nut-vien nut-nho2">Đổi kỳ, chạy thử lại</button>
+  {% if not co_dl %}<span class="dong-nho cam">Chưa nạp Dữ liệu trường năm học {{ m.nam_hoc }}: các ô lấy từ Dữ liệu trường sẽ báo lỗi.</span>{% endif %}
+</form>
+
+<div class="chip">
+  <span class="tt xanh">{{ tk.chac }} ô chắc chắn</span>
+  <span class="tt cam">{{ tk.can_xem }} ô cần xem</span>
+  <span class="tt xam">{{ tk.tay }} ô nhập tay</span>
+  <span class="tt tim">{{ tk.nhan_xet }} đoạn nhận xét AI viết</span>
+  {% if tk.bo_qua %}<span class="tt xam">{{ tk.bo_qua }} chỗ bỏ qua</span>{% endif %}
+  <form method="get" style="margin-left:auto"><select name="loc" onchange="this.form.submit()" aria-label="Thứ tự">
+    <option value="can_xem" {% if loc == "can_xem" %}selected{% endif %}>Hiện ô cần xem trước</option>
+    <option value="" {% if loc == "" %}selected{% endif %}>Theo thứ tự trong mẫu</option>
+    <option value="an_bo_qua" {% if loc == "an_bo_qua" %}selected{% endif %}>Ẩn chỗ bỏ qua</option></select></form>
+</div>
+
+<div class="cuon"><table class="bang bang-ct">
+<tr><th style="width:240px">Ô trong mẫu</th><th>AI định lấy số ở đâu</th><th style="width:150px">Số thử</th></tr>
+{% for o in ds %}
+<tr id="o{{ o.id }}" class="{{ 'noi' if o.can_xem else '' }}{{ ' mo-nhat' if o.nguon == 'bo_qua' else '' }}">
+  <td><b>{{ o.nhan }}</b><span class="dong-nho">Ô {{ o.thu_tu }}{% if o.muc %} · {{ o.muc[:60] }}{% endif %}</span></td>
+  <td><span class="ng {{ {'du_lieu':'dl','su_kien':'sk','chi_so':'sk','kho':'kho'}.get(o.nguon, 'tay') }}">{{ NGUON.get(o.nguon, "?") }}</span>{{ o.mo_ta or "" }}
+    {% if o.nguon == "du_lieu" and o.cach.sql %}<details class="sql"><summary>Câu SQL</summary><code>{{ o.cach.sql }}</code></details>{% endif %}
+    {% if o.nguon == "su_kien" %}<span class="dong-nho">{{ o.cach.chu_de }} · {{ o.cach.ten }}</span>{% endif %}
+    {% if o.nguon == "kho" %}<span class="dong-nho">hồ sơ “{{ o.cach.ho_so }}” · hàng “{{ o.cach.hang }}” · cột “{{ o.cach.cot }}”</span>{% endif %}
+    {% if o.cach.ghi %}<span class="dong-nho">{{ o.cach.ghi }}</span>{% endif %}
+    {% if o.loi_thu %}<span class="dong-nho cam">⚠ {{ o.loi_thu }}</span>{% endif %}
+    {% if o.hoi and not o.xac_nhan %}<div class="hoi-ai">✦ <b>AI hỏi:</b> {{ o.hoi }}</div>{% endif %}
+    <details class="sua-o" {% if o.can_xem %}open{% endif %}><summary>Sửa ô này</summary>
+      <form method="post" action="/mau-bao-cao/{{ m.id }}/o/{{ o.id }}" class="dong-sua">
+        <input type="hidden" name="loc" value="{{ loc }}">
+        {% if o.nguon not in ("bo_qua",) and not o.xac_nhan and not o.loi_thu %}<button name="chon" value="dung" class="nut-nho2 {{ 'chinh' if o.can_xem and not o.loi_thu else '' }}">Đúng</button>{% endif %}
+        <input name="goi_y" maxlength="300" placeholder="Nói lại ý cho AI, vd “chỉ tính học sinh nữ khối 5”"><button name="chon" value="hoi_lai" class="nut-nho2">✦ AI lập lại</button>
+      </form>
+      <form method="post" action="/mau-bao-cao/{{ m.id }}/o/{{ o.id }}" class="dong-sua">
+        <input type="hidden" name="loc" value="{{ loc }}">
+        <button name="chon" value="tay" class="nut-nho2">Chuyển sang nhập tay</button>
+        <button name="chon" value="nhan_xet" class="nut-nho2">Là chỗ viết nhận xét</button>
+        <button name="chon" value="bo_qua" class="nut-nho2">Bỏ qua ô này</button>
+      </form>
+    </details>
+  </td>
+  <td>{% if o.nguon in ("bo_qua",) %}<span class="mo">—</span>
+    {% elif o.nguon == "nhan_xet" %}<span class="tt tim">AI viết</span>
+    {% elif o.nguon == "tay" %}{% if o.gia_tri_thu %}<div class="so-thu">{{ o.gia_tri_thu }}</div>{% endif %}<span class="tt xam">nhập tay</span>
+    {% else %}<div class="so-thu">{{ o.gia_tri_thu or "?" }}</div>
+      {% if o.can_xem %}<span class="tt cam">cần xem</span>{% else %}<span class="tt xanh">✓ {{ "đã duyệt" if o.xac_nhan else "chắc" }}</span>{% endif %}{% endif %}</td>
+</tr>
+{% endfor %}
+</table></div>
+
+<div class="nut cuoi-ct">
+  <form method="post" action="/mau-bao-cao/{{ m.id }}/viec"><input type="hidden" name="viec" value="thu_lai"><button class="nut-vien">Chạy thử lại</button></form>
+  <form method="post" action="/mau-bao-cao/{{ m.id }}/viec"><input type="hidden" name="viec" value="doc_lai"><button class="nut-vien" onclick="return confirm('Cho AI đọc lại cả mẫu? Công thức hiện tại sẽ bỏ.')">Cho AI đọc lại</button></form>
+  {% if co_quyen(toi, "quan_ly_tai_khoan") %}<form method="post" action="/mau-bao-cao/{{ m.id }}/viec"><input type="hidden" name="viec" value="xoa"><button class="phu" onclick="return confirm('Xóa mẫu này và công thức?')">Xóa mẫu</button></form>{% endif %}
+  <span style="flex:1"></span>
+  {% if m.trang_thai == "da_duyet" %}<span class="tt xanh">✓ Đã duyệt {{ m.duyet_luc|gio }} bởi {{ m.duyet_boi }}</span>
+  {% else %}<form method="post" action="/mau-bao-cao/{{ m.id }}/viec"><input type="hidden" name="viec" value="duyet"><button class="chinh" {% if tk.can_xem %}disabled title="Còn ô cần xem"{% endif %}>Duyệt công thức</button></form>{% endif %}
+</div>
+<p class="mo"><small>AI đã gọi {{ m.lan_goi }} lần · {{ "{:,}".format((m.token_vao or 0) + (m.token_ra or 0)).replace(",", ".") }} token · {{ "%.4f"|format(m.usd or 0)|replace(".", ",") }} USD{% if m.mo_hinh %} · {{ m.mo_hinh }}{% endif %}.
+  Bước điền mẫu + AI viết nhận xét + lưu vào kho: giai đoạn sau (GĐ14).</small></p>
+{% endif %}
+{% endblock %}
