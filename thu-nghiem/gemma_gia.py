@@ -258,7 +258,7 @@ class May(BaseHTTPRequestHandler):
         return ra
 
     def _xet_mc(self, loi_nhac):
-        nguon = dict(re.findall(r"^\[([SD]\d+)\] (.*)$", loi_nhac, re.M))
+        nguon = dict(re.findall(r"^\[([SDT]\d+)\] (.*)$", loi_nhac, re.M))
         ra = []
         for so, ten, cac in re.findall(r"^(\d+)\. \(Mức \d\) (.*?): \".*Nguồn: (.*)$", loi_nhac, re.M):
             kd, cc, chu = bo_dau(ten), [], ""

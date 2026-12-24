@@ -1,0 +1,11 @@
+{% extends "nen.html" %}{% block tieu_de %}Các mục trên website trường{% endblock %}
+{% block noi_dung %}
+<p><a href="/so-su-kien?tab=anh">← Sổ sự kiện</a></p>
+<div class="dau-trang"><div><h1>Các mục trên website trường</h1><p class="mo">Tủ Mây đọc tin ở các mục thầy cô chọn, mỗi sáng xem bài mới. Chỉ giữ chữ và link, không tải ảnh về. Họ tên trong bài được che trước khi lưu.</p></div>
+<form method="post" action="/so-su-kien/muc"><button class="nut-vien" name="viec" value="cap_nhat">{{ "Cập nhật danh sách mục" if ds|length > 1 else "Lấy danh sách mục từ website" }}</button></form></div>
+{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+<form method="post" action="/so-su-kien/muc" class="hop">
+<div class="luoi-muc">{% for m in ds %}<label><input type="checkbox" name="ma" value="{{ m.ma }}" {% if m.chon %}checked{% endif %}><span>{{ m.ten }}{% if m.so_bai %} <small class="mo">đã đọc {{ m.so_bai }} bài</small>{% endif %}</span></label>{% endfor %}</div>
+<div class="nut cuoi-ct"><button class="chinh" name="viec" value="luu" {% if tt.dang_chay %}disabled{% endif %}>Lưu và đọc các mục đã chọn</button>{% if tt.dang_chay %} <span class="mo">Đang đọc website trường, chờ lượt này xong.</span>{% endif %}</div>
+</form>
+{% endblock %}

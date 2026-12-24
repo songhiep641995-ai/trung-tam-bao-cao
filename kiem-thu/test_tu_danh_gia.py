@@ -182,6 +182,57 @@ def test_do_lai_y_chua_co(kho):
 
 
 @tc("BM3")
+def test_tin_bai_lam_minh_chung(kho, monkeypatch):
+    """Tin bài trên website trường được dùng làm minh chứng kèm link; chỉ ảnh người chọn mới tải về, lưu cùng báo cáo và vào Word."""
+    import io
+    import docx
+    from PIL import Image
+    from app.kho import csdl, web_truong as w
+    t = kho["t"]
+    w.khoi_tao()
+    with csdl.ket_noi() as c:
+        for i, (ngay, chu) in enumerate((("2026-11-05 08:00", "Tổ 4 sinh hoạt chuyên môn theo nghiên cứu bài học với 12 giáo viên dự giờ."),
+                                         ("2020-11-05 08:00", "Tổ 3 sinh hoạt chuyên môn năm học cũ.")), 1):
+            c.execute("INSERT INTO tin_web (id, chuyen_muc, url, tieu_de, ngay_dang, mo_dau, noi_dung, so_anh, doc_luc) VALUES (?,?,?,?,?,'',?,8,1)",
+                      (i, "khoi-4", f"https://truong.example/khoi-4/a/ct/80234/{i}", f"Sinh hoạt tổ {i}", ngay, chu))
+            for k in range(8):
+                c.execute("INSERT INTO anh_web (tin_id, thu_tu, url) VALUES (?,?,?)", (i, k, f"https://anh.example/{i}-{k}.jpg"))
+            w._ghi_tim(c, i)
+    lam = _lam(kho)
+    y = next(y for y in t.ket_qua(lam) if y["ten"].startswith("Sinh hoạt"))
+    tin = [n for n in y["can_cu"] if n["loai"] == "tin"]
+    assert len(tin) == 1 and tin[0]["tin_id"] == 1 and "12 giáo viên" in tin[0]["trich"]     # tin năm 2020 quá cũ: không dùng
+    t.viet(lam, chay_nen=False)
+    assert not t.lay(lam)["loi"]
+    mc = next(m for m in t.cac_mc(lam) if m["ma"] == tin[0]["mc"][0])
+    assert mc["link"].endswith("/80234/1") and mc["noi"].startswith("Website trường: https://")
+
+    da_tai = []
+
+    def tai(url, may=None):
+        da_tai.append(url)
+        if url.endswith("-3.jpg"):
+            raise RuntimeError("404")
+        b = io.BytesIO(); Image.new("RGB", (2000, 1500), "navy").save(b, "JPEG")
+        return b.getvalue()
+    monkeypatch.setattr(w, "tai_anh", tai)
+    ids = [a["id"] for a in w.anh_cua_tin(1)]
+    with pytest.raises(ValueError, match="tối đa 6"):
+        t.chon_anh(lam, y["id"], 1, ids, "Người thử")
+    with pytest.raises(ValueError, match="không phải minh chứng"):
+        t.chon_anh(lam, y["id"], 2, ids[:1], "Người thử")
+    with pytest.raises(ValueError, match="không trả 1 ảnh"):
+        t.chon_anh(lam, y["id"], 1, ids[1:4], "Người thử")
+    assert "2 ảnh" in t.chon_anh(lam, y["id"], 1, ids[1:3], "Người thử") and len(da_tai) == 3   # ảnh đã có không tải lại
+    thu_muc = os.path.join(csdl.THU_MUC_KHO, "anh-bao-cao", str(lam))
+    assert len(os.listdir(thu_muc)) == 2
+    d = docx.Document(io.BytesIO(t.tao_word(lam)[1]))
+    assert len(d.inline_shapes) == 2 and any("Ảnh minh chứng" == p.text for p in d.paragraphs)
+    t.bo_can_cu(lam, y["id"], next(i for i, n in enumerate(_y(kho, lam, y["ma"])["can_cu"]) if n["loai"] == "tin"))
+    assert not os.listdir(thu_muc) and not t.anh_da_chon(lam)
+
+
+@tc("BM3")
 def test_doc_lai_chi_lam_chat_hon(kho):
     """Viết xong AI đọc lại: chỉ hạ mức, bỏ minh chứng hoặc viết lại; ý người đã quyết chỉ nhắc; trả lại được bản trước."""
     t, lam = kho["t"], _lam(kho)

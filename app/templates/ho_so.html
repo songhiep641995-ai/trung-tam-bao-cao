@@ -53,7 +53,7 @@
 <tr><th>Tệp gốc lúc nộp</th><td>{{ h.ten_goc }} · {{ h.co_byte|co }}</td></tr>
 <tr><th>Người nộp</th><td>{{ h.ten_nguoi_nop }}{% if h.to_chuyen_mon %} · {{ h.to_chuyen_mon }}{% endif %} · {{ h.nap_luc|gio }}</td></tr>
 {% if h.link %}<tr><th>Nguồn</th><td><a href="{{ h.link }}" rel="noopener noreferrer" target="_blank">{{ h.link }}</a></td></tr>{% endif %}
-{% if tin_anh %}<tr><th>Ảnh minh chứng</th><td>{{ tin_anh|sum(attribute="anh", start=[])|length }} ảnh · {{ tin_anh|sum(attribute="byte")|co }} · lưu ngày {{ (tin_anh|map(attribute="luc")|max)|gio }}</td></tr>{% endif %}
+{% if tin_anh %}<tr><th>Ảnh minh chứng</th><td>{{ tin_anh|sum(attribute="anh", start=[])|length }} ảnh trên website trường</td></tr>{% endif %}
 <tr><th>Ai được xem</th><td>{{ PHAM_VI[h.pham_vi] }}</td></tr>
 <tr><th>Nội dung đã đọc</th><td>{{ h.so_ky_tu or 0 }} ký tự, {{ h.so_doan or 0 }} đoạn{% if h.so_trang %}, {{ h.so_trang }} trang{% endif %}{% if so_o %}, {{ so_o }} ô số liệu{% endif %}</td></tr>
 </table>

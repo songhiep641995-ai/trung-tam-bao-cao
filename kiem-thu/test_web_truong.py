@@ -1,4 +1,4 @@
-"""GĐ11.1 – Đọc Tin tức sự kiện của website trường, tải ảnh về kho.
+"""GĐ11.1 – Đọc Tin tức sự kiện của website trường, chỉ giữ link ảnh.
 Thử trên website trường GIẢ (thu-nghiem/web_truong_gia.py) dựng theo khung HTML của web thật, to hơn thật:
 96 tin, nhiều tin 60 ảnh (web thật ~65 tin, nhiều nhất 51 ảnh)."""
 import json
@@ -73,46 +73,93 @@ def test_doc_mot_trang_tin_that():
     assert t4["anh"] == [] and t4["co_tep"]
 
 
+def _gia():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("gia", os.path.join(GOC_REPO, "thu-nghiem", "web_truong_gia.py"))
+    gia = importlib.util.module_from_spec(spec); spec.loader.exec_module(gia)
+    return gia
+
+
 @tc("CL1")
-def test_doc_ca_website_va_luu_anh(web_doc, web_gia):
-    """Bấm "Đọc lại ngay": đọc đủ 96 tin, lưu mọi ảnh (gốc + ảnh nhỏ) vào kho, ghi lỗi ảnh hỏng mà không dừng"""
+def test_doc_ca_website_chi_luu_link(web_doc, web_gia):
+    """Bấm "Đọc bài mới": đọc đủ 96 tin, giữ link mọi ảnh, KHÔNG tải ảnh nào; bài lỗi thì lượt sau đọc lại"""
     qt = dang_nhap(web_doc["goc"], "quan_tri")
     r = qt.post("/so-su-kien/doc-lai")
     assert "Đã bắt đầu" in r.text
     t = doc_xong(qt)
     db = csdl(web_doc["thu_muc"])
     assert db.execute("SELECT COUNT(*) FROM tin_web").fetchone()[0] == SO_BAI - 1   # tin số 7 báo 404 lần đầu
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("gia", os.path.join(GOC_REPO, "thu-nghiem", "web_truong_gia.py"))
-    gia = importlib.util.module_from_spec(spec); spec.loader.exec_module(gia)
+    gia = _gia()
     tong_anh = sum(gia.so_anh(i) if gia.so_anh(i) > 0 else (1 if gia.so_anh(i) == -1 else 0)
                    for i in range(SO_BAI) if i != 7)
-    assert db.execute("SELECT COUNT(*) FROM anh_web").fetchone()[0] == tong_anh
-    da_luu = db.execute("SELECT COUNT(*) FROM anh_web WHERE duong_dan IS NOT NULL").fetchone()[0]
-    assert da_luu == tong_anh - 1 == t["anh_moi"]        # chỉ ảnh 3 của tin số 5 hỏng
-    assert t["so_loi"] == 2                               # ảnh hỏng + tin 404
-    for a in db.execute("SELECT duong_dan, duong_dan_nho FROM anh_web WHERE duong_dan IS NOT NULL LIMIT 50"):
-        for d in a:
-            with open(os.path.join(web_doc["thu_muc"], "kho", d), "rb") as f:
-                assert f.read(3) == b"\xff\xd8\xff"
-    # Trang hiện đúng số và ảnh nhỏ xem được
+    assert db.execute("SELECT COUNT(*) FROM anh_web WHERE duong_dan IS NULL").fetchone()[0] == tong_anh == t["anh_moi"]
+    assert t["so_loi"] == 1 and httpx.get(web_gia + "/dem").json()["anh"] == 0      # không tải ảnh nào về
+    assert not os.listdir(os.path.join(web_doc["thu_muc"], "kho", "anh-web"))
     trang = qt.get("/so-su-kien?tab=tin").text
     assert "Ảnh minh chứng" in trang and "/anh-web/" in trang
-    assert "Ảnh đã lưu vào kho" in qt.get("/so-su-kien").text
-    anh_id = db.execute("SELECT id FROM anh_web WHERE duong_dan IS NOT NULL").fetchone()[0]
-    r = qt.get(f"/anh-web/{anh_id}?nho=1")
-    assert r.status_code == 200 and r.content[:3] == b"\xff\xd8\xff"
-    assert len(r.content) < len(qt.get(f"/anh-web/{anh_id}").content)   # ảnh nhỏ nhẹ hơn ảnh gốc
+    assert "Tủ Mây chỉ giữ link" in qt.get("/so-su-kien").text
+    a = db.execute("SELECT id, url FROM anh_web").fetchone()
+    k = httpx.Client(base_url=web_doc["goc"], cookies=qt.cookies, follow_redirects=False)
+    r = k.get(f"/anh-web/{a['id']}?nho=1")
+    assert r.status_code == 302 and r.headers["location"] == a["url"] + "?w=400" and r.headers["referrer-policy"] == "no-referrer"
 
-    # Lượt hai: không tải lại ảnh đã có, chỉ đọc tin còn thiếu và thử lại ảnh lỗi
-    dem_truoc = httpx.get(web_gia + "/dem").json()["anh"]
+    # Lượt hai: chỉ đọc bài còn thiếu
     qt.post("/so-su-kien/doc-lai")
     t2 = doc_xong(qt)
-    dem_sau = httpx.get(web_gia + "/dem").json()["anh"]
     assert db.execute("SELECT COUNT(*) FROM tin_web").fetchone()[0] == SO_BAI
-    so_anh_7 = gia.so_anh(7)
-    assert t2["anh_moi"] == so_anh_7 and dem_sau - dem_truoc == 2 * so_anh_7 + 3   # 24 ảnh (gốc + nhỏ) + ảnh hỏng thử 3 lần
+    assert t2["bai_moi"] == 1 and t2["anh_moi"] == gia.so_anh(7)
     db.close()
+
+
+@tc("CL1")
+def test_chon_muc_che_ten_va_link_hong(web_doc, web_gia, monkeypatch):
+    """Lấy danh sách mục từ menu, chọn thêm mục Liên đội; tên học sinh bị che trước khi lưu; link hỏng được báo, còn bản cũ thì dùng"""
+    qt = dang_nhap(web_doc["goc"], "quan_tri")
+    assert "Website trường có 3 mục" in qt.post("/so-su-kien/muc", data={"viec": "cap_nhat"}).text
+    assert "Chọn ít nhất một mục" in qt.post("/so-su-kien/muc", data={"viec": "luu"}).text
+    gv = dang_nhap(web_doc["goc"], "giao_vien")
+    assert gv.get("/so-su-kien/muc").status_code == 403 and gv.post("/so-su-kien/muc", data={"viec": "cap_nhat"}).status_code == 403
+    r = qt.post("/so-su-kien/muc", data={"viec": "luu", "ma": ["23304", "77585"]})
+    assert "Đã chọn 2 mục" in r.text
+    doc_xong(qt)
+    db = csdl(web_doc["thu_muc"])
+    assert db.execute("SELECT COUNT(*) FROM tin_web").fetchone()[0] == SO_BAI + 40
+    nd = db.execute("SELECT noi_dung FROM tin_web WHERE chuyen_muc='lien-doi'").fetchone()[0]
+    assert "[đã che tên]" in nd and "Trần Thị Thử" not in nd and "Lê Văn Mẫu" not in nd and "1.318" in nd
+
+    from app.kho import csdl as kho_csdl, web_truong as w
+    monkeypatch.setattr(kho_csdl, "THU_MUC_KHO", os.path.join(web_doc["thu_muc"], "kho"))
+    monkeypatch.setattr(kho_csdl, "DUONG_DAN_DB", os.path.join(web_doc["thu_muc"], "kho", "kho.db"))
+    monkeypatch.setattr(w, "NGHI", 0)
+    monkeypatch.setattr(w, "GOC", web_gia)
+    # cùng một bài đăng lại ở mục khác với mã khác: chỉ giữ một bản
+    tt = {"bai_moi": 0, "anh_moi": 0}
+    with httpx.Client() as may:
+        w._doc_mot_bai(may, "lien-doi", 1500901, "/tin-tuc-su-kien/bai-so-1/ct/23304/1400001", tt, set())
+    b = db.execute("SELECT trung, so_anh FROM tin_web WHERE id=1500901").fetchone()
+    assert tuple(b) == (1400001, 0) and tt["bai_moi"] == 0 and not db.execute("SELECT 1 FROM anh_web WHERE tin_id=1500901").fetchone()
+    db.execute("UPDATE anh_web SET url=url || '.mat' WHERE id=2")
+    db.execute("UPDATE anh_web SET url='" + web_gia + "/khong-co/x.jpg' WHERE id=2")
+    db.execute("UPDATE tin_web SET url='" + web_gia + "/khong-co' WHERE id=1400001"); db.commit()
+    kq = w.kiem_link(so_anh=20, so_tin=5)
+    assert kq["hong"] == 2 and "404" in db.execute("SELECT hong FROM anh_web WHERE id=2").fetchone()[0]
+    assert "không còn mở được" in qt.get("/so-su-kien").text and "1 ảnh hỏng link" in qt.get("/so-su-kien?tab=tin&hong=1").text
+    assert qt.get("/anh-web/2").status_code == 404
+    os.makedirs(os.path.join(web_doc["thu_muc"], "kho", "anh-web", "1"), exist_ok=True)
+    with open(os.path.join(web_doc["thu_muc"], "kho", "anh-web", "1", "001.jpg"), "wb") as f:
+        f.write(b"\xff\xd8\xffcu")
+    db.execute("UPDATE anh_web SET duong_dan='anh-web/1/001.jpg' WHERE id=2"); db.commit()
+    assert qt.get("/anh-web/2").content == b"\xff\xd8\xffcu"        # bản tải từ trước vẫn cứu được link hỏng
+    db.execute("UPDATE tin_web SET hong=NULL, url=? WHERE id=1400001", (web_gia + "/tin-tuc-su-kien/bai-so-1/ct/23304/1400001",)); db.commit(); db.close()
+
+
+@tc("CL1")
+def test_che_ten_trong_tin():
+    from app.kho import web_truong as w
+    cb = {"nguyen thi giao"}
+    assert w.che_ten("Em Trần Văn Thử, Lê Thị Mẫu lớp 5/1", cb) == "Em [đã che tên], [đã che tên] lớp 5/1"
+    giu = "Cô Nguyễn Thị Lạ và Nguyễn Thị Giáo dự hội thi tại Thành phố Hồ Chí Minh, đường Trần Hưng Đạo."
+    assert w.che_ten(giu, cb) == giu
 
 
 @tc("BM1")
@@ -124,7 +171,7 @@ def test_phan_quyen_so_su_kien(web_doc):
     khach = httpx.Client(base_url=web_doc["goc"], follow_redirects=False)
     assert khach.get("/anh-web/1").status_code in (302, 303)
     db = csdl(web_doc["thu_muc"])
-    db.execute("UPDATE anh_web SET duong_dan='../kho.db' WHERE id=1"); db.commit(); db.close()
+    db.execute("UPDATE anh_web SET duong_dan='../kho.db', hong='x' WHERE id=1"); db.commit(); db.close()
     assert gv.get("/anh-web/1").status_code == 404
 
 
@@ -207,14 +254,14 @@ def test_ghep_anh_tren_web(web_doc, kho_mau):
     qt, ids = kho_mau["qt"], kho_mau["ke_hoach"]
     db = csdl(web_doc["thu_muc"])
     g = db.execute("SELECT * FROM ghep_anh WHERE ho_so_id=?", (ids[0],)).fetchall()
-    assert [r["tin_id"] for r in g] == [1400023] and g[0]["trang_thai"] == "tu_dong"
+    assert {r["tin_id"] for r in g} == {1400023, 1500023} and g[0]["trang_thai"] == "tu_dong"
     trang = qt.get("/so-su-kien?tab=anh").text
     assert "Kế hoạch đã có ảnh" in trang and "423/KH-ĐĐ" in trang
     assert "Chưa có ảnh" in trang and "519/KH-ĐĐ" in trang
 
     h = qt.get(f"/ho-so/{ids[0]}").text
     assert "Ảnh minh chứng từ website trường" in h and f"/ho-so/{ids[0]}/anh/1400023.zip" in h and "Gỡ ghép" in h
-    so_anh = db.execute("SELECT COUNT(*) FROM anh_web WHERE tin_id=1400023 AND duong_dan IS NOT NULL").fetchone()[0]
+    so_anh = db.execute("SELECT COUNT(*) FROM anh_web WHERE tin_id=1400023").fetchone()[0]
     gv = dang_nhap(web_doc["goc"], "giao_vien")
     r = gv.get(f"/ho-so/{ids[0]}/anh/1400023.zip")
     import io, zipfile
@@ -227,7 +274,7 @@ def test_ghep_anh_tren_web(web_doc, kho_mau):
 
     # Hồ sơ chung của giáo viên: cột Ảnh + lọc "Chỉ hồ sơ có ảnh minh chứng"
     chung = gv.get("/ho-so?tab=chung").text
-    assert "<th>Ảnh</th>" in chung and f"📷 {so_anh}" in chung
+    assert "<th>Ảnh</th>" in chung and f"📷 {2 * so_anh}" in chung      # bài ở hai mục
     co_anh = gv.get("/ho-so?tab=chung&co_anh=1").text
     co = {r[0] for r in db.execute("SELECT DISTINCT ho_so_id FROM ghep_anh WHERE trang_thai IN ('tu_dong','xac_nhan')")}
     assert all(f'href="/ho-so/{i}"' in co_anh for i in co) and "kiểm tra định kì" not in co_anh

@@ -772,7 +772,7 @@ def du_lieu_truong_bang(request: Request, bang: str, nam_hoc: str, trang_so: int
 
 @app.get("/so-su-kien", response_class=HTMLResponse)
 def so_su_kien(request: Request, tab: str = "anh", tim: str = "", nam_hoc: str = "", tinh_trang: str = "",
-               chu_de: str = "", trang_thai: str = "", ho_so: int = 0, tat_ca: int = 0, trang_so: int = 1, bao: str = "",
+               chu_de: str = "", trang_thai: str = "", ho_so: int = 0, tat_ca: int = 0, hong: int = 0, trang_so: int = 1, bao: str = "",
                loi: str = ""):
     yeu_cau(request, "quan_ly_kho")
     trang_so, tim = max(trang_so, 1), tim.strip()[:100]
@@ -786,8 +786,8 @@ def so_su_kien(request: Request, tab: str = "anh", tim: str = "", nam_hoc: str =
                      ho_so=ho_so, cac_nam=doc_hieu.cac_nam_hoc(), cac_chu_de=doc_hieu.cac_chu_de(),
                      bao_gia=doc_hieu.bao_gia(), **chung)
     if tab == "tin":
-        ds, tong = web_truong.danh_sach_tin(chi_anh=not tat_ca, tim=tim, trang_so=trang_so)
-        return trang(request, "so_su_kien.html", tab="tin", ds=ds, tong=tong, tat_ca=tat_ca, mot_trang=20,
+        ds, tong = web_truong.danh_sach_tin(chi_anh=not tat_ca, tim=tim, trang_so=trang_so, chi_hong=bool(hong))
+        return trang(request, "so_su_kien.html", tab="tin", ds=ds, tong=tong, tat_ca=tat_ca, hong=hong, mot_trang=20,
                      so_trang=max(1, -(-tong // 20)), **chung)
     cac_nam = ghep_anh.cac_nam_hoc()
     if not nam_hoc and request.query_params.get("nam_hoc") is None:
@@ -865,32 +865,69 @@ def ho_so_doc_lai(request: Request, ho_so_id: int):
 
 @app.get("/ho-so/{ho_so_id}/anh/{tin_id}.zip")
 def ho_so_anh_zip(request: Request, ho_so_id: int, tin_id: int):
-    """Tải mọi ảnh minh chứng của một tin đã gắn với hồ sơ (ảnh gốc, gói .zip không nén lại)."""
-    import io
+    """Tải mọi ảnh minh chứng của một tin đã gắn với hồ sơ: lấy ảnh gốc từ website trường ngay lúc bấm, không giữ lại trên Tủ Mây."""
+    import tempfile
     import zipfile
+    from concurrent.futures import ThreadPoolExecutor
+    from starlette.background import BackgroundTask
     toi = yeu_cau(request, "nop_ho_so")
     h = can_ho_so(toi, ho_so_id)
     if not any(t["tin_id"] == tin_id for t in ghep_anh.tin_cua_ho_so(ho_so_id)):
         raise HTTPException(404, "Tin này không gắn với hồ sơ")
-    bo_nho = io.BytesIO()
-    goc_anh = os.path.realpath(web_truong.THU_MUC_ANH) + os.sep
-    with zipfile.ZipFile(bo_nho, "w", zipfile.ZIP_STORED) as z:
-        for i, d in enumerate(ghep_anh.tep_anh_cua_tin(tin_id), 1):
-            that = os.path.realpath(os.path.join(kho_db.THU_MUC_KHO, d))
-            if that.startswith(goc_anh) and os.path.isfile(that):
-                z.write(that, f"anh-{i:03d}{os.path.splitext(that)[1]}")
+    ds = web_truong.anh_cua_tin(tin_id)
+
+    def tai(a):
+        try:
+            return web_truong.tai_anh(a["url"])
+        except Exception:
+            cu = _anh_cu(web_truong.lay_anh(a["id"]))       # link hỏng mà còn bản tải từ trước thì dùng
+            return open(cu, "rb").read() if cu else None
+    tep = tempfile.NamedTemporaryFile(suffix=".zip", delete=False)
+    so = 0
+    with tep, zipfile.ZipFile(tep, "w", zipfile.ZIP_STORED) as z, ThreadPoolExecutor(4) as nhom:
+        for dau in range(0, len(ds), 8):                    # từng 8 ảnh để không giữ hết trong bộ nhớ
+            for i, (a, du_lieu) in enumerate(zip(ds[dau:dau + 8], nhom.map(tai, ds[dau:dau + 8])), dau + 1):
+                if du_lieu:
+                    z.writestr(f"anh-{i:03d}{os.path.splitext(a['url'])[1].lower()[:5] or '.jpg'}", du_lieu)
+                    so += 1
+    if not so:
+        os.unlink(tep.name)
+        return _quay_ve(f"/ho-so/{ho_so_id}", loi="Website trường không trả ảnh nào của tin này. Thử lại sau.")
     ten = f"{(h['ten_luu'] or 'ho-so')[:80]}-anh-minh-chung.zip"
     kho_db.ghi_thao_tac(toi, "tai", ho_so_id, f"ảnh minh chứng tin {tin_id}")
-    return HTMLResponse(bo_nho.getvalue(), media_type="application/zip", headers={
-        "Content-Disposition": f"attachment; filename=\"anh-minh-chung.zip\"; filename*=UTF-8''{quote(ten)}"})
+    return FileResponse(tep.name, media_type="application/zip", filename=ten, background=BackgroundTask(os.unlink, tep.name))
 
 
 @app.post("/so-su-kien/doc-lai")
 def so_su_kien_doc_lai(request: Request):
     toi = yeu_cau(request, "quan_ly_kho")
-    bao = web_truong.bat_dau(toi["ho_ten"])
+    bao = web_truong.bat_dau(toi["ho_ten"], chi_moi=True)
     kho_db.ghi_thao_tac(toi, "web_truong", None, bao)
     return RedirectResponse(f"/so-su-kien?bao={quote(bao)}", status_code=303)
+
+
+@app.get("/so-su-kien/muc", response_class=HTMLResponse)
+def so_su_kien_muc(request: Request, bao: str = "", loi: str = ""):
+    """Chọn các mục trên website trường để đọc tin."""
+    yeu_cau(request, "quan_ly_kho")
+    return trang(request, "web_muc.html", ds=web_truong.cac_muc(), goc_web=web_truong.GOC, tt=web_truong.TRANG_THAI, bao=bao[:300] or None, loi=loi[:300] or None)
+
+
+@app.post("/so-su-kien/muc")
+def so_su_kien_muc_luu(request: Request, viec: str = Form(...), ma: list[str] = Form([])):
+    """viec: cap_nhat (đọc lại menu) | luu (lưu các mục đã chọn rồi đọc)."""
+    toi = yeu_cau(request, "quan_ly_kho")
+    try:
+        if viec == "cap_nhat":
+            bao, ve = web_truong.cap_nhat_muc(), "/so-su-kien/muc"
+        else:
+            bao, ve = web_truong.chon_muc(ma) + " " + web_truong.bat_dau(toi["ho_ten"], chi_moi=True), "/so-su-kien?tab=tin"
+    except ValueError as e:
+        return _quay_ve("/so-su-kien/muc", loi=str(e))
+    except Exception as e:
+        return _quay_ve("/so-su-kien/muc", loi=f"Chưa đọc được danh sách mục: {e}")
+    kho_db.ghi_thao_tac(toi, "web_truong", None, f"{viec}: {', '.join(ma)}"[:200])
+    return _quay_ve(ve, bao=bao)
 
 
 @app.get("/so-su-kien/trang-thai")
@@ -901,18 +938,27 @@ def so_su_kien_tt(request: Request):
                         | {"so_loi": len(tt["loi"])})
 
 
+def _anh_cu(a, nho: int = 0) -> str | None:
+    """Tệp ảnh đã tải từ trước khi chuyển sang lưu link (nếu còn)."""
+    duong = a and ((nho and a["duong_dan_nho"]) or a["duong_dan"])
+    that = os.path.realpath(os.path.join(kho_db.THU_MUC_KHO, duong)) if duong else ""
+    return that if that.startswith(os.path.realpath(web_truong.THU_MUC_ANH) + os.sep) and os.path.isfile(that) else None
+
+
 @app.get("/anh-web/{anh_id}")
 def anh_web(request: Request, anh_id: int, nho: int = 0):
-    """Ảnh hoạt động đã lưu từ website trường (ảnh công khai trên web trường; vẫn cần đăng nhập)."""
+    """Ảnh hoạt động: chuyển thẳng tới ảnh trên website trường (nho=1: bản nhỏ 400px). Link hỏng thì dùng bản tải từ trước nếu còn."""
     yeu_cau(request)
     a = web_truong.lay_anh(anh_id)
-    duong = a and ((nho and a["duong_dan_nho"]) or a["duong_dan"])
-    if not duong:
-        raise HTTPException(404, "Chưa lưu ảnh này")
-    that = os.path.realpath(os.path.join(kho_db.THU_MUC_KHO, duong))
-    if not that.startswith(os.path.realpath(web_truong.THU_MUC_ANH) + os.sep) or not os.path.isfile(that):
-        raise HTTPException(404, "Không thấy tệp ảnh")
-    return FileResponse(that, headers={"Cache-Control": "private, max-age=86400"})
+    if not a or not re.match(r"https?://", a["url"]):
+        raise HTTPException(404, "Không có ảnh này")
+    if a["hong"]:
+        cu = _anh_cu(a, nho)
+        if not cu:
+            raise HTTPException(404, "Ảnh không còn trên website trường")
+        return FileResponse(cu, headers={"Cache-Control": "private, max-age=86400"})
+    return RedirectResponse(a["url"] + ("?w=400" if nho else ""), status_code=302,
+                            headers={"Referrer-Policy": "no-referrer", "Cache-Control": "private, max-age=3600"})
 
 
 # ---------- GĐ13: Mẫu báo cáo – tải mẫu bất kỳ, AI lập công thức từng ô, người duyệt ----------
@@ -1327,7 +1373,10 @@ def tdg_mot_y(request: Request, lam_id: int, y_id: int, bao: str = "", loi: str 
     with kho_db.ket_noi() as c:
         ho_so = sorted(tdg._ho_so_dung_duoc(c, lam["nam_hoc"]).values(), key=lambda h: -h["id"])[:300]
     ten_mc = {m["ma"]: m["ten"] for m in tdg.cac_mc(lam_id, ds)}
-    return trang(request, "tdg_y.html", lam=lam, tc=tc, y=y, ho_so=ho_so, MUC_DO=tdg.MUC_DO, van_html=lambda v: tdg.van_html(v, ten_mc),
+    da_chon = {a["anh_id"] for a in tdg.anh_da_chon(lam_id, y_id)}
+    anh_tin = {n["tin_id"]: [{**a, "chon": a["id"] in da_chon} for a in web_truong.anh_cua_tin(n["tin_id"]) if not a["hong"] or a["id"] in da_chon]
+               for n in y["can_cu"] if n["loai"] == "tin"}
+    return trang(request, "tdg_y.html", anh_tin=anh_tin, ANH_MOT_TIN=tdg.ANH_MOT_TIN, lam=lam, tc=tc, y=y, ho_so=ho_so, MUC_DO=tdg.MUC_DO, van_html=lambda v: tdg.van_html(v, ten_mc),
                  bao=bao[:300] or None, loi=loi[:300] or None)
 
 
@@ -1368,8 +1417,9 @@ def tdg_viec(request: Request, lam_id: int, viec: str = Form(...)):
 
 @app.post("/tu-danh-gia/{lam_id}/y/{y_id}")
 def tdg_y_viec(request: Request, lam_id: int, y_id: int, viec: str = Form(...), so: int = Form(0), muc_do: str = Form(""),
-               thieu: str = Form(""), van: str = Form(""), ho_so_id: int = Form(0), ve: str = Form("y")):
-    """viec: chon_lech | bo | muc_do | sua_van | viet_lai | them_ho_so | tra_lai | nhan | sua | giu. ve: quay về trang ý (y) hay trang báo cáo (bc)."""
+               thieu: str = Form(""), van: str = Form(""), ho_so_id: int = Form(0), ve: str = Form("y"),
+               tin_id: int = Form(0), anh: list[int] = Form([])):
+    """viec: chon_anh | chon_lech | bo | muc_do | sua_van | viet_lai | them_ho_so | tra_lai | nhan | sua | giu. ve: quay về trang ý (y) hay trang báo cáo (bc)."""
     toi = yeu_cau(request, "bao_cao_mau")
     _, tc = _can_lam(lam_id)
     duong = f"/tu-danh-gia/{lam_id}/y/{y_id}" if ve == "y" else f"/tu-danh-gia/{lam_id}"
@@ -1389,6 +1439,8 @@ def tdg_y_viec(request: Request, lam_id: int, y_id: int, viec: str = Form(...), 
             tdg.viet(lam_id, y_id)
         elif viec == "them_ho_so":
             tdg.them_ho_so(lam_id, y_id, ho_so_id)
+        elif viec == "chon_anh":
+            bao = tdg.chon_anh(lam_id, y_id, tin_id, anh, toi["ho_ten"])
         elif viec == "tra_lai":
             bao = tdg.tra_lai(lam_id, y_id)
         else:

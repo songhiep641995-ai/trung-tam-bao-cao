@@ -12,8 +12,12 @@
   {% if y.muc_do == "ke_hoach" %}<p class="mo">Kho đã có kế hoạch cho việc này, chưa thấy hồ sơ nào cho biết kết quả.</p>{% endif %}
   {% for n in y.can_cu %}<div class="nguon-o">
     {% if n.loai == "dl" %}<span class="ng dl">Dữ liệu trường</span>{% for m in n.mc %}<span class="mc">{{ m }}</span> {% endfor %}<b>{{ n.nhan }}</b><div style="margin-top:8px">{{ n.chu }}</div><details class="sql"><summary>Cách chương trình đếm</summary><code>{{ n.sql }}</code></details>
+    {% elif n.loai == "tin" %}<span class="ng tin">Tin bài {{ n.ngay|ngay_vn }}</span><span class="mc">{{ n.mc[0] }}</span> <b>{{ n.ten }}</b><div class="trich">“{{ n.trich }}”</div>
+    {% set cac = anh_tin.get(n.tin_id, []) %}{% set da = cac|selectattr("chon")|list %}{% if cac %}<details class="chon-anh"{% if da %} open{% endif %}><summary>{% if da %}{{ da|length }} ảnh trong báo cáo{% else %}Chọn ảnh đưa vào báo cáo ({{ cac|length }} ảnh){% endif %}</summary>
+      <form method="post" action="{{ url }}"><input type="hidden" name="tin_id" value="{{ n.tin_id }}"><div class="luoi-anh">{% for a in cac %}<label><input type="checkbox" name="anh" value="{{ a.id }}" {% if a.chon %}checked{% endif %}><img src="/anh-web/{{ a.id }}?nho=1" alt="Ảnh {{ loop.index }}" loading="lazy"></label>{% endfor %}</div>
+      {% if not ban %}<button class="nut-nho2 chinh" name="viec" value="chon_anh">Lưu ảnh đã chọn vào báo cáo</button> <span class="mo">Tối đa {{ ANH_MOT_TIN }} ảnh. Ảnh gốc được tải về và lưu cùng báo cáo.</span>{% endif %}</form></details>{% endif %}
     {% else %}<span class="ng kho">Kho hồ sơ</span><span class="mc">{{ n.mc[0] }}</span> <b>{{ n.ten }}</b><div class="trich">“{{ n.trich }}”</div>{% endif %}
-    <form method="post" action="{{ url }}" class="hang-nut">{% if n.loai == "kho" %}<a href="/ho-so/{{ n.ho_so_id }}">Mở bản gốc{% if n.trang %} (trang {{ n.trang }}){% endif %}</a>{% else %}<a href="/du-lieu-truong">Mở Dữ liệu trường</a>{% endif %}
+    <form method="post" action="{{ url }}" class="hang-nut">{% if n.loai == "kho" %}<a href="/ho-so/{{ n.ho_so_id }}">Mở bản gốc{% if n.trang %} (trang {{ n.trang }}){% endif %}</a>{% elif n.loai == "tin" %}<a href="{{ n.url }}" target="_blank" rel="noopener">Mở bài trên website trường ↗</a>{% else %}<a href="/du-lieu-truong">Mở Dữ liệu trường</a>{% endif %}
       {% if not ban %}<input type="hidden" name="so" value="{{ loop.index0 }}"><button class="nut-nho2 vien" name="viec" value="bo" onclick="return confirm('Bỏ minh chứng này khỏi ý {{ y.ma }}? Hồ sơ trong kho không bị xóa.')">Bỏ khỏi ý này</button>{% endif %}</form></div>
   {% else %}<p class="mo">Chưa tìm thấy minh chứng nào cho ý này.</p>{% endfor %}
   {% if y.lech %}<div class="nguon-o lech"><b>⚠ Hai nguồn lệch nhau: {{ y.lech.mo_ta }}</b>

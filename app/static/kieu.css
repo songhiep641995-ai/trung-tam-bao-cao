@@ -446,3 +446,12 @@ select.soat-kho { width:auto; max-width:260px; margin:0; min-height:34px; paddin
 .nguon-o mark { background:#fecaca; border-radius:3px; padding:0 4px; font-weight:700; }
 tr.soat-xong td { color:var(--mo); } tr.soat-xong a { color:var(--mo); } tr.soat-xong a b { text-decoration:line-through; }
 @media (max-width: 760px) { .soat-doi, .soat-dau { grid-template-columns:1fr; } .soat-tep { flex-wrap:wrap; } }
+
+/* Tin bài website trường: chọn mục, chọn ảnh đưa vào báo cáo */
+.ng.tin { background:#e0f2fe; color:#075985; }
+.luoi-muc { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:8px 18px; }
+.luoi-muc label { display:flex; gap:8px; align-items:flex-start; font-weight:400; margin:0; } .luoi-muc input { width:auto; margin:4px 0 0; }
+.chon-anh { margin:10px 0; } .chon-anh summary { cursor:pointer; color:var(--xanh, #2563eb); font-weight:600; }
+.luoi-anh { display:grid; grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:8px; margin:10px 0; max-height:420px; overflow:auto; }
+.luoi-anh label { position:relative; margin:0; cursor:pointer; } .luoi-anh img { width:100%; height:90px; object-fit:cover; border-radius:8px; background:#e5e7eb; display:block; }
+.luoi-anh input { position:absolute; top:6px; left:6px; width:18px; height:18px; margin:0; } .luoi-anh input:checked + img { outline:3px solid #2563eb; }
