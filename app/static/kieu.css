@@ -408,7 +408,7 @@ button:disabled { opacity:.5; cursor:not-allowed; }
 .tdg-chu sup { font-weight:700; color:#1d4ed8; font-size:11px; margin-left:2px; line-height:1; }
 .tdg-dem { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 14px; }
 .tdg-thanh { display:flex; height:12px; border-radius:9px; overflow:hidden; flex:1; min-width:180px; background:#e5e7eb; }
-.tdg-thanh i.co { background:#10b981; } .tdg-thanh i.mot_phan { background:#fb923c; } .tdg-thanh i.chua { background:#f87171; }
+.tdg-thanh i.co { background:#10b981; } .tdg-thanh i.mot_phan { background:#fb923c; } .tdg-thanh i.ke_hoach { background:#a78bfa; } .tdg-thanh i.chua { background:#f87171; }
 .bang tr.nhom-muc td { background:#f8fafc; font-weight:700; font-size:14px; color:#334155; }
 .bang-y td { vertical-align:top; } .bang-y .so-y { color:var(--mo); font-weight:700; width:52px; }
 .bang-y .tim-duoc { font-size:14px; } .bang-y .tim-duoc div { margin-bottom:3px; }
@@ -446,3 +446,12 @@ select.soat-kho { width:auto; max-width:260px; margin:0; min-height:34px; paddin
 .nguon-o mark { background:#fecaca; border-radius:3px; padding:0 4px; font-weight:700; }
 tr.soat-xong td { color:var(--mo); } tr.soat-xong a { color:var(--mo); } tr.soat-xong a b { text-decoration:line-through; }
 @media (max-width: 760px) { .soat-doi, .soat-dau { grid-template-columns:1fr; } .soat-tep { flex-wrap:wrap; } }
+
+/* Tin bài website trường: chọn mục, chọn ảnh đưa vào báo cáo */
+.ng.tin { background:#e0f2fe; color:#075985; }
+.luoi-muc { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:8px 18px; }
+.luoi-muc label { display:flex; gap:8px; align-items:flex-start; font-weight:400; margin:0; } .luoi-muc input { width:auto; margin:4px 0 0; }
+.chon-anh { margin:10px 0; } .chon-anh summary { cursor:pointer; color:var(--xanh, #2563eb); font-weight:600; }
+.luoi-anh { display:grid; grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:8px; margin:10px 0; max-height:420px; overflow:auto; }
+.luoi-anh label { position:relative; margin:0; cursor:pointer; } .luoi-anh img { width:100%; height:90px; object-fit:cover; border-radius:8px; background:#e5e7eb; display:block; }
+.luoi-anh input { position:absolute; top:6px; left:6px; width:18px; height:18px; margin:0; } .luoi-anh input:checked + img { outline:3px solid #2563eb; }

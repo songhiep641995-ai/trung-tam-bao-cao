@@ -2,7 +2,7 @@
 <div class="buoc-bc">{% for t in ten %}{% set k = loop.index %}<span class="{{ 'dang' if k == i else 'xong' if k < i }}">
 {%- if k == 1 and i != 1 %}<a href="/tu-danh-gia/tieu-chi/{{ tc.id }}" style="color:inherit">✓ {{ t }}</a>{% elif lam and k == 2 and i != 2 %}<a href="/tu-danh-gia/{{ lam.id }}?buoc=2" style="color:inherit">✓ {{ t }}</a>{% elif lam and k == 3 and i == 2 and lam.trang_thai == "da_viet" %}<a href="/tu-danh-gia/{{ lam.id }}?buoc=3" style="color:inherit">{{ t }}</a>{% else %}{{ t }}{% endif -%}
 </span>{% endfor %}</div>{% endmacro %}
-{% macro mau(m) %}{{ {"co": "xanh", "mot_phan": "cam", "chua": "do"}[m] }}{% endmacro %}
+{% macro mau(m) %}{{ {"co": "xanh", "mot_phan": "cam", "ke_hoach": "tim", "chua": "do"}[m] }}{% endmacro %}
 {% macro dang_lam(url, buoc) %}<div class="hop hoi-ai" id="dang-lam"><b>✦ <span>{{ buoc or "AI đang làm…" }}</span></b><p class="mo">Trang tự cập nhật khi xong.</p></div>
 <script>setInterval(async () => { try { const r = await (await fetch("{{ url }}")).json(); if (!r.ban) location.href = location.pathname + (new URLSearchParams(location.search).get("buoc") ? "?buoc=" + new URLSearchParams(location.search).get("buoc") : ""); else if (r.buoc) document.querySelector("#dang-lam span").textContent = r.buoc; } catch (e) {} }, 2500);</script>{% endmacro %}
 {% macro de_nghi(lam, y, van_html, MUC_DO) %}

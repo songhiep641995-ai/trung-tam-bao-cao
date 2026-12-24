@@ -93,11 +93,11 @@ def _cum_trung(tieu_de: str, chu_tin: set) -> str:
 
 def cham(tin: dict, kh: dict, trong_so: dict) -> tuple[float, str]:
     """Điểm 0..1 và lý do (tiếng Việt) cho một cặp tin ↔ kế hoạch."""
-    chu_tin = set(_tu(f"{tin['tieu_de']} {tin['mo_dau'] or ''}"))
+    chu_tin = tin.get("_chu") or set(_tu(f"{tin['tieu_de']} {tin['mo_dau'] or ''}"))
     p = set(_dac_trung(kh["tieu_de"] or kh["ten_hien_thi"] or ""))
     d_tin, d_kh = _ngay(tin["ngay_dang"]), _ngay(kh["ngay"])
     if kh["so_hieu"] and len(_so_hieu_kd(kh["so_hieu"])) > 4 and \
-            _so_hieu_kd(kh["so_hieu"]) in _so_hieu_kd(f"{tin['tieu_de']} {tin['mo_dau'] or ''} {tin['noi_dung'] or ''}"):
+            _so_hieu_kd(kh["so_hieu"]) in (tin.get("_lien") or _so_hieu_kd(f"{tin['tieu_de']} {tin['mo_dau'] or ''} {tin['noi_dung'] or ''}")):
         return 0.99, f"tin ghi đúng số hiệu {kh['so_hieu']}"
     if not p:
         return 0.0, ""
@@ -161,31 +161,40 @@ def ghep_lai() -> dict:
         ds_kh = _ke_hoach(c)
         ds_tin = [dict(r) for r in c.execute("SELECT id, tieu_de, mo_dau, noi_dung, ngay_dang FROM tin_web WHERE so_anh > 0")]
         da = {r["tin_id"]: dict(r) for r in c.execute("SELECT * FROM ghep_anh")}
-        ts = _trong_so(ds_kh, ds_tin)
-        for tin in ds_tin:
-            cu = da.get(tin["id"])
-            if cu and cu["trang_thai"] in ("tu_dong", "xac_nhan", "khong_can"):
-                continue
-            tu_choi = set(json.loads(cu["tu_choi"])) if cu else set()
-            diem = sorted(((*cham(tin, kh, ts), kh["id"]) for kh in ds_kh if kh["id"] not in tu_choi), reverse=True)
-            diem = [x for x in diem if x[0] > 0]
-            nhat = diem[0] if diem else (0, "", None)
-            nhi = diem[1][0] if len(diem) > 1 else 0
-            so_hieu_khop = nhat[0] == 0.99 and nhi < 0.99         # tin ghi đúng số hiệu của đúng một kế hoạch
-            if so_hieu_khop or (nhat[0] >= TU_GAN and nhat[0] - nhi >= 0.15):
-                tt, kh_id, uv = "tu_dong", nhat[2], []
-            elif nhat[0] >= GOI_Y:
-                tt, kh_id, uv = "cho", None, [{"id": i, "diem": d, "ly_do": l} for d, l, i in diem[:3] if d >= GOI_Y * 0.8]
-            else:
-                tt = "giu_cho" if cu and cu["trang_thai"] == "giu_cho" else "chua_thay"
-                kh_id, uv = None, []
-            dem[tt if tt in dem else "chua_thay"] += 1
-            c.execute("""INSERT INTO ghep_anh (tin_id, ho_so_id, diem, ly_do, trang_thai, ung_vien, tu_choi, nguoi, luc)
+    ghi, ts = [], _trong_so(ds_kh, ds_tin)       # chấm hàng nghìn tin mất nhiều giây: chấm xong mới ghi, để không khóa kho
+    som_nhat = min((k["ngay"][:10] for k in ds_kh if k["ngay"]), default="") if all(k["ngay"] for k in ds_kh) else ""
+    for tin in ds_tin:
+        cu = da.get(tin["id"])
+        if cu and cu["trang_thai"] in ("tu_dong", "xac_nhan", "khong_can"):
+            continue
+        if (not cu or cu["nguoi"] == "Tin cũ") and (tin["ngay_dang"] or "9")[:10] < som_nhat:
+            dem["chua_thay"] += 1               # tin cũ hơn mọi kế hoạch trong kho: khỏi chấm, khỏi hỏi quản trị
+            ghi.append((tin["id"], None, 0, None, "chua_thay", "[]", "[]", "Tin cũ", time.time()))
+            continue
+        tin["_chu"] = set(_tu(f"{tin['tieu_de']} {tin['mo_dau'] or ''}"))
+        tin["_lien"] = _so_hieu_kd(f"{tin['tieu_de']} {tin['mo_dau'] or ''} {tin['noi_dung'] or ''}")
+        tu_choi = set(json.loads(cu["tu_choi"])) if cu else set()
+        diem = sorted(((*cham(tin, kh, ts), kh["id"]) for kh in ds_kh if kh["id"] not in tu_choi), reverse=True)
+        diem = [x for x in diem if x[0] > 0]
+        nhat = diem[0] if diem else (0, "", None)
+        nhi = diem[1][0] if len(diem) > 1 else 0
+        so_hieu_khop = nhat[0] == 0.99 and nhi < 0.99         # tin ghi đúng số hiệu của đúng một kế hoạch
+        if so_hieu_khop or (nhat[0] >= TU_GAN and nhat[0] - nhi >= 0.15):
+            tt, kh_id, uv = "tu_dong", nhat[2], []
+        elif nhat[0] >= GOI_Y:
+            tt, kh_id, uv = "cho", None, [{"id": i, "diem": d, "ly_do": l} for d, l, i in diem[:3] if d >= GOI_Y * 0.8]
+        else:
+            tt = "giu_cho" if cu and cu["trang_thai"] == "giu_cho" else "chua_thay"
+            kh_id, uv = None, []
+        dem[tt if tt in dem else "chua_thay"] += 1
+        ghi.append((tin["id"], kh_id, nhat[0], nhat[1] if tt == "tu_dong" else None, tt,
+                    json.dumps(uv, ensure_ascii=False), json.dumps(sorted(tu_choi)), "Tự ghép", time.time()))
+    with csdl.ket_noi() as c:
+        c.executemany("""INSERT INTO ghep_anh (tin_id, ho_so_id, diem, ly_do, trang_thai, ung_vien, tu_choi, nguoi, luc)
                          VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(tin_id) DO UPDATE SET ho_so_id=excluded.ho_so_id,
                          diem=excluded.diem, ly_do=excluded.ly_do, trang_thai=excluded.trang_thai,
-                         ung_vien=excluded.ung_vien, luc=excluded.luc""",
-                      (tin["id"], kh_id, nhat[0], nhat[1] if tt == "tu_dong" else None, tt,
-                       json.dumps(uv, ensure_ascii=False), json.dumps(sorted(tu_choi)), "Tự ghép", time.time()))
+                         ung_vien=excluded.ung_vien, nguoi=excluded.nguoi, luc=excluded.luc
+                         WHERE ghep_anh.trang_thai NOT IN ('xac_nhan','khong_can')""", ghi)
     return dem
 
 
@@ -233,15 +242,15 @@ def quyet(tin_id: int, chon: str, nguoi: str, ho_so_id: int | None = None) -> st
 # ---------- cho trang web ----------
 
 def _anh_cua_tin(c, tin_id, gioi_han=None):
-    sql = "SELECT id, duong_dan_nho, co_byte FROM anh_web WHERE tin_id=? AND duong_dan IS NOT NULL ORDER BY thu_tu"
+    sql = "SELECT id FROM anh_web WHERE tin_id=? AND hong IS NULL ORDER BY thu_tu"
     return [dict(a) for a in c.execute(sql + (f" LIMIT {int(gioi_han)}" if gioi_han else ""), (tin_id,))]
 
 
 def so_anh_theo_ho_so(ids=None) -> dict:
-    """{ho_so_id: số ảnh đã lưu} của các kế hoạch đã gắn ảnh."""
+    """{ho_so_id: số ảnh còn xem được} của các kế hoạch đã gắn ảnh."""
     with csdl.ket_noi() as c:
         return {r[0]: r[1] for r in c.execute(
-            "SELECT g.ho_so_id, COUNT(a.id) FROM ghep_anh g JOIN anh_web a ON a.tin_id=g.tin_id AND a.duong_dan IS NOT NULL "
+            "SELECT g.ho_so_id, COUNT(a.id) FROM ghep_anh g JOIN anh_web a ON a.tin_id=g.tin_id AND a.hong IS NULL "
             "WHERE g.trang_thai IN ('tu_dong','xac_nhan') GROUP BY g.ho_so_id")}
 
 
@@ -253,15 +262,8 @@ def tin_cua_ho_so(ho_so_id: int) -> list[dict]:
                            "WHERE g.ho_so_id=? AND g.trang_thai IN ('tu_dong','xac_nhan') ORDER BY t.ngay_dang", (ho_so_id,)):
             d = dict(r)
             d["anh"] = _anh_cua_tin(c, r["tin_id"])
-            d["byte"] = sum(a["co_byte"] or 0 for a in d["anh"])
             ra.append(d)
         return ra
-
-
-def tep_anh_cua_tin(tin_id: int) -> list[str]:
-    with csdl.ket_noi() as c:
-        return [r[0] for r in c.execute("SELECT duong_dan FROM anh_web WHERE tin_id=? AND duong_dan IS NOT NULL "
-                                        "ORDER BY thu_tu", (tin_id,))]
 
 
 def bang_ke_hoach(nam_hoc: str = "", tim: str = "", tinh_trang: str = "") -> tuple[list[dict], dict]:
@@ -280,7 +282,7 @@ def bang_ke_hoach(nam_hoc: str = "", tim: str = "", tinh_trang: str = "") -> tup
             for u in json.loads(r["ung_vien"] or "[]"):
                 cho.setdefault(u["id"], []).append(r["tin_id"])
         so_cho = c.execute("SELECT COUNT(*) FROM ghep_anh WHERE trang_thai='cho'").fetchone()[0]
-        so_chua = c.execute("SELECT COUNT(*) FROM ghep_anh WHERE trang_thai='chua_thay'").fetchone()[0]
+        so_chua = c.execute("SELECT COUNT(*) FROM ghep_anh WHERE trang_thai='chua_thay' AND nguoi IS NOT 'Tin cũ'").fetchone()[0]
         for k in ds:
             k["tin"] = sorted(gan.get(k["id"], []), key=lambda x: x["ngay_dang"] or "")
             k["anh"] = []
@@ -320,7 +322,7 @@ def can_xac_nhan() -> dict:
         kh = {r["id"]: dict(r) for r in c.execute("SELECT id, so_hieu, tieu_de, ten_hien_thi FROM ho_so")}
         ra = {"cho": [], "chua_thay": []}
         for r in c.execute("SELECT g.*, t.tieu_de, t.url, t.ngay_dang, t.so_anh FROM ghep_anh g JOIN tin_web t "
-                           "ON t.id=g.tin_id WHERE g.trang_thai IN ('cho','chua_thay') ORDER BY t.ngay_dang DESC"):
+                           "ON t.id=g.tin_id WHERE g.trang_thai IN ('cho','chua_thay') AND g.nguoi IS NOT 'Tin cũ' ORDER BY t.ngay_dang DESC"):
             d = dict(r)
             d["anh"] = _anh_cua_tin(c, r["tin_id"], 4)
             d["ung_vien"] = [dict(u, kh=kh[u["id"]]) for u in json.loads(r["ung_vien"] or "[]") if u["id"] in kh]

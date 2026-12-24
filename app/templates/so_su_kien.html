@@ -96,7 +96,7 @@
   <div class="the"><span>Kế hoạch đã có ảnh</span><b class="luc">{{ tq.co }}</b><span>trên {{ tq.tong }} kế hoạch{% if nam_hoc %} năm {{ nam_hoc }}{% endif %}</span></div>
   <div class="the"><span>Chưa có ảnh</span><b>{{ tq.chua }}</b><span>chưa thấy tin nào trên web trường</span></div>
   <a class="the" href="/so-su-kien/xac-nhan"><span>Chờ quản trị xác nhận</span><b class="{{ 'cam' if tq.cho_xac_nhan else '' }}">{{ tq.cho_xac_nhan }}</b><span>AI ghép chưa chắc chắn{% if tq.chua_thay %} · {{ tq.chua_thay }} tin chưa thấy kế hoạch{% endif %}</span></a>
-  <div class="the"><span>Ảnh đã lưu vào kho</span><b>{{ "{:,}".format(tq_anh.anh_luu).replace(",", ".") }}</b><span>từ {{ tq_anh.tin_anh }} tin ảnh · {{ tq_anh.byte|co }}</span></div>
+  <div class="the"><span>Ảnh trên website trường</span><b>{{ "{:,}".format(tq_anh.anh).replace(",", ".") }}</b><span>từ {{ tq_anh.tin_anh }} tin ảnh, Tủ Mây chỉ giữ link</span></div>
 </div>
 {% endif %}
 
@@ -105,8 +105,10 @@
   <span id="web-chu">{% if tt.dang_chay %}{{ tt.buoc }}{% else %}đã đọc {{ tq_anh.bai }} bài ({{ tq_anh.tin_anh }} tin ảnh, {{ tq_anh.van_ban }} văn bản){% endif %}</span>
   <span class="thanh"><span id="web-thanh" style="width:{% if tt.dang_chay and tt.tong %}{{ (100 * tt.da_doc / tt.tong)|round|int }}{% elif tq_anh.bai %}100{% else %}0{% endif %}%"></span></span>
   <span class="mo" id="web-lan">{% if tq_anh.lan_cuoi %}lần cuối {{ tq_anh.lan_cuoi.xong|gio }}{% else %}chưa đọc lần nào{% endif %} · tự đọc lại mỗi sáng {{ gio_doc }}:00</span>
-  <form method="post" action="/so-su-kien/doc-lai"><button class="nut-vien" id="nut-doc" {% if tt.dang_chay %}disabled{% endif %}>Đọc lại ngay</button></form>
+  <a href="/so-su-kien/muc">Đang đọc {{ tq_anh.muc|length }} mục</a>
+  <form method="post" action="/so-su-kien/doc-lai"><button class="nut-vien" id="nut-doc" {% if tt.dang_chay %}disabled{% endif %}>Đọc bài mới</button></form>
 </div>
+{% if tq_anh.tin_hong or tq_anh.anh_hong %}<p class="loi">{{ tq_anh.tin_hong }} bài và {{ tq_anh.anh_hong }} ảnh không còn mở được trên website trường. <a href="/so-su-kien?tab=tin&hong=1">Xem danh sách</a></p>{% endif %}
 {% if tt.ket_noi and tt.ket_noi.startswith("LỖI") %}<p class="loi">Máy chủ chưa vào được website trường: {{ tt.ket_noi[5:] }}</p>{% endif %}
 {% if not tt.dang_chay and tq_anh.lan_cuoi and tq_anh.lan_cuoi.so_loi %}<p class="mo"><small>Lượt cuối: {{ tq_anh.lan_cuoi.thong_bao }}</small></p>{% endif %}
 
@@ -137,7 +139,7 @@
       <div class="dai-anh-nho">{% for a in k.anh[:3] %}<img src="/anh-web/{{ a.id }}?nho=1" alt="Ảnh {{ loop.index }}" loading="lazy">{% endfor %}</div>
     {% elif k.tinh_trang == "cho" %}<span class="nhan anh-cho">📷 Chờ xác nhận</span><span class="dong-nho">AI thấy {{ k.so_tin_cho }} tin có thể khớp</span>
     {% else %}<span class="nhan">📷 Chưa có ảnh</span><span class="dong-nho">{{ k.ghi_chu }}</span>{% endif %}</td>
-  <td>{% if k.tinh_trang == "co" %}{% for t in k.tin %}<a href="{{ t.url }}" target="_blank" rel="noopener">Tin {{ t.ngay_dang|ngay_vn }}</a><span class="dong-nho">đã lưu vào kho</span>{% endfor %}
+  <td>{% if k.tinh_trang == "co" %}{% for t in k.tin %}<a href="{{ t.url }}" target="_blank" rel="noopener">Tin {{ t.ngay_dang|ngay_vn }}</a><span class="dong-nho">{{ t.url.split("/")[2] }}</span>{% endfor %}
     {% elif k.tinh_trang == "cho" %}<a class="nut-lien nut-nho" href="/so-su-kien/xac-nhan">Xem ghép</a>
     {% else %}<span class="mo">–</span>{% endif %}</td>
 </tr>
@@ -159,7 +161,7 @@
 </form>
 {% if not ds %}
 <div class="hop trong"><b>{% if tq_anh.bai %}Không có tin nào khớp.{% else %}Chưa đọc website trường lần nào.{% endif %}</b>
-  {% if not tq_anh.bai %}<p class="mo">Bấm “Đọc lại ngay” để máy chủ đọc mục Tin tức sự kiện và lưu ảnh về kho.</p>{% endif %}</div>
+  {% if not tq_anh.bai %}<p class="mo">Bấm “Đọc bài mới” để máy chủ đọc các mục đã chọn trên website trường.</p>{% endif %}</div>
 {% else %}
 <div class="cuon"><table class="bang bang-tin">
 <tr><th>Tin trên web trường</th><th>Ảnh minh chứng</th></tr>
@@ -168,8 +170,8 @@
   <td class="ten-tep"><a href="{{ t.url }}" target="_blank" rel="noopener">{{ t.tieu_de }} <span aria-hidden="true">↗</span></a>
     <span class="dong-nho">{% if t.ngay_dang %}Đăng {{ t.ngay_dang|ngay_vn }}{% endif %}{% if t.so_video %} · {{ t.so_video }} video{% endif %}{% if t.co_tep %} · kèm tệp{% endif %}</span></td>
   <td>{% if t.so_anh %}
-    <span class="nhan anh-co">📷 {{ t.so_anh }} ảnh</span>{% if t.da_luu < t.so_anh %} <span class="mo"><small>đã lưu {{ t.da_luu }}</small></span>{% endif %}
-    <div class="dai-anh-nho">{% for a in t.anh[:3] %}{% if a.duong_dan %}<img src="/anh-web/{{ a.id }}?nho=1" alt="Ảnh {{ loop.index }} của tin" loading="lazy">{% endif %}{% endfor %}
+    <span class="nhan anh-co">📷 {{ t.so_anh }} ảnh</span>{% if t.hong %} <span class="nhan anh-cho">Bài không còn mở được</span>{% elif t.anh_hong %} <span class="nhan anh-cho">{{ t.anh_hong }} ảnh hỏng link</span>{% endif %}
+    <div class="dai-anh-nho">{% for a in t.anh[:3] %}{% if not a.hong %}<img src="/anh-web/{{ a.id }}?nho=1" alt="Ảnh {{ loop.index }} của tin" loading="lazy">{% endif %}{% endfor %}
       {% if t.so_anh > 3 %}<span class="them-anh">+{{ t.so_anh - 3 }}</span>{% endif %}</div>
   {% else %}<span class="nhan">Không có ảnh</span>{% endif %}</td>
 </tr>
@@ -178,7 +180,7 @@
 {% with don_vi="tin", goc="/so-su-kien?tab=tin&tim=" ~ (tim|urlencode) ~ "&tat_ca=" ~ tat_ca ~ "&" %}{% include "_thanh_trang.html" %}{% endwith %}
 {% endif %}
 {% endif %}
-<p class="mo"><small>Đang đọc mục Tin tức sự kiện của {{ goc_web.split("//")[-1] }}. Tin ghi đúng số hiệu hoặc khớp chắc từ 90% trở lên được gắn tự động; còn lại chờ quản trị xác nhận.</small></p>
+<p class="mo"><small>Đang đọc {{ tq_anh.muc[:4]|join(", ") }}{% if tq_anh.muc|length > 4 %} và {{ tq_anh.muc|length - 4 }} mục khác{% endif %} của {{ goc_web.split("//")[-1] }}. Tin ghi đúng số hiệu hoặc khớp chắc từ 90% trở lên được gắn tự động; còn lại chờ quản trị xác nhận.</small></p>
 {% endif %}
 {% endblock %}
 {% block cuoi_trang %}
@@ -192,7 +194,7 @@ setTimeout(() => location.replace(location.pathname + location.search.replace(/(
 (function hoi() {
   fetch('/so-su-kien/trang-thai').then(r => r.json()).then(t => {
     if (!t.dang_chay) { location.replace(location.pathname + location.search.replace(/([?&])bao=[^&]*/, '$1')); return; }
-    document.getElementById('web-chu').textContent = t.buoc + (t.anh_moi ? ' · đã lưu thêm ' + t.anh_moi + ' ảnh' : '');
+    document.getElementById('web-chu').textContent = t.buoc + (t.anh_moi ? ' · thêm ' + t.anh_moi + ' link ảnh' : '');
     if (t.tong) document.getElementById('web-thanh').style.width = Math.round(100 * t.da_doc / t.tong) + '%';
     setTimeout(hoi, 3000);
   }).catch(() => setTimeout(hoi, 6000));

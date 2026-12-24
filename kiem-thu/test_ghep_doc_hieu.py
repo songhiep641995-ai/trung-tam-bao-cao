@@ -103,7 +103,7 @@ def test_ghep_tu_dong_va_cho_xac_nhan(kho):
     ds, tq = ghep_anh.bang_ke_hoach("2026-2027")
     tt = {k["id"]: k["tinh_trang"] for k in ds}
     assert tt[kh_432] == "co" and tt[kh_ng] == "co" and tt[kh_qd] == "cho" and tt[kh_doi] == "cho" and tt[kh_pc] in ("chua", "cho")
-    assert (tq["co"], tq["tong"]) == (2, 5) and tq["cho_xac_nhan"] + tq["chua_thay"] == 3
+    assert (tq["co"], tq["tong"]) == (2, 5) and tq["cho_xac_nhan"] + tq["chua_thay"] == 2   # tin cũ hơn mọi kế hoạch: không hỏi quản trị
     assert ghep_anh.so_anh_theo_ho_so() == {kh_432: 5, kh_ng: 5}
     assert [t["tin_id"] for t in ghep_anh.tin_cua_ho_so(kh_ng)] == [2]
     can = ghep_anh.can_xac_nhan()

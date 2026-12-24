@@ -14,7 +14,7 @@
 <div class="cuon"><table class="bang bang-y"><tr><th>Ý</th><th style="width:220px">Yêu cầu</th><th>Tìm được gì, còn thiếu gì</th><th style="width:125px">Minh chứng</th></tr>
 {% for muc, cac in ds|groupby("muc") %}<tr class="nhom-muc"><td colspan="4">Mức {{ muc }}</td></tr>
 {% for y in cac %}<tr data-m="{{ y.muc_do }}" data-lech="{{ 1 if y.lech else 0 }}"><td class="so-y">{{ y.ma }}</td><td><a href="/tu-danh-gia/{{ lam.id }}/y/{{ y.id }}"><b>{{ y.ten }}</b></a></td>
-<td class="tim-duoc">{% for n in y.can_cu %}<div>{% if n.loai == "dl" %}<span class="ng dl">Dữ liệu trường</span>{{ n.nhan }}: {{ n.chu|truncate(170) }}{% else %}<span class="ng kho">Kho hồ sơ</span>{{ n.ten|truncate(110) }}{% endif %}</div>{% endfor %}
+<td class="tim-duoc">{% for n in y.can_cu %}<div>{% if n.loai == "dl" %}<span class="ng dl">Dữ liệu trường</span>{{ n.nhan }}: {{ n.chu|truncate(170) }}{% elif n.loai == "tin" %}<span class="ng tin">Tin bài {{ n.ngay|ngay_vn }}</span>{{ n.ten|truncate(110) }}{% else %}<span class="ng kho">Kho hồ sơ</span>{{ n.ten|truncate(110) }}{% endif %}</div>{% endfor %}
 {% if y.lech %}<div class="cam"><b>⚠ Hai nguồn lệch: {{ y.lech.mo_ta }} {{ y.lech.chon|map(attribute="gia_tri")|join(" và ") }}</b>, đang dùng {{ y.lech.chon[y.lech.dung].gia_tri }}</div>{% endif %}
 {% if y.muc_do != "co" and y.thieu %}<div class="mo">Thiếu: {{ y.thieu }}</div>{% endif %}</td>
 <td><span class="tt {{ d.mau(y.muc_do) }}">{% if y.muc_do == "co" %}✓ {% endif %}{{ MUC_DO[y.muc_do] }}</span></td></tr>{% endfor %}{% endfor %}</table></div>

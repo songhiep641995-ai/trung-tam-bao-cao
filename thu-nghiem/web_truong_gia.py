@@ -19,6 +19,8 @@ MOT_TRANG = 15
 MA0 = 1400000
 DEM = {"anh": 0, "trang": 0}
 LOI_404 = {MA0 + 7}
+MUC_KHAC = "lien-doi", "77585"      # mục thứ hai: 40 bài đầu của MA1, trong đó có bài trùng mục Tin tức
+MA1 = 1500000
 
 
 def so_anh(i):
@@ -109,6 +111,16 @@ class XuLy(BaseHTTPRequestHandler):
         u = urlsplit(self.path)
         p = u.path.strip("/").split("/")
         goc = f"http://{self.headers['Host']}"
+        if p == ["homegd1"]:
+            return self.gui(200, '<nav><a href="/tin-tuc-su-kien/c/23304">Tin tức sự kiện</a><a class="x" href="/lien-doi/c/77585"><i></i> Liên đội</a>'
+                                 '<a href="/lien-doi/c/77585">Liên đội</a><a href="/lienhe">Liên hệ</a><a href="/y-te/c/77588"><span>Y tế</span></a></nav>')
+        if p[:3] == [MUC_KHAC[0], "c", MUC_KHAC[1]]:
+            so = int(p[3]) if len(p) > 3 else 1
+            the = "".join(f'<a href="/lien-doi/bai-{i}/ct/77585/{MA1 + i}">x</a>' for i in range((so - 1) * MOT_TRANG, min(so * MOT_TRANG, 40)))
+            return self.gui(200, f"<main>{the}</main>")
+        if len(p) == 5 and p[0] == MUC_KHAC[0]:
+            t = trang_tin(int(p[4]) - MA1, goc).replace("có 1.318 cuốn sách", "em Trần Thị Thử lớp 5/1 và Lê Văn Mẫu đạt giải, có 1.318 cuốn sách")
+            return self.gui(200, t)
         if p[:3] == ["tin-tuc-su-kien", "c", "23304"]:
             DEM["trang"] += 1
             return self.gui(200, trang_ds(int(p[3]) if len(p) > 3 else 1))

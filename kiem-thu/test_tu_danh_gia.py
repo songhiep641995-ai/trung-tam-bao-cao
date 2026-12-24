@@ -31,7 +31,7 @@ def kho(tmp_path, monkeypatch):
 
     def goi(loi_nhac, phu=None, toi_da=None):
         dem["goi"] += 1
-        ham = next(h for d, h in (("TÁCH TIÊU CHÍ", may._tach_y), ("KẾ HOẠCH TÌM", may._tim_mc), ("XÉT MINH CHỨNG", may._xet_mc),
+        ham = next(h for d, h in (("TÁCH TIÊU CHÍ", may._tach_y), ("KẾ HOẠCH TÌM", may._tim_mc), ("XÉT MINH CHỨNG", may._xet_mc), ("DÒ LẠI KHO HỒ SƠ", may._do_lai),
                                   ("VIẾT HIỆN TRẠNG", may._viet_ht), ("ĐỌC LẠI BÁO CÁO", may._doc_lai),
                                   ("ĐỐI CHIẾU TỪNG CÂU", may._doi_chieu), ("SO SỐ GIỮA CÁC Ý", may._so_so)) if d in loi_nhac)
         y = ham(loi_nhac)
@@ -75,7 +75,7 @@ def test_minh_chung_va_lech(kho):
     t, lam = kho["t"], _lam(kho)
     assert not t.lay(lam)["loi"]
     ds = t.ket_qua(lam)
-    assert t.dem(ds) == {"co": 1, "mot_phan": 8, "chua": 6}
+    assert t.dem(ds) == {"co": 1, "mot_phan": 8, "ke_hoach": 0, "chua": 6}
     y1 = _y(kho, lam, "1.1")
     assert [n["chu"] for n in y1["can_cu"]] == ["48", "28"]           # câu SELECT ho_ten bị chặn
     assert "Tiếng Anh: 6" in _y(kho, lam, "1.2")["can_cu"][0]["chu"]
@@ -143,6 +143,93 @@ def test_ho_so_moi_chi_dung_y_lien_quan(kho):
     y = _y(kho, lam, "1.10")
     assert y["muc_do"] == "co" and "47/48" in y["van"] and t.ho_so_moi(lam) == []
     assert re.findall(r"MC\.2\.2\.\d+", y["van"])
+
+
+@tc("BM3")
+def test_chi_co_ke_hoach_thi_noi_ro(kho):
+    """AI lúc ghi "Chưa có", lúc ghi "Một phần" cho cùng loại ý chỉ có kế hoạch: web luôn ghi "Mới có kế hoạch" và giữ tên hồ sơ."""
+    t = kho["t"]
+    nguon = lambda loai, nam="2026-2027": {"D1": {"loai": "kho", "doan_id": 1, "ho_so_id": 1, "trang": 1, "nam_hoc": nam, "loai_vb": loai,
+                                                  "ten": "Kế hoạch 907", "chu": "Tổ chức diễn tập chữa cháy cho toàn trường trong tháng 12."}}
+    xet = lambda muc, loai="KH", nam="2026-2027", vb=False: t._kiem_xet({"muc_do": muc, "chi_can_van_ban": vb, "can_cu": [
+        {"nguon": "D1", "trich": "Tổ chức diễn tập chữa cháy cho toàn trường"}], "thieu": ""}, nguon(loai, nam), "4.2", "2026-2027")
+    for muc in ("chua", "mot_phan", "co", "ke_hoach"):
+        kq = xet(muc)
+        assert (kq["muc_do"], len(kq["can_cu"]), kq["thieu"]) == ("ke_hoach", 1, "kết quả thực hiện"), muc
+    assert xet("co", vb=True)["muc_do"] == "co"                         # ý chỉ đòi có kế hoạch thì kế hoạch là đủ
+    assert xet("mot_phan", "BC")["muc_do"] == "mot_phan"
+    for kq in (xet("chua", "BC"), xet("chua", nam="2025-2026")):         # báo cáo AI đã loại, kế hoạch năm trước: không giữ
+        assert kq["muc_do"] == "chua" and not kq["can_cu"]
+
+
+@tc("BM3")
+def test_do_lai_y_chua_co(kho):
+    """Lượt đầu tìm sai chữ thì dò lại theo tên hồ sơ; lượt dò lại hỏng vẫn giữ kết quả lượt đầu."""
+    t = kho["t"]
+    kho["gia"].them_ho_so("Báo cáo 906 Tổng kết công tác tổ chức năm học 2026-2027", ["Có 48/48 giáo viên thực hiện tốt quy tắc ứng xử, không ai bị kỷ luật."], "BC")
+    lam = _lam(kho)
+    y = next(y for y in t.ket_qua(lam) if y["ten"].startswith("Phẩm chất"))
+    assert y["muc_do"] == "mot_phan" and "906" in y["can_cu"][0]["ten"] and "quy tắc ứng xử" in y["tu_khoa"]
+    assert t.dem(t.ket_qua(lam))["chua"] == 5 and not t.lay(lam)["loi"]
+
+    def hong(ten, y):
+        if ten == "_do_lai":
+            raise RuntimeError("đứt mạng")
+        return y
+    kho["dem"]["sua"] = hong
+    t.tim_lai(lam, chay_nen=False)
+    assert t.dem(t.ket_qua(lam)) == {"co": 1, "mot_phan": 8, "ke_hoach": 0, "chua": 6} and "chưa dò lại" in t.lay(lam)["loi"]
+
+
+@tc("BM3")
+def test_tin_bai_lam_minh_chung(kho, monkeypatch):
+    """Tin bài trên website trường được dùng làm minh chứng kèm link; chỉ ảnh người chọn mới tải về, lưu cùng báo cáo và vào Word."""
+    import io
+    import docx
+    from PIL import Image
+    from app.kho import csdl, web_truong as w
+    t = kho["t"]
+    w.khoi_tao()
+    with csdl.ket_noi() as c:
+        for i, (ngay, chu) in enumerate((("2026-11-05 08:00", "Tổ 4 sinh hoạt chuyên môn theo nghiên cứu bài học với 12 giáo viên dự giờ."),
+                                         ("2020-11-05 08:00", "Tổ 3 sinh hoạt chuyên môn năm học cũ.")), 1):
+            c.execute("INSERT INTO tin_web (id, chuyen_muc, url, tieu_de, ngay_dang, mo_dau, noi_dung, so_anh, doc_luc) VALUES (?,?,?,?,?,'',?,8,1)",
+                      (i, "khoi-4", f"https://truong.example/khoi-4/a/ct/80234/{i}", f"Sinh hoạt tổ {i}", ngay, chu))
+            for k in range(8):
+                c.execute("INSERT INTO anh_web (tin_id, thu_tu, url) VALUES (?,?,?)", (i, k, f"https://anh.example/{i}-{k}.jpg"))
+            w._ghi_tim(c, i)
+    lam = _lam(kho)
+    y = next(y for y in t.ket_qua(lam) if y["ten"].startswith("Sinh hoạt"))
+    tin = [n for n in y["can_cu"] if n["loai"] == "tin"]
+    assert len(tin) == 1 and tin[0]["tin_id"] == 1 and "12 giáo viên" in tin[0]["trich"]     # tin năm 2020 quá cũ: không dùng
+    t.viet(lam, chay_nen=False)
+    assert not t.lay(lam)["loi"]
+    mc = next(m for m in t.cac_mc(lam) if m["ma"] == tin[0]["mc"][0])
+    assert mc["link"].endswith("/80234/1") and mc["noi"].startswith("Website trường: https://")
+
+    da_tai = []
+
+    def tai(url, may=None):
+        da_tai.append(url)
+        if url.endswith("-3.jpg"):
+            raise RuntimeError("404")
+        b = io.BytesIO(); Image.new("RGB", (2000, 1500), "navy").save(b, "JPEG")
+        return b.getvalue()
+    monkeypatch.setattr(w, "tai_anh", tai)
+    ids = [a["id"] for a in w.anh_cua_tin(1)]
+    with pytest.raises(ValueError, match="tối đa 6"):
+        t.chon_anh(lam, y["id"], 1, ids, "Người thử")
+    with pytest.raises(ValueError, match="không phải minh chứng"):
+        t.chon_anh(lam, y["id"], 2, ids[:1], "Người thử")
+    with pytest.raises(ValueError, match="không trả 1 ảnh"):
+        t.chon_anh(lam, y["id"], 1, ids[1:4], "Người thử")
+    assert "2 ảnh" in t.chon_anh(lam, y["id"], 1, ids[1:3], "Người thử") and len(da_tai) == 3   # ảnh đã có không tải lại
+    thu_muc = os.path.join(csdl.THU_MUC_KHO, "anh-bao-cao", str(lam))
+    assert len(os.listdir(thu_muc)) == 2
+    d = docx.Document(io.BytesIO(t.tao_word(lam)[1]))
+    assert len(d.inline_shapes) == 2 and any("Ảnh minh chứng" == p.text for p in d.paragraphs)
+    t.bo_can_cu(lam, y["id"], next(i for i, n in enumerate(_y(kho, lam, y["ma"])["can_cu"]) if n["loai"] == "tin"))
+    assert not os.listdir(thu_muc) and not t.anh_da_chon(lam)
 
 
 @tc("BM3")

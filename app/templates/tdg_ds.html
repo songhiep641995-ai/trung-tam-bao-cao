@@ -19,7 +19,7 @@
 <tr><td class="ten-tep"><a href="/tu-danh-gia/tieu-chi/{{ t.id }}"><b>{{ t.ma }}. {{ t.ten }}</b></a>
   <span class="dong-nho">{% if t.trang_thai == "da_duyet" %}{{ t.so_y }} ý, đã duyệt{% elif t.trang_thai == "cho_duyet" %}{{ t.so_y }} ý, chờ duyệt{% elif t.trang_thai == "dang_tach" %}AI đang tách ý{% else %}chưa tách ý{% endif %}</span></td>
 <td>{% for l in t.lam %}<div style="margin-bottom:4px"><a href="/tu-danh-gia/{{ l.id }}">{{ l.nam_hoc }}</a>
-  {% if l.trang_thai == "ban" %}<span class="tt tim">AI đang làm</span>{% else %}{% for m, n in l.dem.items() %}<span class="tt {{ {'co':'xanh','mot_phan':'cam','chua':'do'}[m] }}">{{ n }} {{ MUC_DO[m]|lower }}</span> {% endfor %}{% endif %}
+  {% if l.trang_thai == "ban" %}<span class="tt tim">AI đang làm</span>{% else %}{% for m, n in l.dem.items() %}<span class="tt {{ {'co':'xanh','mot_phan':'cam','ke_hoach':'tim','chua':'do'}[m] }}">{{ n }} {{ MUC_DO[m]|lower }}</span> {% endfor %}{% endif %}
   {% if l.ho_so_id %}<span class="dong-nho">đã lưu kho {{ l.luu_luc|gio }}</span>{% endif %}</div>{% else %}<span class="mo">—</span>{% endfor %}</td>
 <td><a class="{{ 'nut-vien' if t.lam else 'nut-lien' }} nut-nho2" href="{{ '/tu-danh-gia/' ~ t.lam[0].id if t.lam else '/tu-danh-gia/tieu-chi/' ~ t.id }}">{{ "Mở báo cáo" if t.lam else "Làm" }}</a></td></tr>
 {% endfor %}</table></div>

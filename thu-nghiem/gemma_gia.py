@@ -70,7 +70,7 @@ class May(BaseHTTPRequestHandler):
             time.sleep(float(os.environ.get("GEMMA_GIA_CHAM", "0")))
             return self._tra(self._soat(loi_nhac), loi_nhac)
         for dau, ham in (("TÁCH TIÊU CHÍ", self._tach_y), ("KẾ HOẠCH TÌM MINH CHỨNG", self._tim_mc),   # GĐ15 tự đánh giá
-                         ("XÉT MINH CHỨNG", self._xet_mc), ("VIẾT HIỆN TRẠNG", self._viet_ht),
+                         ("XÉT MINH CHỨNG", self._xet_mc), ("DÒ LẠI KHO HỒ SƠ", self._do_lai), ("VIẾT HIỆN TRẠNG", self._viet_ht),
                          ("ĐỌC LẠI BÁO CÁO", self._doc_lai), ("ĐỐI CHIẾU TỪNG CÂU", self._doi_chieu), ("SO SỐ GIỮA CÁC Ý", self._so_so)):
             if dau in loi_nhac:
                 time.sleep(float(os.environ.get("GEMMA_GIA_CHAM", "0")))
@@ -258,7 +258,7 @@ class May(BaseHTTPRequestHandler):
         return ra
 
     def _xet_mc(self, loi_nhac):
-        nguon = dict(re.findall(r"^\[([SD]\d+)\] (.*)$", loi_nhac, re.M))
+        nguon = dict(re.findall(r"^\[([SDT]\d+)\] (.*)$", loi_nhac, re.M))
         ra = []
         for so, ten, cac in re.findall(r"^(\d+)\. \(Mức \d\) (.*?): \".*Nguồn: (.*)$", loi_nhac, re.M):
             kd, cc, chu = bo_dau(ten), [], ""
@@ -268,7 +268,7 @@ class May(BaseHTTPRequestHandler):
                 else:
                     nd = nguon[n].split(": ", 1)[1]
                     khoa = {"trinh": "tren chuan", "sinh": "sinh hoat chuyen mon", "boi": "boi duong", "ke h": "ke hoach bai day",
-                            "van": "chuyen de", "doi": "chuyen de", "duy": "bien che"}
+                            "van": "chuyen de", "doi": "chuyen de", "duy": "bien che", "pham": "quy tac ung xu"}
                     k = next((v for d, v in khoa.items() if kd.startswith(d)), "")
                     cau = [c for c in re.split(r"(?<=\.)\s", nd) if k and k in bo_dau(c) and "không liên quan" not in c]
                     if cau:
@@ -287,6 +287,15 @@ class May(BaseHTTPRequestHandler):
             if kd.startswith("boi duong") and "đã hoàn thành" in chu:
                 o.update(muc_do="co", thieu="")
             ra.append(o)
+        return ra
+
+    def _do_lai(self, loi_nhac):
+        """Ý "Phẩm chất, đạo đức": lượt đầu tìm sai chữ, lượt này nhìn tên hồ sơ rồi đổi từ khóa."""
+        hs = re.findall(r"^\[(\d+)\] (.*)$", loi_nhac, re.M)
+        ra = []
+        for so, ten in re.findall(r"^(\d+)\. (.*?): \"", loi_nhac, re.M):
+            hop = "pham chat" in bo_dau(ten)
+            ra.append({"id": int(so), "ho_so": [int(i) for i, t in hs if hop and "906" in t], "tu_khoa": ["quy tắc ứng xử"] if hop else []})
         return ra
 
     def _viet_ht(self, loi_nhac):
