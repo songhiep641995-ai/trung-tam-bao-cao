@@ -408,7 +408,7 @@ button:disabled { opacity:.5; cursor:not-allowed; }
 .tdg-chu sup { font-weight:700; color:#1d4ed8; font-size:11px; margin-left:2px; line-height:1; }
 .tdg-dem { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 14px; }
 .tdg-thanh { display:flex; height:12px; border-radius:9px; overflow:hidden; flex:1; min-width:180px; background:#e5e7eb; }
-.tdg-thanh i.co { background:#10b981; } .tdg-thanh i.mot_phan { background:#fb923c; } .tdg-thanh i.chua { background:#f87171; }
+.tdg-thanh i.co { background:#10b981; } .tdg-thanh i.mot_phan { background:#fb923c; } .tdg-thanh i.ke_hoach { background:#a78bfa; } .tdg-thanh i.chua { background:#f87171; }
 .bang tr.nhom-muc td { background:#f8fafc; font-weight:700; font-size:14px; color:#334155; }
 .bang-y td { vertical-align:top; } .bang-y .so-y { color:var(--mo); font-weight:700; width:52px; }
 .bang-y .tim-duoc { font-size:14px; } .bang-y .tim-duoc div { margin-bottom:3px; }

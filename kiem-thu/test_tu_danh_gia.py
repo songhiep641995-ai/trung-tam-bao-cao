@@ -31,7 +31,7 @@ def kho(tmp_path, monkeypatch):
 
     def goi(loi_nhac, phu=None, toi_da=None):
         dem["goi"] += 1
-        ham = next(h for d, h in (("TÁCH TIÊU CHÍ", may._tach_y), ("KẾ HOẠCH TÌM", may._tim_mc), ("XÉT MINH CHỨNG", may._xet_mc),
+        ham = next(h for d, h in (("TÁCH TIÊU CHÍ", may._tach_y), ("KẾ HOẠCH TÌM", may._tim_mc), ("XÉT MINH CHỨNG", may._xet_mc), ("DÒ LẠI KHO HỒ SƠ", may._do_lai),
                                   ("VIẾT HIỆN TRẠNG", may._viet_ht), ("ĐỌC LẠI BÁO CÁO", may._doc_lai),
                                   ("ĐỐI CHIẾU TỪNG CÂU", may._doi_chieu), ("SO SỐ GIỮA CÁC Ý", may._so_so)) if d in loi_nhac)
         y = ham(loi_nhac)
@@ -75,7 +75,7 @@ def test_minh_chung_va_lech(kho):
     t, lam = kho["t"], _lam(kho)
     assert not t.lay(lam)["loi"]
     ds = t.ket_qua(lam)
-    assert t.dem(ds) == {"co": 1, "mot_phan": 8, "chua": 6}
+    assert t.dem(ds) == {"co": 1, "mot_phan": 8, "ke_hoach": 0, "chua": 6}
     y1 = _y(kho, lam, "1.1")
     assert [n["chu"] for n in y1["can_cu"]] == ["48", "28"]           # câu SELECT ho_ten bị chặn
     assert "Tiếng Anh: 6" in _y(kho, lam, "1.2")["can_cu"][0]["chu"]
@@ -143,6 +143,42 @@ def test_ho_so_moi_chi_dung_y_lien_quan(kho):
     y = _y(kho, lam, "1.10")
     assert y["muc_do"] == "co" and "47/48" in y["van"] and t.ho_so_moi(lam) == []
     assert re.findall(r"MC\.2\.2\.\d+", y["van"])
+
+
+@tc("BM3")
+def test_chi_co_ke_hoach_thi_noi_ro(kho):
+    """AI lúc ghi "Chưa có", lúc ghi "Một phần" cho cùng loại ý chỉ có kế hoạch: web luôn ghi "Mới có kế hoạch" và giữ tên hồ sơ."""
+    t = kho["t"]
+    nguon = lambda loai, nam="2026-2027": {"D1": {"loai": "kho", "doan_id": 1, "ho_so_id": 1, "trang": 1, "nam_hoc": nam, "loai_vb": loai,
+                                                  "ten": "Kế hoạch 907", "chu": "Tổ chức diễn tập chữa cháy cho toàn trường trong tháng 12."}}
+    xet = lambda muc, loai="KH", nam="2026-2027", vb=False: t._kiem_xet({"muc_do": muc, "chi_can_van_ban": vb, "can_cu": [
+        {"nguon": "D1", "trich": "Tổ chức diễn tập chữa cháy cho toàn trường"}], "thieu": ""}, nguon(loai, nam), "4.2", "2026-2027")
+    for muc in ("chua", "mot_phan", "co", "ke_hoach"):
+        kq = xet(muc)
+        assert (kq["muc_do"], len(kq["can_cu"]), kq["thieu"]) == ("ke_hoach", 1, "kết quả thực hiện"), muc
+    assert xet("co", vb=True)["muc_do"] == "co"                         # ý chỉ đòi có kế hoạch thì kế hoạch là đủ
+    assert xet("mot_phan", "BC")["muc_do"] == "mot_phan"
+    for kq in (xet("chua", "BC"), xet("chua", nam="2025-2026")):         # báo cáo AI đã loại, kế hoạch năm trước: không giữ
+        assert kq["muc_do"] == "chua" and not kq["can_cu"]
+
+
+@tc("BM3")
+def test_do_lai_y_chua_co(kho):
+    """Lượt đầu tìm sai chữ thì dò lại theo tên hồ sơ; lượt dò lại hỏng vẫn giữ kết quả lượt đầu."""
+    t = kho["t"]
+    kho["gia"].them_ho_so("Báo cáo 906 Tổng kết công tác tổ chức năm học 2026-2027", ["Có 48/48 giáo viên thực hiện tốt quy tắc ứng xử, không ai bị kỷ luật."], "BC")
+    lam = _lam(kho)
+    y = next(y for y in t.ket_qua(lam) if y["ten"].startswith("Phẩm chất"))
+    assert y["muc_do"] == "mot_phan" and "906" in y["can_cu"][0]["ten"] and "quy tắc ứng xử" in y["tu_khoa"]
+    assert t.dem(t.ket_qua(lam))["chua"] == 5 and not t.lay(lam)["loi"]
+
+    def hong(ten, y):
+        if ten == "_do_lai":
+            raise RuntimeError("đứt mạng")
+        return y
+    kho["dem"]["sua"] = hong
+    t.tim_lai(lam, chay_nen=False)
+    assert t.dem(t.ket_qua(lam)) == {"co": 1, "mot_phan": 8, "ke_hoach": 0, "chua": 6} and "chưa dò lại" in t.lay(lam)["loi"]
 
 
 @tc("BM3")

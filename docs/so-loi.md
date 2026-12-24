@@ -3,6 +3,15 @@
 Đọc sổ này trước khi sửa lỗi hoặc giao tính năng mới. Mục mới ghi lên đầu.
 Không ghi tên học sinh, số định danh hay dữ liệu thật; chỉ mô tả kiểu dữ liệu và số dòng.
 
+## 8. Tự đánh giá: hồ sơ có trong kho mà ý vẫn báo "Chưa tìm thấy minh chứng nào" (24/12/2026)
+- Triệu chứng: chạy AI thật một tiêu chí 28 ý. Có ý chỉ có kế hoạch thì ghi "Một phần", ý khác cùng loại lại ghi "Chưa có" và không hiện tên kế hoạch nào, dù chính kế hoạch đó đang dùng ở ý bên cạnh.
+- Nguyên nhân gốc: `tu_danh_gia._kiem_xet` xóa sạch nguồn AI đã trích mỗi khi AI ghi "chua"; lời nhắc không có mức riêng cho "mới có kế hoạch" nên AI lúc ghi thế này, lúc ghi thế kia.
+  Ngoài ra chỉ tìm một lượt theo từ khóa AI đoán, không cho AI biết kho đang có hồ sơ gì.
+- Cách sửa: thêm mức "Mới có kế hoạch" do chương trình quyết theo loại văn bản (không tùy lượt AI), luôn giữ tên hồ sơ; thêm lượt dò lại (`_do_lai`): AI xem tên hồ sơ trong kho rồi đổi từ khóa, chỉ thay khi kết quả tốt hơn.
+- Phép thử chặn tái phát: `kiem-thu/test_tu_danh_gia.py::test_chi_co_ke_hoach_thi_noi_ro`, `::test_do_lai_y_chua_co`; chạy trang với 1.000 hồ sơ giả. Chưa chạy lại với AI thật.
+- Bài học chung: chương trình bỏ dữ liệu AI trả về thì phải để lại dấu vết cho người xem; quy tắc phân loại rõ ràng thì để chương trình quyết.
+- PR: #36
+
 ## 7. Soát trước khi nộp: "AI chưa đọc được 1/1 phần", và không thấy ngoặc vuông chưa điền (24/12/2026)
 - Triệu chứng: lần đầu chạy AI thật với 2 văn bản và 7 minh chứng (đều là bản quét). AI chạy 1 lần rồi hỏng, trang vẫn hiện dòng xanh "Không còn chỗ nào web cho là phải sửa".
   Báo cáo còn nguyên "[kênh: ...]" của mẫu nhưng chương trình không báo.

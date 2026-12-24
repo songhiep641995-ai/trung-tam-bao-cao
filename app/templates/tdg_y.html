@@ -9,6 +9,7 @@
 {% if y.de_nghi %}{{ d.de_nghi(lam, y, van_html, MUC_DO) }}{% endif %}
 <div class="hai-ben-bc"><div class="hop" style="margin-top:0">
   <div style="display:flex;justify-content:space-between"><b style="font-size:17px">Minh chứng</b><span class="tt {{ d.mau(y.muc_do) }}">{{ MUC_DO[y.muc_do] }}</span></div>
+  {% if y.muc_do == "ke_hoach" %}<p class="mo">Kho đã có kế hoạch cho việc này, chưa thấy hồ sơ nào cho biết kết quả.</p>{% endif %}
   {% for n in y.can_cu %}<div class="nguon-o">
     {% if n.loai == "dl" %}<span class="ng dl">Dữ liệu trường</span>{% for m in n.mc %}<span class="mc">{{ m }}</span> {% endfor %}<b>{{ n.nhan }}</b><div style="margin-top:8px">{{ n.chu }}</div><details class="sql"><summary>Cách chương trình đếm</summary><code>{{ n.sql }}</code></details>
     {% else %}<span class="ng kho">Kho hồ sơ</span><span class="mc">{{ n.mc[0] }}</span> <b>{{ n.ten }}</b><div class="trich">“{{ n.trich }}”</div>{% endif %}
