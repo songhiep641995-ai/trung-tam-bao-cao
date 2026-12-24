@@ -357,3 +357,36 @@ def test_chup_cac_trang_gd11(web_doc, kho_mau):
             trang.screenshot(path=os.path.join(KET_QUA, "anh", ten), full_page=True)
             ng.close()
         b.close()
+
+
+@tc("CL1")
+def test_xoa_anh_cu(tmp_path, monkeypatch):
+    """Chỉ xóa ảnh có link còn mở được; link hỏng hoặc chưa rõ thì giữ; không đụng tệp ngoài thư mục ảnh web."""
+    from app.kho import csdl as db, web_truong as w
+    monkeypatch.setattr(db, "THU_MUC_KHO", str(tmp_path / "kho"))
+    monkeypatch.setattr(db, "DUONG_DAN_DB", str(tmp_path / "kho" / "kho.db"))
+    monkeypatch.setattr(w, "THU_MUC_ANH", str(tmp_path / "kho" / "anh-web"))
+    monkeypatch.setattr(w, "NGHI", 0)
+    db.khoi_tao(); w.khoi_tao()
+    (tmp_path / "kho" / "anh-bao-cao").mkdir()
+    (tmp_path / "kho" / "anh-bao-cao" / "a.jpg").write_bytes(b"x")
+    with db.ket_noi() as c:
+        for i in range(1, 1001):
+            for duoi in ("", "-nho"):
+                (tmp_path / "kho" / "anh-web" / f"{i}{duoi}.jpg").write_bytes(b"x" * 100)
+            c.execute("INSERT INTO anh_web (id, tin_id, thu_tu, url, duong_dan, duong_dan_nho, co_byte) VALUES (?,1,?,?,?,?,100)",
+                      (i, i, f"https://a.example/{i}.jpg", f"anh-web/{i}.jpg", f"anh-web/{i}-nho.jpg"))
+
+    def link(may, url):
+        i = int(url.rsplit("/", 1)[1][:-4])
+        if i == 6:
+            raise RuntimeError("HTTP 502")
+        return "web trường trả lời 404" if i == 5 else None
+    monkeypatch.setattr(w, "_link_con", link)
+    w._xoa_anh_cu()
+    con = sorted(p.name for p in (tmp_path / "kho" / "anh-web").iterdir())
+    assert con == ["5-nho.jpg", "5.jpg", "6-nho.jpg", "6.jpg"] and "Đã xóa 998 ảnh cũ" in w.TRANG_THAI["thong_bao"]
+    assert "Giữ 1 ảnh" in w.TRANG_THAI["thong_bao"] and "Còn 1 ảnh" in w.TRANG_THAI["thong_bao"]
+    assert (tmp_path / "kho" / "anh-bao-cao" / "a.jpg").exists() and w.tong_quan()["anh_cu"] == 2 and w.lay_anh(5)["hong"]
+    with pytest.raises(RuntimeError):
+        w._xoa_tep_anh("anh-bao-cao/a.jpg")

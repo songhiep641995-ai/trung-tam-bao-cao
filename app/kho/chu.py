@@ -30,3 +30,12 @@ def slug(s: str, toi_da: int = 100) -> str:
 def chuan(s: str) -> str:
     """Gom khoảng trắng thừa, chuẩn Unicode dựng sẵn (NFC) để so sánh ổn định."""
     return re.sub(r"[ \t ]+", " ", unicodedata.normalize("NFC", s or "")).strip()
+
+
+def cat_gon(s: str, dai: int) -> str:
+    """Lấy phần đầu dài tối đa `dai` chữ cái, dừng ở cuối câu gần nhất (không có thì cuối một chữ), không cắt giữa câu."""
+    if len(s) <= dai:
+        return s
+    dau = s[:dai]
+    cuoi = max(dau.rfind(". "), dau.rfind("; "), dau.rfind("! "), dau.rfind("? "))
+    return dau[:cuoi + 1] if cuoi >= dai // 2 else dau[:max(dau.rfind(" "), 1)]

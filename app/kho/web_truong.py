@@ -33,7 +33,7 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 
 from . import csdl
-from .chu import bo_dau
+from .chu import bo_dau, cat_gon
 
 GOC = os.environ.get("WEB_TRUONG_URL", "https://thdongdatanbinh.hcm.edu.vn").rstrip("/")
 # Mục đọc lúc mới cài: "đường:mã", cách nhau dấu phẩy. Sau đó theo các mục người chọn trong bảng web_muc.
@@ -502,6 +502,69 @@ def chon_muc(ma: list[str]) -> str:
 
 # ---------- kiểm link ----------
 
+def xoa_anh_cu() -> str:
+    """Xóa ảnh đã tải về từ trước 24/12/2026, chạy ngầm. Ảnh nào link còn mở được mới xóa bản trên máy chủ; ảnh trong báo cáo lưu riêng, không đụng tới."""
+    with _KHOA:
+        if TRANG_THAI["dang_chay"]:
+            return "Đang đọc website trường, chờ lượt này xong rồi bấm lại."
+        TRANG_THAI.update(dang_chay=True, buoc="Bắt đầu kiểm link ảnh cũ", da_doc=0, tong=0, bai_moi=0, anh_moi=0, loi=[],
+                          thong_bao="Đang xóa ảnh cũ…", bat_dau=time.time(), xong_luc=None)
+    threading.Thread(target=_xoa_anh_cu, daemon=True, name="web-truong-xoa").start()
+    return "Đang kiểm link từng ảnh rồi xóa bản cũ trên Tủ Mây."
+
+
+def _xoa_tep_anh(duong: str | None) -> int:
+    """Xóa một tệp trong thư mục ảnh web trường, trả số byte. Đường dẫn trỏ ra ngoài thư mục đó thì từ chối."""
+    if not duong:
+        return 0
+    that = os.path.realpath(os.path.join(csdl.THU_MUC_KHO, duong))
+    if not that.startswith(os.path.realpath(THU_MUC_ANH) + os.sep):
+        raise RuntimeError(f"đường dẫn lạ: {duong}")
+    if not os.path.isfile(that):
+        return 0
+    so = os.path.getsize(that)
+    os.unlink(that)
+    return so
+
+
+def _xoa_anh_cu():
+    tt, xoa, byte, giu, khong_ro = TRANG_THAI, 0, 0, 0, 0
+    try:
+        with csdl.ket_noi() as c:
+            ds = c.execute("SELECT id, url, duong_dan, duong_dan_nho FROM anh_web WHERE duong_dan IS NOT NULL OR duong_dan_nho IS NOT NULL ORDER BY id").fetchall()
+        tt["tong"] = len(ds)
+        with _may() as may:
+            for a in ds:
+                tt["buoc"] = f"Đang kiểm và xóa ảnh cũ {tt['da_doc'] + 1}/{tt['tong']}"
+                tt["da_doc"] += 1
+                try:
+                    hong = _link_con(may, a["url"])          # kiểm chính ảnh gốc, không phải bản thu nhỏ
+                except Exception:
+                    khong_ro += 1
+                    if khong_ro >= 15 and khong_ro > xoa:
+                        break                                # web trường đang nghẽn: dừng, bấm lại sau
+                    continue
+                if not hong:
+                    byte += _xoa_tep_anh(a["duong_dan"]) + _xoa_tep_anh(a["duong_dan_nho"])
+                    xoa += 1
+                with csdl.ket_noi() as c:
+                    c.execute("UPDATE anh_web SET kiem_luc=?, hong=? WHERE id=?", (time.time(), hong, a["id"]))
+                    if not hong:
+                        c.execute("UPDATE anh_web SET duong_dan=NULL, duong_dan_nho=NULL, co_byte=NULL WHERE id=?", (a["id"],))
+                giu += bool(hong)
+                time.sleep(NGHI / 4)
+        con = len(ds) - xoa - giu
+        tt["thong_bao"] = (f"Đã xóa {xoa} ảnh cũ, trả lại {f'{byte / 1e9:.2f}'.replace('.', ',')} GB."
+                           + (f" Giữ {giu} ảnh vì link đã hỏng." if giu else "") + (f" Còn {con} ảnh chưa kiểm được link, bấm xóa lại sau." if con else ""))
+    except Exception as e:
+        traceback.print_exc()
+        tt["thong_bao"] = f"Xóa ảnh cũ bị dừng sau {xoa} ảnh: {e}"[:300]
+        tt["loi"].append(tt["thong_bao"])
+    finally:
+        tt.update(dang_chay=False, buoc="", xong_luc=time.time())
+        print(f"[web-truong] {tt['thong_bao']}", flush=True)
+
+
 def _link_con(may, url: str) -> str | None:
     """None nếu link còn dùng được; ngược lại là lý do. Lỗi mạng tạm thời thì không kết luận (ném lỗi)."""
     with may.stream("GET", url) as r:
@@ -554,9 +617,10 @@ def nam_hoc_cua(ngay: str | None) -> str:
     return f"{n}-{n + 1}"
 
 
-def tim_tin(tu_khoa: list[str], cac_nam: list[str], toi_da: int = 3) -> list[dict]:
+def tim_tin(tu_khoa: list[str], cac_nam: list[str], toi_da: int = 4) -> list[dict]:
     """Tin bài khớp cụm từ (0 đồng, không gọi AI). cac_nam[0] là năm học của báo cáo, được ưu tiên."""
     diem, cum_cua = {}, {}
+    cum_ten = [" ".join(tu) for tu in (re.findall(r"[a-z0-9]+", bo_dau(x)) for x in tu_khoa[:12]) if len(tu) > 1]
     with csdl.ket_noi() as c:
         try:
             for cum in tu_khoa[:12]:
@@ -578,8 +642,10 @@ def tim_tin(tu_khoa: list[str], cac_nam: list[str], toi_da: int = 3) -> list[dic
             chu = re.sub(r"\s+", " ", f"{t['tieu_de']}. {t['mo_dau'] or ''} {t['noi_dung'] or ''}").strip()
             if len(chu) > 1200:                 # bài dài: lấy đoạn quanh cụm từ khớp
                 vt = max(0, bo_dau(chu).find(" ".join(cum_cua[i])) - 400)
-                chu = chu[vt:vt + 1200]
-            ra.append((d * (1.3 if nam == cac_nam[0] else 1), {
+                chu = cat_gon(chu[vt:], 1200)
+            ten = f" {' '.join(re.findall(r'[a-z0-9]+', bo_dau(t['tieu_de'])))} "
+            he_so = (1.3 if nam == cac_nam[0] else 1) * (1.5 if any(f" {x} " in ten for x in cum_ten) else 1)   # tên bài nói đúng việc này
+            ra.append((d * he_so, {
                 "loai": "tin", "doan_id": -i, "tin_id": i, "ten": t["tieu_de"], "url": t["url"], "ngay": (t["ngay_dang"] or "")[:10],
                 "nam_hoc": nam, "trang": None, "chu": chu}))
     return [x for _, x in sorted(ra, key=lambda x: (-x[0], -x[1]["tin_id"]))[:toi_da]]
