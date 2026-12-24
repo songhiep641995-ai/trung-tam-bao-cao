@@ -930,6 +930,15 @@ def so_su_kien_muc_luu(request: Request, viec: str = Form(...), ma: list[str] = 
     return _quay_ve(ve, bao=bao)
 
 
+@app.post("/so-su-kien/xoa-anh-cu")
+def so_su_kien_xoa_anh_cu(request: Request):
+    """Xóa ảnh website trường đã tải về từ trước khi chuyển sang lưu link."""
+    toi = yeu_cau(request, "quan_ly_tai_khoan")
+    bao = web_truong.xoa_anh_cu()
+    kho_db.ghi_thao_tac(toi, "web_truong", None, f"xóa ảnh cũ: {bao}"[:200])
+    return _quay_ve("/so-su-kien?tab=tin", bao=bao)
+
+
 @app.get("/so-su-kien/trang-thai")
 def so_su_kien_tt(request: Request):
     yeu_cau(request, "quan_ly_kho")

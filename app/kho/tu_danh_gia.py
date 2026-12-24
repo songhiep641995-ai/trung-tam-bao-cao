@@ -32,7 +32,7 @@ import traceback
 
 from . import ai, csdl, doc_hieu, hoi_sql, nhan_tep, web_truong
 from . import du_lieu_truong as dlt
-from .chu import bo_dau, chuan
+from .chu import bo_dau, cat_gon, chuan
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tdg_tieu_chi (
@@ -555,7 +555,7 @@ def tim_doan(tu_khoa: list[str], nam_hoc: str, chi_ho_so: set[int] | None = None
             moi_hs[d["ho_so_id"]] = moi_hs.get(d["ho_so_id"], 0) + 1
             h = hs[d["ho_so_id"]]
             ra.append({"loai": "kho", "doan_id": did, "ho_so_id": h["id"], "trang": d["trang"], "nam_hoc": h["nam_hoc"] or "",
-                       "loai_vb": h["loai"] or "", "ten": h["ten_hien_thi"] or h["ten_goc"], "chu": gon(d["noi_dung"])[:1200]})
+                       "loai_vb": h["loai"] or "", "ten": h["ten_hien_thi"] or h["ten_goc"], "chu": cat_gon(gon(d["noi_dung"]), 1200)})
             if len(ra) >= DOAN_MOT_Y:
                 break
     return ra
@@ -748,6 +748,27 @@ def _do_lai(lam: dict, tc: dict, viec: list[tuple[dict, list[dict]]], kq: dict[i
             kq[y_id] = k
 
 
+def _dung_chung(lam: dict, tc: dict, viec: list[tuple[dict, list[dict]]], kq: dict[int, dict], tu_khoa: dict[int, list[str]]) -> None:
+    """Minh chứng đã dùng ở ý này mà TÊN nói đúng việc của ý kia thì ý kia cũng phải được xét với nó. Chỉ thay khi kết quả tốt hơn."""
+    def cum(s):
+        return f" {' '.join(re.findall(r'[a-z0-9]+', bo_dau(s or '')))} "
+    chung = {n["doan_id"]: {k: v for k, v in n.items() if k not in ("trich", "mc")} for k in kq.values() for n in k["can_cu"] if n["loai"] != "dl"}
+    them = []
+    for y, _ in viec:
+        cu = kq[y["id"]]
+        khoa = [c for c in map(cum, [y["ten"], *tu_khoa[y["id"]]]) if len(c.split()) > 1]
+        co = {n["doan_id"] for n in cu["can_cu"] if n["loai"] != "dl"}
+        moi = [n for i, n in chung.items() if i not in co and any(c in cum(n["ten"]) for c in khoa)]
+        if moi and cu["muc_do"] != "co":
+            them.append((y, cu["can_cu"] + moi[:DOAN_MOT_Y]))
+    if not them:
+        return
+    for y_id, k in _xet(lam, tc, them).items():
+        cu = kq[y_id]
+        if BAC[k["muc_do"]] > BAC[cu["muc_do"]] or k["muc_do"] == cu["muc_do"] and len(k["can_cu"]) > len(cu["can_cu"]):
+            kq[y_id] = {**k, "lech": k["lech"] or cu["lech"]}
+
+
 def _buoc(lam_id: int, buoc: str):
     with csdl.ket_noi() as c:
         c.execute("UPDATE tdg_lam SET buoc=? WHERE id=?", (buoc, lam_id))
@@ -789,6 +810,7 @@ def _tim(lam_id: int):
         loi = None
         try:
             _do_lai(lam, tc, viec, ds_kq, tu_khoa)
+            _dung_chung(lam, tc, viec, ds_kq, tu_khoa)
         except Exception as e:                  # dò thêm hỏng thì kết quả lượt đầu vẫn dùng được
             loi = f"Đã tìm xong lượt đầu nhưng chưa dò lại được các ý còn thiếu: {_loi_de_hieu(e)}"
         for y_id, kq in ds_kq.items():
@@ -1000,6 +1022,25 @@ def tach_cau(van: str) -> list[str]:
     return [c for c in re.split(r"(?<![A-ZĐ]\.)(?<=\.)\s+(?=[A-ZÀ-ỸĐ])", van or "") if c.strip()]
 
 
+CHU_LUNG = {"của", "và", "hoặc", "với", "cho", "để", "theo", "bởi", "các", "những", "về", "tại", "do", "nhằm", "gồm", "là", "như", "vì", "nếu", "khi"}
+
+
+def _sua_cut(cau: str) -> str:
+    """Câu dừng ở chữ nối ("... hoặc theo yêu cầu của (MC...)"): bỏ vế dở dang đó. Chỉ bớt chữ, không thêm. Viết hoa đầu câu."""
+    m = re.fullmatch(r"(.*?)((?:\s*\((?:MC\.[\d.]+[,;\s]*)+\))?[\s.]*)", cau.strip(), re.S)
+    than, duoi = m[1].rstrip(" ,;:"), m[2]
+    while (tu := re.findall(r"\w+", than)) and tu[-1].lower() in CHU_LUNG:
+        noi = [x.start() for x in re.finditer(r"\s+(?:và|hoặc|nhằm|để|theo|khi|do|vì)\s|[,;]", than)]
+        if not noi or len(re.findall(r"\w+", than[:noi[-1]])) < 6:
+            break                               # bớt nữa thì câu mất nghĩa: để nguyên cho người xem
+        than = than[:noi[-1]].rstrip(" ,;:")
+    return (than[:1].upper() + than[1:] + duoi) if than else cau
+
+
+def _con_cut(van: str) -> bool:
+    return any((tu := re.findall(r"\w+", re.sub(r"\s*\((?:MC\.[\d.]+[,;\s]*)+\)", "", c))) and tu[-1].lower() in CHU_LUNG for c in tach_cau(van))
+
+
 def _chi_cat(moi: str, cu: str) -> bool:
     """Câu mới chỉ là câu cũ bớt chữ, không thêm hay đổi chữ nào."""
     con = iter(re.findall(r"\w+", cu.casefold()))
@@ -1051,7 +1092,8 @@ def _doi_chieu(lam: dict, ds: list[tuple[dict, str]]) -> dict[int, tuple[str, li
                     la_so_chon = y["lech"] and _cac_so(trich) & _cac_so(y["lech"]["chon"][y["lech"]["dung"]]["gia_tri"])
                     if kq != "dung" or not (_co_can_cu(trich, y["can_cu"]) or la_so_chon):
                         ngo += 1
-            ra[y["id"]] = (" ".join(con), bo, f"Cần xem lại: {ngo} câu chưa đối chiếu được với minh chứng." if ngo else None)
+            van = " ".join(_sua_cut(c) for c in con)
+            ra[y["id"]] = (van, bo, _gop_cb(f"{ngo} câu chưa đối chiếu được với minh chứng" if ngo else None, "có câu bị cụt" if _con_cut(van) else None))
     return ra
 
 

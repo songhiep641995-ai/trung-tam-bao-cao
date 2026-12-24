@@ -109,6 +109,10 @@
   <form method="post" action="/so-su-kien/doc-lai"><button class="nut-vien" id="nut-doc" {% if tt.dang_chay %}disabled{% endif %}>Đọc bài mới</button></form>
 </div>
 {% if tq_anh.tin_hong or tq_anh.anh_hong %}<p class="loi">{{ tq_anh.tin_hong }} bài và {{ tq_anh.anh_hong }} ảnh không còn mở được trên website trường. <a href="/so-su-kien?tab=tin&hong=1">Xem danh sách</a></p>{% endif %}
+{% if not tt.dang_chay and "ảnh cũ" in tt.thong_bao %}<p class="{{ 'loi' if tt.loi else 'tot' }}">{{ tt.thong_bao }}</p>{% endif %}
+{% if ql_ai and tq_anh.anh_cu and not tt.dang_chay %}
+<form method="post" action="/so-su-kien/xoa-anh-cu" class="nut" onsubmit="return confirm('Xóa {{ tq_anh.anh_cu }} ảnh cũ trên Tủ Mây? Không lấy lại được từ Tủ Mây. Ảnh gốc vẫn ở website trường.')">
+  <span class="mo">Tủ Mây còn {{ tq_anh.anh_cu }} ảnh cũ tải về trước đây ({{ tq_anh.byte|co }}).</span> <button class="nut-vien">Xóa ảnh cũ</button></form>{% endif %}
 {% if tt.ket_noi and tt.ket_noi.startswith("LỖI") %}<p class="loi">Máy chủ chưa vào được website trường: {{ tt.ket_noi[5:] }}</p>{% endif %}
 {% if not tt.dang_chay and tq_anh.lan_cuoi and tq_anh.lan_cuoi.so_loi %}<p class="mo"><small>Lượt cuối: {{ tq_anh.lan_cuoi.thong_bao }}</small></p>{% endif %}
 

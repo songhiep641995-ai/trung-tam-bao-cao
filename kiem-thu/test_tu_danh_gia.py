@@ -338,3 +338,59 @@ def test_quyen_trang_tu_danh_gia(gv, bgh):
     assert gv.get("/tu-danh-gia").status_code == 403 and gv.post("/tu-danh-gia/1/viec", data={"viec": "xoa"}).status_code == 403
     r = bgh.get("/tu-danh-gia")
     assert r.status_code == 200 and "Báo cáo tự đánh giá" in r.text
+
+
+@tc("BM3")
+def test_minh_chung_y_khac_co_ten_dung_viec(kho):
+    """Minh chứng dùng ở ý kia mà tên nói đúng việc của ý này thì ý này cũng được xét với nó; không tốt hơn thì giữ nguyên."""
+    t, lam = kho["t"], _lam(kho)
+    ds = t.ket_qua(lam)
+    nguon = next(n for y in ds for n in y["can_cu"] if n["loai"] == "kho")
+    a, b = ds[0], ds[1]
+    a, b = {**a, "ten": "Tập huấn chữa cháy"}, {**b, "ten": "Việc khác hẳn"}
+    trong = {"muc_do": "chua", "can_cu": [], "thieu": "x", "lech": None}
+    goc = {a["id"]: dict(trong), b["id"]: {**trong, "muc_do": "mot_phan", "can_cu": [{**nguon, "ten": "Tập huấn Chữa cháy, cứu nạn 2026"}]}}
+    da_xet = []
+
+    def xet(lam_, tc_, viec):
+        da_xet.extend((y["id"], [n["ten"] for n in ds_n], ["trich" in n for n in ds_n]) for y, ds_n in viec)
+        return {y["id"]: {**trong, "muc_do": muc, "can_cu": ds_n} for y, ds_n in viec}
+    cu, t._xet = t._xet, xet
+    try:
+        for muc, mong in (("mot_phan", 1), ("chua", 0)):
+            kq = {k: dict(v) for k, v in goc.items()}
+            t._dung_chung(t.lay(lam), t.lay_tc(kho["tc"]), [(a, []), (b, [])], kq, {a["id"]: ["chữa cháy"], b["id"]: ["khác"]})
+            assert (kq[a["id"]]["muc_do"] == "mot_phan") == bool(mong) and kq[b["id"]] == goc[b["id"]]
+    finally:
+        t._xet = cu
+    assert da_xet[0] == (a["id"], ["Tập huấn Chữa cháy, cứu nạn 2026"], [False]) and {x[0] for x in da_xet} == {a["id"]}
+
+
+@tc("BM3")
+def test_cau_khong_bi_cut():
+    """Đoạn trích không cắt giữa câu; câu dừng ở chữ nối thì bỏ vế dở dang, chỉ bớt chữ."""
+    from app.kho import tu_danh_gia as t
+    from app.kho.chu import cat_gon
+    dai = "Trường báo cáo định kỳ. " * 60 + "Báo cáo đột xuất theo yêu cầu của cấp trên."
+    assert cat_gon(dai, 1200).endswith("định kỳ.") and len(cat_gon("a" * 30 + " " + "b" * 2000, 1200)) == 30 and cat_gon("ngắn", 9) == "ngắn"
+    cut = "kế hoạch quy định thực hiện báo cáo đột xuất khi có vụ việc phức tạp phát sinh hoặc theo yêu cầu của (MC.4.2.12)."
+    sua = t._sua_cut(cut)
+    assert sua == "Kế hoạch quy định thực hiện báo cáo đột xuất khi có vụ việc phức tạp phát sinh (MC.4.2.12)." and t._chi_cat(sua, cut)
+    assert t._con_cut(cut) and not t._con_cut(sua)
+    du = "Nhà trường có 28 lớp (MC.2.2.01, MC.2.2.02)."
+    assert t._sua_cut(du) == du and t._sua_cut("Theo yêu cầu của (MC.1.1.01).") == "Theo yêu cầu của (MC.1.1.01)."
+
+
+@tc("BM3")
+def test_tin_co_ten_dung_viec_duoc_uu_tien(kho):
+    """Nhiều tin nhắc tới cùng một việc: tin có tên nói đúng việc đó đứng đầu."""
+    from app.kho import csdl, web_truong as w
+    w.khoi_tao()
+    with csdl.ket_noi() as c:
+        for i in range(1, 41):
+            ten, chu = ("Tập huấn Phòng cháy, chữa cháy", "Trường mời cán bộ đến hướng dẫn. " + "Nội dung dài. " * 200) if i == 7 else \
+                (f"Bản tin tháng {i}", "Nhắc phòng cháy chữa cháy, phòng cháy chữa cháy.")
+            c.execute("INSERT INTO tin_web (id, chuyen_muc, url, tieu_de, ngay_dang, mo_dau, noi_dung, so_anh, doc_luc) VALUES (?,?,?,?,?,'',?,0,1)",
+                      (i, "x", f"https://truong.example/{i}", ten, "2026-11-13 08:00", chu))
+            w._ghi_tim(c, i)
+    assert w.tim_tin(["phòng cháy chữa cháy"], ["2026-2027"])[0]["tin_id"] == 7
