@@ -617,6 +617,39 @@ def nam_hoc_cua(ngay: str | None) -> str:
     return f"{n}-{n + 1}"
 
 
+def _nguon(t, tu: list[str]) -> dict:
+    """Một tin bài ở dạng nguồn minh chứng. Bài dài thì lấy đoạn quanh cụm từ khớp."""
+    chu = re.sub(r"\s+", " ", f"{t['tieu_de']}. {t['mo_dau'] or ''} {t['noi_dung'] or ''}").strip()
+    if len(chu) > 1200:
+        chu = cat_gon(chu[max(0, bo_dau(chu).find(" ".join(tu)) - 400) if tu else 0:], 1200)
+    return {"loai": "tin", "doan_id": -t["id"], "tin_id": t["id"], "ten": t["tieu_de"], "url": t["url"], "ngay": (t["ngay_dang"] or "")[:10],
+            "nam_hoc": nam_hoc_cua(t["ngay_dang"]), "trang": None, "chu": chu}
+
+
+def ten_tin(nam_hoc: str, toi_da: int) -> list[dict]:
+    """Tên các tin bài của một năm học, mới nhất trước, để AI xem trường đã làm những việc gì (bài trùng, bài hỏng thì bỏ)."""
+    n = int(nam_hoc[:4])
+    with csdl.ket_noi() as c:
+        try:
+            ds = c.execute("SELECT id, tieu_de ten, substr(ngay_dang,1,10) ngay FROM tin_web WHERE ngay_dang>=? AND ngay_dang<? "
+                           "AND loi IS NULL AND hong IS NULL AND trung IS NULL ORDER BY ngay_dang DESC, id DESC", (f"{n}-08-01", f"{n + 1}-08-01")).fetchall()
+        except sqlite3.OperationalError:        # kho chưa từng đọc website trường
+            return []
+    return list({bo_dau(d["ten"]).strip(): dict(d) for d in reversed(ds)}.values())[::-1][:toi_da]
+
+
+def nguon_tin(ids: list[int], tu_khoa: list[str]) -> list[dict]:
+    """Các tin bài AI chỉ đúng tên, theo thứ tự AI nêu."""
+    ra = []
+    with csdl.ket_noi() as c:
+        for i in ids:
+            if t := c.execute("SELECT * FROM tin_web WHERE id=? AND loi IS NULL AND hong IS NULL", (i,)).fetchone():
+                chu = bo_dau(f"{t['tieu_de']} {t['noi_dung'] or ''}")
+                tu = next((x for x in (re.findall(r"[a-z0-9]+", bo_dau(k)) for k in tu_khoa) if x and " ".join(x) in chu), [])
+                ra.append(_nguon(t, tu))
+    return ra
+
+
 def tim_tin(tu_khoa: list[str], cac_nam: list[str], toi_da: int = 4) -> list[dict]:
     """Tin bài khớp cụm từ (0 đồng, không gọi AI). cac_nam[0] là năm học của báo cáo, được ưu tiên."""
     diem, cum_cua = {}, {}
@@ -639,15 +672,9 @@ def tim_tin(tu_khoa: list[str], cac_nam: list[str], toi_da: int = 4) -> list[dic
             nam = nam_hoc_cua(t["ngay_dang"]) if t else ""
             if not t or nam not in cac_nam:
                 continue
-            chu = re.sub(r"\s+", " ", f"{t['tieu_de']}. {t['mo_dau'] or ''} {t['noi_dung'] or ''}").strip()
-            if len(chu) > 1200:                 # bài dài: lấy đoạn quanh cụm từ khớp
-                vt = max(0, bo_dau(chu).find(" ".join(cum_cua[i])) - 400)
-                chu = cat_gon(chu[vt:], 1200)
             ten = f" {' '.join(re.findall(r'[a-z0-9]+', bo_dau(t['tieu_de'])))} "
             he_so = (1.3 if nam == cac_nam[0] else 1) * (1.5 if any(f" {x} " in ten for x in cum_ten) else 1)   # tên bài nói đúng việc này
-            ra.append((d * he_so, {
-                "loai": "tin", "doan_id": -i, "tin_id": i, "ten": t["tieu_de"], "url": t["url"], "ngay": (t["ngay_dang"] or "")[:10],
-                "nam_hoc": nam, "trang": None, "chu": chu}))
+            ra.append((d * he_so, _nguon(t, cum_cua[i])))
     return [x for _, x in sorted(ra, key=lambda x: (-x[0], -x[1]["tin_id"]))[:toi_da]]
 
 
