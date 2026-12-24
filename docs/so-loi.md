@@ -3,6 +3,16 @@
 Đọc sổ này trước khi sửa lỗi hoặc giao tính năng mới. Mục mới ghi lên đầu.
 Không ghi tên học sinh, số định danh hay dữ liệu thật; chỉ mô tả kiểu dữ liệu và số dòng.
 
+## 7. Soát trước khi nộp: "AI chưa đọc được 1/1 phần", và không thấy ngoặc vuông chưa điền (24/12/2026)
+- Triệu chứng: lần đầu chạy AI thật với 2 văn bản và 7 minh chứng (đều là bản quét). AI chạy 1 lần rồi hỏng, trang vẫn hiện dòng xanh "Không còn chỗ nào web cho là phải sửa".
+  Báo cáo còn nguyên "[kênh: ...]" của mẫu nhưng chương trình không báo.
+- Nguyên nhân gốc: (a) `soat.ai_soat` vẫn để trần 8.000 token ra, giống lỗi mục 5; lần sửa mục 5 chỉ sửa ở `tu_danh_gia`. (b) Tesseract đọc dấu `]` thành `|` nên `RE_NGOAC` không khớp.
+  (c) `soat_ket_qua.html` hiện dòng xanh mà không xét AI đã đọc xong chưa.
+- Cách sửa: dùng chung trần `tu_danh_gia.TOI_DA` và nhận ra khi bị cắt; `RE_NGOAC` chấp nhận dấu đóng đọc nhầm khi trong ngoặc có dấu ba chấm; còn lỗi thì không hiện dòng xanh.
+- Phép thử chặn tái phát: `kiem-thu/test_soat.py::test_ai_tra_loi_bi_cat`, `::test_ngoac_vuong_trong_ban_quet`. Mẫu ngoặc đã thử lại trên trang quét thật; phần AI chưa chạy lại với AI thật.
+- Bài học chung: sửa một lỗi thì tìm ngay các chỗ khác gọi AI cùng kiểu; không hiện lời yên tâm khi việc kiểm tra chưa chạy xong.
+- PR: #35
+
 ## 6. AI viết lại thì thêm câu không có trong minh chứng (23/12/2026)
 - Triệu chứng: chạy thật bước đọc lại, một ý được viết lại có thêm câu "Kế hoạch năm học ... đặt mục tiêu ..." dù hồ sơ được trích không nói vậy. Web vẫn báo mọi con số khớp.
 - Nguyên nhân gốc: `tu_danh_gia.soat_van` chỉ soát con số và mã, không soát nội dung; lời nhắc viết lại không đưa câu cũ nên AI viết mới từ đầu.

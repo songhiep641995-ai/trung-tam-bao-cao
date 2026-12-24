@@ -312,7 +312,8 @@ def ten_ngan(t: dict) -> str:
 
 # ---------- 2. Chương trình soát ----------
 
-RE_NGOAC = re.compile(r"\[([^\[\]]{3,240})\]")
+# Bản quét hay đọc nhầm dấu ] thành | hoặc }: chỉ nhận dấu đóng nhầm khi trong ngoặc có dấu ba chấm, vì | cũng là vạch kẻ bảng
+RE_NGOAC = re.compile(r"\[([^\[\]]{3,240})\]|\[([^\[\]|}]{3,240}(?:\.{3}|…)\s*)[|}]")
 RE_CHAM = re.compile(r"(?:[.…_]\s?){6,}")
 RE_LOP = r"(?:[1-5]\s?/\s?\d{1,2}|[1-5][A-H]\d?|[1-5]\.\d{1,2})"
 _HO = ("Nguyễn Trần Lê Phạm Hoàng Huỳnh Phan Vũ Võ Đặng Bùi Đỗ Hồ Ngô Dương Lý Đinh Trịnh Đoàn Mai Lâm Lương Cao Tạ Chu Hà Tống Quách "
@@ -379,7 +380,7 @@ def soat_cho_trong(ds: list[dict]) -> list[dict]:
             continue
         for so, chu in t["trang"]:
             for m in RE_NGOAC.finditer(chu):
-                trong = tdg.gon(m.group(1))
+                trong = tdg.gon(m.group(1) or m.group(2))
                 if re.fullmatch(r"[\d\s,;–-]+|HS-.*|x|X|v", trong) or not re.search(r"\w{2}", trong):
                     continue
                 ra.append(_cho(f"trong:{t['id']}:{bo_dau(trong)[:90]}", "sua", "cho_trong", "Chỗ mẫu chưa điền",
@@ -671,6 +672,8 @@ def _goi(bo_id: int, loi_nhac: str, toi_da: int) -> dict:
     with csdl.ket_noi() as c:
         c.execute("UPDATE soat_bo SET usd=usd+?, lan_goi=lan_goi+1, mo_hinh=? WHERE id=?", (usd, tt.get("mo_hinh"), bo_id))
     print(f"[soat] bộ {bo_id}: {tt.get('mo_hinh')} {tt.get('token_vao')}+{tt.get('token_ra')} token", flush=True)
+    if tt.get("bi_cat"):
+        raise ai.LoiAI("AI trả lời dài quá mức cho phép nên bị cắt giữa chừng")
     return ai.lay_json(van_ban)
 
 
@@ -693,7 +696,7 @@ def ai_soat(bo: dict, ds: list[dict], da_co: list[dict], lan: int) -> tuple[list
         bao = [f"- {x['ten']}. {x['chi_tiet']}" for x in da_co + ra][-60:]
         try:
             j = _goi(bo["id"], LOI_NHAC.format(ten=bo["ten"], nam_hoc=bo["nam_hoc"], nop=chu_nop, da_bao="\n".join(bao) or "(chưa có)",
-                                               mc="\n".join(_khoi(t, can_bo, MC_MOT_TEP) for t in cac) or "(không có, chỉ đọc chéo các văn bản sẽ nộp)"), 8000)
+                                               mc="\n".join(_khoi(t, can_bo, MC_MOT_TEP) for t in cac) or "(không có, chỉ đọc chéo các văn bản sẽ nộp)"), tdg.TOI_DA)
         except Exception as e:
             print(f"[soat] bộ {bo['id']} phần {i} lỗi: {type(e).__name__}: {e}", flush=True)
             hong += 1

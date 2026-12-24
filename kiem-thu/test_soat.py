@@ -165,3 +165,28 @@ def test_hai_ban_quet_cung_luc(tmp_path):
     for x in luong:
         x.join(30)
     assert len(ra) == 2 and time.time() - t < 30
+
+
+@tc("BM3")
+def test_ai_tra_loi_bi_cat(kho, monkeypatch):
+    """AI bị cắt giữa chừng (đo thật 24/12: 9 tệp vượt 8.000 token ra): báo chưa đọc xong, không hiện lời yên tâm."""
+    from app.kho import ai
+    s, bo, tran = kho["soat"], kho["bo"], []
+
+    def goi(nhac, phu=None, toi_da=None):
+        tran.append(toi_da)
+        return '{"cho": [{"loai": "lech", "ten": "', {"nguon": "claude", "mo_hinh": "gia", "token_vao": 9, "token_ra": 9, "bi_cat": True}
+    monkeypatch.setattr(ai, "goi", goi)
+    s.bat_dau(bo, chay_nen=False)
+    assert min(tran) >= 24000 and "AI chưa đọc được" in s.lay(bo)["loi"]
+
+
+@tc("BM3")
+def test_ngoac_vuong_trong_ban_quet():
+    """Bản quét đọc dấu ] thành |: vẫn bắt được chỗ mẫu chưa điền; vạch kẻ bảng thì không báo nhầm."""
+    from app.kho import soat
+    def tim(chu):
+        return [x["chi_tiet"] for x in soat.soat_cho_trong([{"id": 1, "vai": "nop", "ten": "a.pdf", "trang": [[4, chu]]}])]
+    assert len(tim("phụ huynh qua [kênh: website trường, Zalo nhóm lớp,\nhọp CMHS... |.\n(Minh chứng MC-13)")) == 1
+    assert len(tim("phụ huynh qua [kênh: website trường, họp CMHS...].")) == 1
+    assert not tim("[Trực tiếp theo dõi, điều phối | Thường xuyên | định kỳ")
