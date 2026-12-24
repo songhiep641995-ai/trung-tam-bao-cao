@@ -320,7 +320,7 @@ class May(BaseHTTPRequestHandler):
         ra = []
         for so, ten, muc, thieu in re.findall(r"^Ý (\d+) \(Mức \d\)\. (.*?)\. Lời thông tư.*?Mức độ: (.*?)\. Thiếu: (.*)$", loi_nhac, re.M):
             kd = bo_dau(ten)
-            o = {"id": int(so), "doi_hoi": ten, "minh_chung": [], "muc_do": {"Có": "co", "Một phần": "mot_phan"}[muc], "thieu_sai": False,
+            o = {"id": int(so), "doi_hoi": ten, "minh_chung": [], "muc_do": {"Có": "co", "Một phần": "mot_phan", "Mới có kế hoạch": "ke_hoach"}[muc], "thieu_sai": False,
                  "thieu": "chữ AI viết khác đi nhưng không báo sai", "loi_cau": "", "ly_do": ""}
             if kd.startswith("so luong"):
                 o.update(ly_do="Chỉ có số giáo viên và số lớp, chưa có định mức để so nên chưa thể ghi là đủ.", muc_do="mot_phan", thieu_sai=True,

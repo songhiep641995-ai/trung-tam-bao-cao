@@ -75,7 +75,7 @@ def test_minh_chung_va_lech(kho):
     t, lam = kho["t"], _lam(kho)
     assert not t.lay(lam)["loi"]
     ds = t.ket_qua(lam)
-    assert t.dem(ds) == {"co": 1, "mot_phan": 8, "ke_hoach": 0, "chua": 6}
+    assert t.dem(ds) == {"co": 1, "mot_phan": 5, "ke_hoach": 3, "chua": 6}
     y1 = _y(kho, lam, "1.1")
     assert [n["chu"] for n in y1["can_cu"]] == ["48", "28"]           # câu SELECT ho_ten bị chặn
     assert "Tiếng Anh: 6" in _y(kho, lam, "1.2")["can_cu"][0]["chu"]
@@ -151,12 +151,15 @@ def test_chi_co_ke_hoach_thi_noi_ro(kho):
     t = kho["t"]
     nguon = lambda loai, nam="2026-2027": {"D1": {"loai": "kho", "doan_id": 1, "ho_so_id": 1, "trang": 1, "nam_hoc": nam, "loai_vb": loai,
                                                   "ten": "Kế hoạch 907", "chu": "Tổ chức diễn tập chữa cháy cho toàn trường trong tháng 12."}}
-    xet = lambda muc, loai="KH", nam="2026-2027", vb=False: t._kiem_xet({"muc_do": muc, "chi_can_van_ban": vb, "can_cu": [
-        {"nguon": "D1", "trich": "Tổ chức diễn tập chữa cháy cho toàn trường"}], "thieu": ""}, nguon(loai, nam), "4.2", "2026-2027")
+    viec, lap = {"ten": "Phòng cháy", "trich": "bảo đảm phòng cháy, chữa cháy"}, {"ten": "Kế hoạch PCCC", "trich": "có kế hoạch phòng cháy, chữa cháy"}
+    xet = lambda muc, loai="KH", nam="2026-2027", vb=False, y=viec: t._kiem_xet({"muc_do": muc, "chi_can_van_ban": vb, "can_cu": [
+        {"nguon": "D1", "trich": "Tổ chức diễn tập chữa cháy cho toàn trường"}], "thieu": ""}, nguon(loai, nam), "4.2", "2026-2027", y)
     for muc in ("chua", "mot_phan", "co", "ke_hoach"):
         kq = xet(muc)
         assert (kq["muc_do"], len(kq["can_cu"]), kq["thieu"]) == ("ke_hoach", 1, "kết quả thực hiện"), muc
-    assert xet("co", vb=True)["muc_do"] == "co"                         # ý chỉ đòi có kế hoạch thì kế hoạch là đủ
+    assert xet("co", vb=True, y=lap)["muc_do"] == "co"                  # ý chỉ đòi có kế hoạch thì kế hoạch là đủ
+    for vb in (True, None):                                             # AI nói "chỉ cần văn bản" mà thông tư không nhắc kế hoạch: không theo AI
+        assert xet("mot_phan", vb=vb)["muc_do"] == "ke_hoach"
     assert xet("mot_phan", "BC")["muc_do"] == "mot_phan"
     for kq in (xet("chua", "BC"), xet("chua", nam="2025-2026")):         # báo cáo AI đã loại, kế hoạch năm trước: không giữ
         assert kq["muc_do"] == "chua" and not kq["can_cu"]
@@ -178,7 +181,7 @@ def test_do_lai_y_chua_co(kho):
         return y
     kho["dem"]["sua"] = hong
     t.tim_lai(lam, chay_nen=False)
-    assert t.dem(t.ket_qua(lam)) == {"co": 1, "mot_phan": 8, "ke_hoach": 0, "chua": 6} and "chưa dò lại" in t.lay(lam)["loi"]
+    assert t.dem(t.ket_qua(lam)) == {"co": 1, "mot_phan": 5, "ke_hoach": 3, "chua": 6} and "chưa dò lại" in t.lay(lam)["loi"]
 
 
 @tc("BM3")
@@ -248,7 +251,7 @@ def test_doc_lai_chi_lam_chat_hon(kho):
     assert "định mức" in y1["thieu"] and y1["can_cu"] == truoc["can_cu"]
     assert _y(kho, lam, "1.2")["muc_do"] == "mot_phan" and _y(kho, lam, "1.2")["thieu"] == thieu_12   # AI không được nâng mức
     assert [x["y"]["ma"] for x in dl["nhac"]] == ["2.3"] and _y(kho, lam, "2.3")["thieu"] == "người ghi"
-    assert _y(kho, lam, "1.9")["muc_do"] == "mot_phan" and all(x["tra_duoc"] for x in dl["sua"]) and not dl["cu"]
+    assert _y(kho, lam, "1.9")["muc_do"] == "ke_hoach" and all(x["tra_duoc"] for x in dl["sua"]) and not dl["cu"]
     t.tra_lai(lam, y1["id"])
     assert _y(kho, lam, "1.1")["thieu"] == truoc["thieu"]
     t.doc_lai(lam, chay_nen=False)                                     # đã trả lại: lần sau chỉ nhắc
@@ -394,3 +397,25 @@ def test_tin_co_ten_dung_viec_duoc_uu_tien(kho):
                       (i, "x", f"https://truong.example/{i}", ten, "2026-11-13 08:00", chu))
             w._ghi_tim(c, i)
     assert w.tim_tin(["phòng cháy chữa cháy"], ["2026-2027"])[0]["tin_id"] == 7
+
+
+@tc("BM3")
+def test_con_lai_toan_ke_hoach_thi_ha_muc(kho):
+    """Đọc lại hoặc người bỏ minh chứng mà chỉ còn kế hoạch: chương trình tự hạ, không chờ AI; mức người đã chọn thì giữ."""
+    t, lam = kho["t"], _lam(kho)
+    y = next(y for y in t.ket_qua(lam) if y["muc_do"] == "mot_phan" and y["can_cu"][0]["loai"] == "kho" and not t._doi_ke_hoach(y))
+    kh, bc = {**y["can_cu"][0], "loai_vb": "KH"}, {**y["can_cu"][0], "loai_vb": "BC"}
+    dat = lambda **k: t._ghi_kq(lam, y["id"], **{"muc_do": "mot_phan", "can_cu": [kh, bc], "muc_tay": 0, "sua_tay": 0, "lech": None, **k})
+    muc = lambda: _y(kho, lam, y["ma"])["muc_do"]
+    dat()
+    t.bo_can_cu(lam, y["id"], 1)
+    assert muc() == "ke_hoach"
+    dat(muc_tay=1)
+    t.bo_can_cu(lam, y["id"], 1)
+    assert muc() == "mot_phan"
+    dat(van="Trường đã tổ chức hoạt động này.", can_viet=0)
+    kho["dem"]["sua"] = lambda ham, ds: [{"id": i, "minh_chung": [{"so": 1, "tra_loi": "mot_phan"}, {"so": 2, "tra_loi": "khong"}],
+                                          "muc_do": "mot_phan", "thieu": "", "ly_do": ""} for i in range(1, 30)] if ham == "_doc_lai" else ds
+    t._doc_lai(lam, {y["id"]})
+    y2 = _y(kho, lam, y["ma"])
+    assert y2["muc_do"] == "ke_hoach" and len(y2["can_cu"]) == 1

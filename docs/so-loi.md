@@ -9,7 +9,7 @@ Không ghi tên học sinh, số định danh hay dữ liệu thật; chỉ mô 
   (b) Đoạn văn đưa cho AI bị cắt cứng ở 1.200 chữ cái nên có thể dừng giữa câu, và không bước nào nhận ra câu cụt. Phần (b) là suy từ mã nguồn, chưa xem lại được đoạn gốc trên web thật.
 - Cách sửa: `web_truong.tim_tin` ưu tiên bài có tên nói đúng việc; `_dung_chung` xét thêm minh chứng của ý khác khi tên khớp, chỉ thay khi kết quả tốt hơn;
   `chu.cat_gon` cắt ở cuối câu; `_sua_cut` bỏ vế dở dang (chỉ bớt chữ), không sửa được thì cảnh báo "có câu bị cụt".
-- Phép thử chặn tái phát: `kiem-thu/test_tu_danh_gia.py::test_minh_chung_y_khac_co_ten_dung_viec`, `::test_cau_khong_bi_cut`, `::test_tin_co_ten_dung_viec_duoc_uu_tien`. Chưa chạy lại với AI thật.
+- Phép thử chặn tái phát: `kiem-thu/test_tu_danh_gia.py::test_minh_chung_y_khac_co_ten_dung_viec`, `::test_cau_khong_bi_cut`, `::test_tin_co_ten_dung_viec_duoc_uu_tien`. Đã chạy lại với AI thật 24/12: ý phòng cháy có tin bài tập huấn, không còn câu cụt (ý từng bị cụt lần này không có minh chứng nên phần (b) chưa được thử thẳng).
 - Bài học chung: chữ đưa cho AI không được cắt giữa câu; minh chứng tìm được ở một chỗ phải dùng được cho cả báo cáo.
 - PR: #37
 
@@ -20,7 +20,10 @@ Không ghi tên học sinh, số định danh hay dữ liệu thật; chỉ mô 
 - Cách sửa: thêm mức "Mới có kế hoạch" do chương trình quyết theo loại văn bản (không tùy lượt AI), luôn giữ tên hồ sơ; thêm lượt dò lại (`_do_lai`): AI xem tên hồ sơ trong kho rồi đổi từ khóa, chỉ thay khi kết quả tốt hơn.
 - Phép thử chặn tái phát: `kiem-thu/test_tu_danh_gia.py::test_chi_co_ke_hoach_thi_noi_ro`, `::test_do_lai_y_chua_co`; chạy trang với 1.000 hồ sơ giả. Chưa chạy lại với AI thật.
 - Bài học chung: chương trình bỏ dữ liệu AI trả về thì phải để lại dấu vết cho người xem; quy tắc phân loại rõ ràng thì để chương trình quyết.
-- PR: #36
+- Tái phát 24/12/2026: ý "Quy trình xử lý sự cố" chỉ có kế hoạch mà vẫn "Một phần". Lần sửa trên còn nghe AI: AI bảo ý "chỉ cần văn bản" thì chương trình thôi không hạ; bước đọc lại và nút bỏ minh chứng cũng không xét lại mức.
+  Nay `_chot_muc` xét theo loại hồ sơ và lời thông tư ở cả ba chỗ. AI chỉ được nói thêm khi thông tư nhắc tới kế hoạch; mức người đã chọn tay thì giữ. Phép thử thêm: `::test_con_lai_toan_ke_hoach_thi_ha_muc`. Phần này chưa chạy với AI thật.
+  Giới hạn: một bản kế hoạch có đoạn kể việc đã làm vẫn bị xếp "Mới có kế hoạch", người dùng sửa mức bằng tay.
+- PR: #36, #38
 
 ## 7. Soát trước khi nộp: "AI chưa đọc được 1/1 phần", và không thấy ngoặc vuông chưa điền (24/12/2026)
 - Triệu chứng: lần đầu chạy AI thật với 2 văn bản và 7 minh chứng (đều là bản quét). AI chạy 1 lần rồi hỏng, trang vẫn hiện dòng xanh "Không còn chỗ nào web cho là phải sửa".

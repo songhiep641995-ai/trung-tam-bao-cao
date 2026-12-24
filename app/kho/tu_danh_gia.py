@@ -616,7 +616,24 @@ def don_ma(nam_hoc: str) -> None:
                 c.execute("DELETE FROM tdg_mc WHERE nam_hoc=? AND ma=?", (nam_hoc, r[0]))
 
 
-def _kiem_xet(j: dict, theo_ten: dict[str, dict], tc_ma: str, nam_hoc: str) -> dict:
+def _la_du_dinh(n: dict) -> bool:
+    """Văn bản nêu việc sẽ làm, xét theo loại hồ sơ, không hỏi AI."""
+    return n["loai"] == "kho" and n.get("loai_vb") in LOAI_DU_DINH
+
+
+def _doi_ke_hoach(y: dict) -> bool:
+    """Lời thông tư có nhắc chính việc lập kế hoạch thì bản kế hoạch mới có thể chứng minh được ý đó."""
+    return bool(re.search(r"\b(ke hoach|phuong an|de an)\b", bo_dau(f"{y['ten']} {y['trich']}")))
+
+
+def _chot_muc(muc_do: str, can_cu: list[dict], y: dict, chi_can_van_ban=None) -> str:
+    """Mọi minh chứng đều là kế hoạch thì là "Mới có kế hoạch", dù AI ghi mức cao hơn. AI chỉ được nói thêm khi thông tư nhắc tới kế hoạch."""
+    if muc_do in ("co", "mot_phan") and can_cu and all(map(_la_du_dinh, can_cu)) and not (_doi_ke_hoach(y) and chi_can_van_ban is not False):
+        return "ke_hoach"
+    return muc_do
+
+
+def _kiem_xet(j: dict, theo_ten: dict[str, dict], tc_ma: str, nam_hoc: str, y: dict) -> dict:
     """Soát kết quả AI: nguồn phải có, câu trích phải đúng nguyên văn, chỗ lệch phải có thật trong nguồn."""
     can_cu, vt = [], {}
     for x in (j.get("can_cu") or [])[:4]:
@@ -637,11 +654,10 @@ def _kiem_xet(j: dict, theo_ten: dict[str, dict], tc_ma: str, nam_hoc: str) -> d
     if not can_cu:
         muc_do = "chua"
     else:
-        du_dinh = [n for n in can_cu if n["loai"] == "kho" and n.get("loai_vb") in LOAI_DU_DINH and n["nam_hoc"] in ("", nam_hoc)]
         if muc_do == "chua":                    # AI vẫn trích được kế hoạch của đúng việc này: giữ lại cho người xem, đừng báo là không có gì
-            can_cu, muc_do = du_dinh, "ke_hoach" if du_dinh else "chua"
-        elif muc_do in ("co", "mot_phan") and len(du_dinh) == len(can_cu) and j.get("chi_can_van_ban") is False:
-            muc_do = "ke_hoach"                 # mọi ý chỉ có kế hoạch đều ghi như nhau, không tùy lượt AI
+            can_cu = [n for n in can_cu if _la_du_dinh(n) and n["nam_hoc"] in ("", nam_hoc)]
+            muc_do = "ke_hoach" if can_cu else "chua"
+        muc_do = _chot_muc(muc_do, can_cu, y, j.get("chi_can_van_ban"))
         vt = {t: i for t, k in vt.items() for i, n in enumerate(can_cu) if n is goc[k]}
     thieu = gon(j.get("thieu")).strip(" .")[:160]
     if muc_do == "co":
@@ -694,7 +710,7 @@ def _xet(lam: dict, tc: dict, viec: list[tuple[dict, list[dict]]]) -> dict[int, 
                 if isinstance(x, dict) and str(x.get("id", "")).isdigit():
                     j[int(x["id"])] = x
         for so, (y, _) in enumerate(lo, 1):
-            kq = _kiem_xet(j.get(so, {}), {t: theo_ten[t] for t in khoa_y.get(y["id"], [])}, tc["ma"], lam["nam_hoc"])
+            kq = _kiem_xet(j.get(so, {}), {t: theo_ten[t] for t in khoa_y.get(y["id"], [])}, tc["ma"], lam["nam_hoc"], y)
             if kq["muc_do"] == "chua" and not gon(j.get(so, {}).get("thieu")):
                 kq["thieu"] = ", ".join(x[:1].lower() + x[1:] for x in (y["can"] or "").splitlines()[:2]) or "minh chứng cho ý này"
             ra[y["id"]] = kq
@@ -886,6 +902,8 @@ def bo_can_cu(lam_id: int, y_id: int, vi_tri: int) -> str:
     doi = {"can_cu": y["can_cu"], "can_viet": 1}
     if not y["can_cu"]:
         doi.update(muc_do="chua", thieu=y["thieu"] or "minh chứng cho ý này")
+    elif not y["muc_tay"] and _chot_muc(y["muc_do"], y["can_cu"], y) != y["muc_do"]:
+        doi.update(muc_do="ke_hoach", thieu=y["thieu"] or THIEU_KQ)
     if y["lech"] and any(set(x["mc"]) & set(bo["mc"]) for x in y["lech"]["chon"]) and \
             not any(set(bo["mc"]) & set(n["mc"]) for n in y["can_cu"]):
         _ghi_kq(lam_id, y_id, lech=None)
@@ -1293,6 +1311,8 @@ def _doc_lai(lam_id: int, duoc_sua: set[int], bo_cau: list | None = None):
             muc = "chua"
         elif muc == "co" and set(xet.values()) and "co" not in xet.values():
             muc = "mot_phan"
+        if _chot_muc(muc, con, y) != muc:       # AI bỏ hết minh chứng khác, chỉ còn kế hoạch
+            muc, ly_do = "ke_hoach", ly_do or "Minh chứng còn lại đều là kế hoạch, chưa cho thấy việc đã làm."
         thieu = gon(x.get("thieu")).strip(" .")[:160]
         if y["thieu"] and muc == y["muc_do"] and x.get("thieu_sai") is not True or not thieu or thieu == "không" or _cac_so(thieu) - _cac_so(khoi[int(so) - 1]):
             thieu = y["thieu"] or "minh chứng cho ý này"
