@@ -12,7 +12,7 @@
   <span class="tt do">{{ dem.sua }} phải sửa</span><span class="tt cam">{{ dem.xem }} nên xem</span><span class="tt xam">{{ dem.goi_y }} gợi ý</span>
   {% if dem.da_sua or dem.bo_qua %}<div class="tdg-thanh"><i class="co" style="width:{{ 100 * (dem.da_sua + dem.bo_qua) / dem.tong }}%"></i><i class="chua" style="width:{{ 100 * dem.sua / dem.tong }}%"></i></div>{% else %}<span style="flex:1"></span>{% endif %}
   {% if con %}<a class="nut-nho2 vien" href="{{ goc }}/danh-sach.docx">Tải danh sách (Word)</a>{% endif %}</div>
-{% if bo.lan and not dem.sua and not ban %}<p class="tot">{{ "Không còn chỗ nào web cho là phải sửa." if con else "Web không thấy chỗ nào cần xem." }} Thầy cô vẫn nên đọc lại một lượt trước khi ký.</p>{% endif %}
+{% if bo.lan and not dem.sua and not ban and not bo.loi %}<p class="tot">{{ "Không còn chỗ nào web cho là phải sửa." if con else "Web không thấy chỗ nào cần xem." }} Thầy cô vẫn nên đọc lại một lượt trước khi ký.</p>{% endif %}
 {% if ds %}<div class="cuon"><table class="bang bang-y"><tr><th>Chỗ cần xem</th><th style="width:200px">Nằm ở</th><th style="width:125px"></th></tr>
 {% for m, ten in MUC.items() %}{% set cac = ds|selectattr("muc", "equalto", m)|list %}{% if cac %}
 <tr class="nhom-muc"><td colspan="3"><span class="tt {{ {'sua':'do','xem':'cam','goi_y':'xam'}[m] }}">{{ dem[m] }}</span> {{ ten }}</td></tr>
