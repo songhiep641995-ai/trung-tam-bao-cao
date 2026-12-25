@@ -3,6 +3,17 @@
 Đọc sổ này trước khi sửa lỗi hoặc giao tính năng mới. Mục mới ghi lên đầu.
 Không ghi tên học sinh, số định danh hay dữ liệu thật; chỉ mô tả kiểu dữ liệu và số dòng.
 
+## 10. Tự đánh giá: kế hoạch viết như việc đã làm, mức và câu viết nói hai điều khác nhau (24/12/2026)
+- Triệu chứng: chạy AI thật 3 tiêu chí (42 ý). Hai ý chỉ có bản kế hoạch mà câu đọc như việc đã làm ("Sau mỗi kì giám sát, ... cùng rút kinh nghiệm").
+  Một ý xếp "Mới có kế hoạch" nhưng câu lại kể hoạt động đã tổ chức, kèm mã minh chứng của ý khác. Số tiền web báo trước chỉ bằng khoảng 40% tiền thật.
+- Nguyên nhân gốc: (a) bước viết và bước cắt câu đều do AI, chương trình không xét câu dựa vào loại hồ sơ nào; bước cắt có thể xóa mất chữ "Kế hoạch ... đề ra".
+  (b) `soat_van` thấy mã của ý khác thì chỉ tô cam, vẫn giữ câu. (c) `uoc_tinh` tính theo lần đo đầu, trước khi có dò lại, đối chiếu và đọc lại.
+- Cách sửa: `_ro_ke_hoach`: câu chỉ dựa vào kế hoạch mà không nhắc tới kế hoạch thì chương trình thêm "Theo kế hoạch", câu có chữ "đã" thì cảnh báo cho người xem;
+  `_bo_ma_la`: bỏ mã, bỏ câu của ý khác và hiện câu đã bỏ; `_doc_lai`: AI nhận có minh chứng về việc đã làm thì không hạ xuống "Mới có kế hoạch"; `uoc_tinh`, `uoc_doc_lai` tính lại theo 5 lần đo thật.
+- Phép thử chặn tái phát: `kiem-thu/test_tu_danh_gia.py::test_ke_hoach_khong_bi_viet_nhu_da_lam`, `::test_co_viec_da_lam_thi_khong_ha_thanh_ke_hoach`. Chưa chạy lại với AI thật.
+- Bài học chung: điều gì chương trình biết chắc (loại hồ sơ, mã thuộc ý nào) thì chương trình tự quyết, không để AI nhớ hộ.
+- PR: #39
+
 ## 9. Tự đánh giá: tin bài đúng việc chỉ hiện ở ý khác, và có câu bị cụt (24/12/2026)
 - Triệu chứng: chạy AI thật một tiêu chí 28 ý. Ý "Phòng cháy chữa cháy" ghi thiếu tập huấn, trong khi tin bài tập huấn phòng cháy đang là minh chứng của ý khác. Một câu khác dừng ở "theo yêu cầu của".
 - Nguyên nhân gốc: (a) mỗi ý chỉ được xét với nguồn tìm bằng từ khóa của riêng nó, tin bài chỉ lấy 3 bài đứng đầu và không ưu tiên tên bài; ý đã có "Một phần" thì không được dò lại.
@@ -10,8 +21,11 @@ Không ghi tên học sinh, số định danh hay dữ liệu thật; chỉ mô 
 - Cách sửa: `web_truong.tim_tin` ưu tiên bài có tên nói đúng việc; `_dung_chung` xét thêm minh chứng của ý khác khi tên khớp, chỉ thay khi kết quả tốt hơn;
   `chu.cat_gon` cắt ở cuối câu; `_sua_cut` bỏ vế dở dang (chỉ bớt chữ), không sửa được thì cảnh báo "có câu bị cụt".
 - Phép thử chặn tái phát: `kiem-thu/test_tu_danh_gia.py::test_minh_chung_y_khac_co_ten_dung_viec`, `::test_cau_khong_bi_cut`, `::test_tin_co_ten_dung_viec_duoc_uu_tien`. Đã chạy lại với AI thật 24/12: ý phòng cháy có tin bài tập huấn, không còn câu cụt (ý từng bị cụt lần này không có minh chứng nên phần (b) chưa được thử thẳng).
+- Tái phát 24/12/2026: báo cáo ghi thiếu hoạt động thể chất, thẩm mỹ và kênh thông tin với phụ huynh, trong khi website trường có tin hội thao, văn nghệ, họp phụ huynh.
+  Lần sửa trên chỉ giúp khi tin đã nằm ở ý khác hoặc tên tin trùng từ khóa; ý "Một phần" vẫn không được dò lại và AI không biết website có những tin gì.
+  Nay `_do_lai` xét mọi ý chưa "Có", cho AI xem tên mọi tin bài của năm học (tối đa 400) kèm phần còn thiếu, rồi AI gọi đúng tin. Phép thử thêm: `::test_y_mot_phan_van_duoc_do_lai_theo_ten_tin`; chạy trang với 1.000 hồ sơ và 3.600 tin giả. Chưa chạy lại với AI thật.
 - Bài học chung: chữ đưa cho AI không được cắt giữa câu; minh chứng tìm được ở một chỗ phải dùng được cho cả báo cáo.
-- PR: #37
+- PR: #37, #39
 
 ## 8. Tự đánh giá: hồ sơ có trong kho mà ý vẫn báo "Chưa tìm thấy minh chứng nào" (24/12/2026)
 - Triệu chứng: chạy AI thật một tiêu chí 28 ý. Có ý chỉ có kế hoạch thì ghi "Một phần", ý khác cùng loại lại ghi "Chưa có" và không hiện tên kế hoạch nào, dù chính kế hoạch đó đang dùng ở ý bên cạnh.

@@ -270,7 +270,7 @@ class May(BaseHTTPRequestHandler):
                     khoa = {"trinh": "tren chuan", "sinh": "sinh hoat chuyen mon", "boi": "boi duong", "ke h": "ke hoach bai day",
                             "van": "chuyen de", "doi": "chuyen de", "duy": "bien che", "pham": "quy tac ung xu"}
                     k = next((v for d, v in khoa.items() if kd.startswith(d)), "")
-                    cau = [c for c in re.split(r"(?<=\.)\s", nd) if k and k in bo_dau(c) and "không liên quan" not in c]
+                    cau = [c for c in re.split(r"(?<=\.)\s", nd) if k and (k in bo_dau(c) or n[0] == "T" and kd.startswith("sinh") and "thao giang" in bo_dau(c)) and "không liên quan" not in c]
                     if cau:
                         cc.append({"nguon": n, "trich": cau[0]})
                         chu += cau[0]
@@ -290,12 +290,13 @@ class May(BaseHTTPRequestHandler):
         return ra
 
     def _do_lai(self, loi_nhac):
-        """Ý "Phẩm chất, đạo đức": lượt đầu tìm sai chữ, lượt này nhìn tên hồ sơ rồi đổi từ khóa."""
-        hs = re.findall(r"^\[(\d+)\] (.*)$", loi_nhac, re.M)
+        """Ý "Phẩm chất, đạo đức": lượt đầu tìm sai chữ, lượt này nhìn tên hồ sơ rồi đổi từ khóa. Ý "Sinh hoạt chuyên môn": nhìn ra tin thao giảng."""
+        hs, tin = re.findall(r"^\[(\d+)\] (.*)$", loi_nhac, re.M), re.findall(r"^\[(T\d+)\] (.*)$", loi_nhac, re.M)
         ra = []
         for so, ten in re.findall(r"^(\d+)\. (.*?): \"", loi_nhac, re.M):
             hop = "pham chat" in bo_dau(ten)
-            ra.append({"id": int(so), "ho_so": [int(i) for i, t in hs if hop and "906" in t], "tu_khoa": ["quy tắc ứng xử"] if hop else []})
+            ra.append({"id": int(so), "ho_so": [int(i) for i, t in hs if hop and "906" in t], "tu_khoa": ["quy tắc ứng xử"] if hop else [],
+                       "tin": [i for i, t in tin if "sinh hoat" in bo_dau(ten) and "thao giang" in bo_dau(t)][:5] + ["T9999"]})
         return ra
 
     def _viet_ht(self, loi_nhac):

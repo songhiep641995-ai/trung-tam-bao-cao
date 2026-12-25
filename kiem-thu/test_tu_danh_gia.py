@@ -419,3 +419,63 @@ def test_con_lai_toan_ke_hoach_thi_ha_muc(kho):
     t._doc_lai(lam, {y["id"]})
     y2 = _y(kho, lam, y["ma"])
     assert y2["muc_do"] == "ke_hoach" and len(y2["can_cu"]) == 1
+
+
+@tc("BM3")
+def test_y_mot_phan_van_duoc_do_lai_theo_ten_tin(kho):
+    """Ý đã "Một phần" vẫn được dò tiếp: AI xem tên mọi tin bài của năm học rồi gọi đúng tin, dù tin không có từ khóa của ý."""
+    from app.kho import csdl, web_truong as w
+    t = kho["t"]
+    w.khoi_tao()
+    with csdl.ket_noi() as c:
+        for i in range(1, 301):
+            ten, ngay, chu = f"Bản tin {i}", "2026-10-15 08:00", "Tin thường."
+            if i == 9:
+                ten, chu = "Thao giảng cấp trường", "Khối 4 thao giảng, có 12 giáo viên dự giờ."
+            if i == 10:
+                ten, ngay = "Thao giảng năm học trước", "2025-10-15 08:00"
+            c.execute("INSERT INTO tin_web (id, chuyen_muc, url, tieu_de, ngay_dang, mo_dau, noi_dung, so_anh, doc_luc) VALUES (?,?,?,?,?,'',?,0,1)",
+                      (i, "x", f"https://truong.example/{i}", ten, ngay, chu))
+            w._ghi_tim(c, i)
+    ten = w.ten_tin("2026-2027", 400)
+    assert len(ten) > 298 and all(x["ngay"] >= "2026-08" for x in ten) and not any("năm học trước" in x["ten"] for x in ten)
+    lam = _lam(kho)
+    y = next(y for y in t.ket_qua(lam) if y["ten"].startswith("Sinh hoạt"))
+    assert y["muc_do"] == "mot_phan" and {n["loai"] for n in y["can_cu"]} == {"kho", "tin"}      # giữ minh chứng cũ, thêm tin mới
+    assert next(n for n in y["can_cu"] if n["loai"] == "tin")["tin_id"] == 9 and not t.lay(lam)["loi"]
+
+
+@tc("BM3")
+def test_ke_hoach_khong_bi_viet_nhu_da_lam():
+    """Câu chỉ dựa vào kế hoạch phải nói rõ là kế hoạch; câu dùng mã của ý khác thì bỏ."""
+    from app.kho import tu_danh_gia as t
+    kh = {"loai": "kho", "loai_vb": "KH", "mc": ["MC.1.1.01"], "ten": "x", "chu": "x"}
+    bc, tin = {**kh, "loai_vb": "BC", "mc": ["MC.1.1.02"]}, {**kh, "loai": "tin", "mc": ["MC.1.1.03"]}
+    cc = [kh, bc, tin]
+    cau = "Sau mỗi kì giám sát, Hiệu trưởng cùng rút kinh nghiệm (MC.1.1.01)."
+    assert t._ro_ke_hoach(cau, cc) == ("Theo kế hoạch, sau mỗi kì giám sát, Hiệu trưởng cùng rút kinh nghiệm (MC.1.1.01).", False)
+    for giu in ("Nhà trường xây dựng Kế hoạch số 1 về an toàn (MC.1.1.01).", "Tổ 4 đã dự giờ (MC.1.1.02).",
+                "Tổ 4 dự giờ (MC.1.1.01, MC.1.1.03).", "Theo kế hoạch, sau mỗi kì giám sát (MC.1.1.01).", "Không có mã."):
+        assert t._ro_ke_hoach(giu, cc) == (giu, False)
+    assert t._ro_ke_hoach("Trường đã sửa sân chơi (MC.1.1.01).", cc)[1] is True
+    assert t._la_du_dinh({**tin, "ten": "Kế hoạch tổ chức Hội thao"}) and not t._la_du_dinh({**tin, "ten": "Hội thao kéo co"})
+    co = {"MC.1.1.01"}
+    assert t._bo_ma_la("Ngày 19/10 học sinh đi trải nghiệm (MC.9.9.09).", co) == ""
+    assert t._bo_ma_la("Có 28 lớp (MC.1.1.01, MC.9.9.09).", co) == "Có 28 lớp (MC.1.1.01)." and t._bo_ma_la(cau, co) == cau
+
+
+@tc("BM3")
+def test_co_viec_da_lam_thi_khong_ha_thanh_ke_hoach(kho):
+    """AI đọc lại vừa nhận tin bài là việc đã làm vừa ghi "Mới có kế hoạch": theo minh chứng, không theo nhãn. Câu dùng mã lạ bị bỏ và hiện ra."""
+    t, lam = kho["t"], _lam(kho)
+    y = next(y for y in t.ket_qua(lam) if y["muc_do"] == "mot_phan" and y["can_cu"][0]["loai"] == "kho" and not t._doi_ke_hoach(y))
+    kh, bc = {**y["can_cu"][0], "loai_vb": "KH", "mc": ["MC.8.8.01"]}, {**y["can_cu"][0], "loai_vb": "BC", "mc": ["MC.8.8.02"]}
+    for tra_loi, mong in (("mot_phan", "mot_phan"), ("ke_hoach", "ke_hoach")):
+        t._ghi_kq(lam, y["id"], muc_do="mot_phan", can_cu=[kh, bc], muc_tay=0, sua_tay=0, lech=None, van="Trường có làm (MC.8.8.02).", can_viet=0)
+        kho["dem"]["sua"] = lambda ham, ds, k=tra_loi: [{"id": 1, "minh_chung": [{"so": 1, "tra_loi": "ke_hoach"}, {"so": 2, "tra_loi": k}],
+                                                         "muc_do": "ke_hoach", "thieu": "kết quả", "ly_do": "x"}] if ham == "_doc_lai" else ds
+        t._doc_lai(lam, {y["id"]})
+        assert _y(kho, lam, y["ma"])["muc_do"] == mong
+    kho["dem"]["sua"] = None
+    van, bo, _ = t._doi_chieu(t.lay(lam), [({**y, "can_cu": [kh, bc]}, "Trường có làm (MC.8.8.02). Lớp 5 đi trải nghiệm (MC.7.7.07).")])[y["id"]]
+    assert "7.7.07" not in van and "không thuộc ý này" in bo[0]["ly_do"]
