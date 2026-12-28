@@ -29,7 +29,7 @@ import time
 import traceback
 from datetime import date
 
-from . import ai, csdl, doc_hieu, ghep_anh, hoi_sql, du_lieu_truong as dlt
+from . import ai, csdl, doc_hieu, ghep_anh, hoi_sql, the_thuc, du_lieu_truong as dlt
 from .chu import bo_dau
 
 DUOI_MAU = (".docx", ".xlsx")
@@ -306,7 +306,9 @@ def ban_do_kho(nam_hoc: str) -> list[str]:
     return ra
 
 
-LOI_NHAC = """Bạn giúp một trường tiểu học lập CÔNG THỨC điền mẫu báo cáo «{ten}» ({ky}).
+LOI_NHAC = the_thuc.CHO_AI + """
+
+Bạn giúp một trường tiểu học lập CÔNG THỨC điền mẫu báo cáo «{ten}» ({ky}).
 Chương trình đã tìm các ô cần điền trong mẫu (danh sách cuối). Với MỖI ô, hãy nói ô đó lấy giá trị Ở ĐÂU.
 Bạn KHÔNG được tự viết con số nào: chương trình sẽ chạy công thức của bạn để lấy số thật.
 

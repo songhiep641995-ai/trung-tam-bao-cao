@@ -22,7 +22,7 @@ import threading
 import time
 import traceback
 
-from . import ai, csdl, dat_ten, doc_hieu, lay_chu, nhan_tep, ocr
+from . import ai, csdl, dat_ten, doc_hieu, lay_chu, nhan_tep, ocr, the_thuc
 from . import tu_danh_gia as tdg
 from .chu import bo_dau, chuan
 
@@ -334,7 +334,7 @@ def tim_ten_hs(chu: str, can_bo: set[str]) -> list[tuple[int, int]]:
     ra, vt = [], 0
     for dong in chu.split("\n"):
         co_lop = re.search(rf"(?<![\w/.,]){RE_LOP}(?![\w/]|[.,]\d)", dong)
-        for m in RE_TEN_NGUOI.finditer(dong):
+        for m in the_thuc.cac_ten(RE_TEN_NGUOI, dong):
             truoc = bo_dau(dong[max(0, m.start() - 14):m.start()])
             if re.search(r"\b(thay|co|gv|gvcn|gvpt|ong|ba|dong chi|d/c|lop truong duong)\W*$", truoc) or bo_dau(tdg.gon(m.group(1))) in can_bo:
                 continue
@@ -544,7 +544,9 @@ def chuong_trinh_soat(ds: list[dict], nam_hoc: str) -> list[dict]:
 
 # ---------- 3. AI đọc chéo ----------
 
-LOI_NHAC = """Bạn giúp trường tiểu học SOÁT HỒ SƠ TRƯỚC KHI NỘP: đọc chéo các văn bản, chỉ ra chỗ cần sửa hoặc cần xem lại. Bộ hồ sơ: {ten}, năm học {nam_hoc}.
+LOI_NHAC = the_thuc.CHO_AI + """
+
+Bạn giúp trường tiểu học SOÁT HỒ SƠ TRƯỚC KHI NỘP: đọc chéo các văn bản, chỉ ra chỗ cần sửa hoặc cần xem lại. Bộ hồ sơ: {ten}, năm học {nam_hoc}.
 
 VĂN BẢN SẼ NỘP
 {nop}

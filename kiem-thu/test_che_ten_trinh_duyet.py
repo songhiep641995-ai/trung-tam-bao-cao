@@ -132,7 +132,7 @@ def ket_qua(web):
         t.goto(web["goc"] + "/dang-nhap")
         loi = []
         t.on("pageerror", lambda e: loi.append(str(e)))
-        for s in ("loi.js", "bang-ma.js", "thu-vien/jszip.min.js", "che-tep.js"):
+        for s in ("loi.js", "the-thuc.js", "bang-ma.js", "thu-vien/jszip.min.js", "che-tep.js"):
             t.add_script_tag(url=f"/static/che-ten/{s}")
         kq = t.evaluate(CHAY, [{k: b64(v) for k, v in tep.items()}, "mat-khau-bang-ma-1"])
         b.close()
@@ -275,10 +275,105 @@ def test_bang_ma_1500_em(web):
         loi = []
         t.on("pageerror", lambda e: loi.append(str(e)))
         t.goto(web["goc"] + "/dang-nhap")
-        for s in ("loi.js", "bang-ma.js"):
+        for s in ("loi.js", "the-thuc.js", "bang-ma.js"):
             t.add_script_tag(url=f"/static/che-ten/{s}")
         kq = t.evaluate(CHAY_900, 1500)
         b.close()
     assert not loi, loi
     assert kq["nap"]["moi"] == 1500 and kq["mo_lai"] == 1500, kq
     assert kq["co_kb"] > 200, f"bảng mã chỉ {kq['co_kb']} KB, chưa đủ lớn để thử lỗi cũ"
+
+
+def _trang(p, web):
+    try:
+        b = p.chromium.launch()
+    except Exception:
+        b = p.chromium.launch(executable_path="/opt/pw-browsers/chromium")
+    t = b.new_page()
+    t.goto(web["goc"] + "/dang-nhap")
+    for s in ("loi.js", "the-thuc.js", "bang-ma.js", "thu-vien/jszip.min.js", "che-tep.js"):
+        t.add_script_tag(url=f"/static/che-ten/{s}")
+    return b, t
+
+
+# Mỗi dòng: (chữ, các cụm phải báo). Tên người đều là tên bịa.
+THE_THUC = [
+    ("CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc", []),
+    ("CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAMĐộc lập - Tự do - Hạnh phúc", []),
+    ("UBND PHƯỜNG TÂN HÒA\nTRƯỜNG TIỂU HỌC ĐỐNG ĐA\nSố: 12/KH-ĐĐ\nTân Hòa, ngày 05 tháng 11 năm 2026", []),
+    ("TRUONG TIEU HOC DONG DA", []),
+    ("SỞ GIÁO DỤC VÀ ĐÀO TẠO THÀNH PHỐ HỒ CHÍ MINH\nHà Nội, ngày 01 tháng 9 năm 2026", []),
+    ("BAN CHẤP HÀNH ĐOÀN THANH NIÊN CỘNG SẢN HỒ CHÍ MINH", []),
+    ("TỜ TRÌNH ĐỀ NGHỊ\nKẾ HOẠCH TỔ CHỨC LỄ KHAI GIẢNG\nPHẦN MỘT\nNơi nhận:\n- Như trên;\n- Lưu: VT, HỒ SƠ", []),
+    ("TRƯỜNG TIỂU HỌC NGUYỄN TRÃI\nTrường THCS Võ Văn Tần\nphường Võ Thị Sáu", []),
+    ("KT. HIỆU TRƯỞNG\nPHÓ HIỆU TRƯỞNG\n(Đã ký)\nLê Thị Mẫu", []),
+    # Tên học sinh nằm sát phần thể thức vẫn phải báo
+    ("TRƯỜNG TIỂU HỌC ĐỐNG ĐA Nguyễn Văn Tèo", ["Nguyễn Văn Tèo"]),
+    ("Trường Tiểu học Nguyễn Trãi Trần Văn Bi", ["Trần Văn Bi"]),
+    ("TRƯỜNG TIỂU HỌC LÊ VĂN SĨ PHẠM THỊ NA", ["PHẠM THỊ NA"]),
+    ("CHỦ NGHĨA VIỆT NAM VŨ VĂN TÍ", ["VŨ VĂN TÍ"]),
+    ("Tổ Nguyễn Thị Lan", ["Nguyễn Thị Lan"]),
+    ("Em Trương Tiểu My, Chu Văn Tèo, Từ Minh Tâm", ["Trương Tiểu My", "Chu Văn Tèo", "Từ Minh Tâm"]),
+    ("Cao Đăng Khoa\nĐoàn Trường Giang\nHà Giang Linh\nVăn Phong Phú", ["Cao Đăng Khoa", "Đoàn Trường Giang", "Hà Giang Linh", "Văn Phong Phú"]),
+    ("Đỗ Quang Bi, ngày 12 tháng 3 năm 2018", ["Đỗ Quang Bi"]),
+    ("lop truong Nguyen Van Teo", ["Nguyen Van Teo"]),
+    # Chức danh của học sinh, hai người ký cạnh nhau, danh sách dưới chức vụ: không được coi là người ký
+    ("LỚP TRƯỞNG\nNguyễn Văn Tèo", ["Nguyễn Văn Tèo"]),
+    ("LỚP TRƯỞNG\nHIỆU TRƯỞNG\nNguyễn Văn Tèo\nLê Thị Mẫu", ["Nguyễn Văn Tèo", "Lê Thị Mẫu"]),
+    ("HIỆU TRƯỞNG\nNguyễn Văn Tèo\nTrần Thị Na", ["Nguyễn Văn Tèo", "Trần Thị Na"]),
+    ("HIỆU TRƯỞNG\nLê Thị Mẫu\nDanh sách kèm theo: Lê Thị Mẫu, lớp 3A", ["Lê Thị Mẫu"]),
+]
+
+
+@tc("BM7")
+def test_the_thuc_khong_phai_ten(web):
+    """Chặn tái phát sổ lỗi mục 12: Quốc hiệu, tên cơ quan, chức vụ (NĐ 30/2020) không bị báo là tên; tên học sinh nằm sát đó vẫn bị báo"""
+    from docx import Document
+    d = Document()
+    o = d.add_table(rows=1, cols=2).rows[0].cells
+    o[0].text, o[1].text = "UBND PHƯỜNG TÂN HÒA\nTRƯỜNG TIỂU HỌC ĐỐNG ĐA\nSố: 12/KH-ĐĐ", "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc"
+    d.add_paragraph("KẾ HOẠCH\nTổ chức Ngày hội đọc sách")
+    sach = b64(_luu(d))
+    d.add_paragraph("Nguyễn Văn An\nLớp 3A")        # xuống dòng trong cùng một đoạn (Shift+Enter)
+    co_ten = b64(_luu(d))
+    with pw.sync_playwright() as p:
+        b, t = _trang(p, web)
+        nghi = t.evaluate("ds => ds.map(x => new CheTen.BoTimTen([], []).nghiTen(x))", [x for x, _ in THE_THUC])
+        kq = t.evaluate("""async ([sach, coTen]) => {
+          const f = s => new File([Uint8Array.from(atob(s), c => c.charCodeAt(0))], "a.docx"), ra = [];
+          const bo = new CheTen.BoTimTen([{ ten: "Nguyễn Văn An", ma: "HS-AAAA", lop: "3A", ngay_sinh: "" }], []), trong = new CheTen.BoTimTen([], []);
+          for (const [b, s] of [[trong, sach], [bo, sach], [trong, coTen], [bo, coTen]]) {
+            const k = await CheTen.cheTep(b, f(s)), u = new Uint8Array(await k.blob.arrayBuffer());
+            ra.push([k.trang_thai, k.bc.nghi, k.bc.so_ten, btoa(String.fromCharCode(...u.subarray(0, 60000)))]);
+          }
+          return ra; }""", [sach, co_ten])
+        b.close()
+    sai = [(x, mong, co) for (x, mong), co in zip(THE_THUC, nghi) if co != mong]
+    assert not sai, sai
+    assert kq[0][:3] == ["sach", [], 0] and kq[1][:3] == ["sach", [], 0]
+    assert kq[2][:2] == ["can_xem", ["Nguyễn Văn An"]]
+    assert kq[3][:3] == ["da_che", [], 1]
+    chu = chu_docx(base64.b64decode(kq[3][3]))[0]
+    assert "HS-AAAA" in chu and "Nguyễn Văn An" not in chu and "3A" in chu
+
+
+@tc("BM7")
+def test_the_thuc_tren_may_chu():
+    """Tin bài website trường: địa danh, tên cơ quan, tên trường giữ nguyên; tên học sinh vẫn bị che, kể cả sau chữ lớp trưởng"""
+    from app.kho import web_truong as w
+    giu = "Sở Giáo dục và Đào Tạo Thành phố Hồ Chí Minh, Hà Nội, Trường Tiểu học Nguyễn Trãi, Hiệu trưởng Lê Thị Mẫu"
+    assert w.che_ten(giu, set()) == giu
+    for x in ("em Cao Đăng Khoa", "lớp trưởng Nguyễn Văn Tèo", "Trường Tiểu học Nguyễn Trãi Trần Văn Bi", "Thành phố Hồ Chí Minh Vũ Văn Tí"):
+        assert w.che_ten(x, set()).endswith("[đã che tên]"), x
+
+
+@tc("CL3")
+def test_ai_duoc_day_the_thuc():
+    """Các lời nhắc đọc văn bản đều kèm phần giải nghĩa thể thức, và vẫn điền được (không lỗi dấu ngoặc nhọn)"""
+    from app.kho import ai, bao_cao_mau, dat_ten, doc_hieu, hoi, soat, the_thuc, tu_danh_gia
+    assert "{" not in the_thuc.CHO_AI
+    for x in (hoi.LOI_NHAC, doc_hieu.LOI_NHAC, soat.LOI_NHAC, bao_cao_mau.LOI_NHAC, tu_danh_gia.LOI_NHAC_XET, ai.LOI_NHAC_CHEP_TRANG):
+        assert x.startswith(the_thuc.CHO_AI)
+    assert "Nơi nhận" in hoi.LOI_NHAC.format(cau="a", ds="b")
+    kq = dat_ten.doc("TRƯỜNG TIỂU HỌC ĐỐNG ĐA\nSố: 12/CT-ĐĐ\nTân Hòa, ngày 05 tháng 11 năm 2026\nCHỈ THỊ\nVề phòng cháy chữa cháy", "a.docx")
+    assert (kq["so_hieu"], kq["loai"], kq["ngay"]) == ("12/CT-ĐĐ", "CT", "2026-11-05"), kq

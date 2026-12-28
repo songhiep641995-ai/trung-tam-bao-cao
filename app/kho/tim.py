@@ -23,6 +23,8 @@ CUM_THUA = re.compile(r"(?<![a-z])(ho so|nam hoc|van ban|tai lieu|cho toi|co kho
 
 # Loại văn bản người dùng hay gõ (bỏ dấu) -> mã loại
 LOAI_THEO_TU = {bo_dau(ten): ma for ten, ma in LOAI_VAN_BAN.items()}
+for _tu in ("hop dong", "du an"):       # hay là chủ đề của văn bản khác ("báo cáo hợp đồng", "kế hoạch dự án"), không lọc theo loại
+    del LOAI_THEO_TU[_tu]
 LOAI_THEO_TU.update({"bc": "BC", "kh": "KH", "qd": "QĐ", "tb": "TB", "bb": "BB", "cv": "CV"})
 TEN_LOAI = {}
 for _ten, _ma in LOAI_VAN_BAN.items():

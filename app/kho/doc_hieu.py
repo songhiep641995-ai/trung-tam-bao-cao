@@ -19,7 +19,7 @@ import threading
 import time
 import traceback
 
-from . import ai, csdl
+from . import ai, csdl, the_thuc
 from .chu import bo_dau
 
 # Giá Claude Haiku 5.5 (USD cho 1 triệu token) – xem trang giá Anthropic; đổi ở đây nếu giá đổi
@@ -132,7 +132,9 @@ def _khoa(chu_de, ten, nam_hoc) -> str:
 
 # ---------- 2. AI chọn, chương trình kiểm ----------
 
-LOI_NHAC = """Bạn giúp trường tiểu học ghi nhớ SỐ LIỆU trong hồ sơ: «{ten}» (năm học {nam_hoc}).
+LOI_NHAC = the_thuc.CHO_AI + """
+
+Bạn giúp trường tiểu học ghi nhớ SỐ LIỆU trong hồ sơ: «{ten}» (năm học {nam_hoc}).
 Dưới đây là các câu có con số, mỗi câu một dòng có số thứ tự.
 Với mỗi con số là SỐ LIỆU (số lượng, số lượt, tỉ lệ %, số tiền, điểm trung bình...), trả về một mục.
 KHÔNG lấy: ngày tháng, năm, năm học, số hiệu văn bản, số điện thoại, số thứ tự mục, tên lớp (3A, 5/2), giờ.
@@ -250,7 +252,7 @@ def uoc_tinh(ids) -> dict:
         so_cau += len(cs)
         so_ky_tu += sum(len(x[1]) for x in cs)
         lan_goi += -(-len(cs) // CAU_MOT_LAN)
-    vao = int(so_ky_tu / 2.5 + lan_goi * 450)          # tiếng Việt ~2,5 ký tự/token + lời dặn mỗi lần gọi
+    vao = int(so_ky_tu / 2.5 + lan_goi * 1000)         # tiếng Việt ~2,5 ký tự/token + lời dặn mỗi lần gọi (kể cả phần thể thức)
     ra = int(so_cau * 45 + lan_goi * 300)               # ~45 token mỗi câu có số + phần suy nghĩ ngắn
     usd = (vao * GIA_VAO + ra * GIA_RA) / 1e6
     return {"so_cau": so_cau, "lan_goi": lan_goi, "token_vao": vao, "token_ra": ra, "usd": usd, "usd_cao": usd * 2}
