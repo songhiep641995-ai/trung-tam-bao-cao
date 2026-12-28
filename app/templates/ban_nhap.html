@@ -1,10 +1,10 @@
 {% extends "nen.html" %}{% block tieu_de %}{{ "Đã lưu" if bc.trang_thai == "da_luu" else "Bản nháp" }}: {{ m.ten }}{% endblock %}
 {% block noi_dung %}
 {% set da_luu = bc.trang_thai == "da_luu" %}
-<p><a href="/mau-bao-cao/{{ m.id }}">← Công thức: {{ m.ten }}</a></p>
+<p><a href="/bao-cao">← Báo cáo từ mẫu</a> · <a href="/mau-bao-cao/{{ m.id }}">Cách AI đọc mẫu này</a></p>
 <div class="dau-trang"><div><h1>{{ "Đã lưu" if da_luu else "Bản nháp" }}: {{ m.ten }}</h1>
 <p class="mo">Kỳ: {{ ten_ky }}. {% if not da_luu %}Số do chương trình lấy theo công thức đã duyệt (tô vàng). Bấm vào số để xem lấy từ đâu hoặc sửa.{% endif %}</p></div></div>
-<div class="buoc-bc"><span class="xong">✓ 1. Tải mẫu</span><span class="xong">✓ 2. Duyệt công thức</span><span class="{{ 'xong' if da_luu else 'dang' }}">{{ '✓ ' if da_luu }}3. Điền + nhận xét</span><span class="{{ 'xong' if da_luu else '' }}">{{ '✓ ' if da_luu }}4. Duyệt &amp; lưu kho</span></div>
+<div class="buoc-bc"><span class="xong">✓ 1. AI đọc mẫu</span><span class="xong">✓ 2. Điền từ dữ liệu đã có</span><span class="{{ 'xong' if da_luu else 'dang' }}">{{ '✓ ' if da_luu }}3. BGH xem, sửa</span><span class="{{ 'xong' if da_luu else '' }}">{{ '✓ ' if da_luu }}4. Lưu vào Tủ Mây</span></div>
 
 {% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
 {% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
@@ -27,12 +27,15 @@
         <p class="dong-nho">Ô {{ o.thu_tu }}: {{ o.nhan }}</p>
         <p><span class="ng {{ {'du_lieu':'dl','su_kien':'sk','chi_so':'sk','kho':'kho'}.get(o.nguon, 'tay') }}">{{ NGUON.get(o.nguon, "?") }}</span>{{ o.mo_ta or "" }}</p>
         {% if o.ghi %}<p class="dong-nho">{{ o.ghi }}{% if o.sua_tay and o.nguoi_sua and o.nguon == "nhan_xet" %} · thầy cô đã sửa ({{ o.nguoi_sua }}){% endif %}</p>{% endif %}
-        {% if o.loi and not o.sua_tay %}<p class="dong-nho do">⚠ Lấy không được: {{ o.loi }}</p>{% endif %}
+        {% if o.loi and not o.sua_tay and not lech(o.loi) %}<p class="dong-nho do">⚠ Lấy không được: {{ o.loi }}</p>{% endif %}
         {% if o.canh_bao and not o.sua_tay %}<p class="dong-nho cam">⚠ {{ o.canh_bao }}</p>{% endif %}
         {% if not da_luu %}
         <form method="post" action="/bao-cao-ky/{{ bc.id }}/o/{{ o.id }}">
           {% if o.nguon == "nhan_xet" %}<textarea name="gia_tri" rows="8" maxlength="3000">{{ o.gia_tri }}</textarea>
-          {% else %}<input name="gia_tri" value="{{ o.gia_tri }}" maxlength="200" placeholder="Gõ số đúng như nguồn">{% endif %}
+          {% else %}{% set chon = lech(o.loi) if not o.sua_tay else [] %}
+          {% if chon %}<p class="dong-nho">Hai nguồn ghi khác nhau. Chọn số đúng (AI không tự chọn), hoặc để trống:</p>
+            {% for v in chon %}<label class="chon-a"><input type="radio" name="chon_{{ o.id }}" value="{{ v }}" onchange="this.form.gia_tri.value=this.value"> {{ v }}</label>{% endfor %}{% endif %}
+          <input name="gia_tri" value="{{ o.gia_tri }}" maxlength="200" placeholder="{{ 'Để trống, hoặc gõ số đúng như nguồn' if chon else 'Gõ số đúng như nguồn' }}">{% endif %}
           <button class="nut-nho2 chinh">Lưu ô này</button>
         </form>
         {% endif %}
@@ -61,6 +64,10 @@
           {% if kt.nx_co < kt.nx %}{{ kt.nx - kt.nx_co }} đoạn nhận xét còn trống{% elif kt.nx_canh_bao %}{{ kt.nx_canh_bao|length }} đoạn nhận xét có số không khớp bảng{% else %}Số trong nhận xét khớp số trong bảng{% endif %}</li>{% endif %}
         {% if kt.tay %}<li>✍️ {{ kt.tay }} ô nhập tay: thầy cô điền</li>{% endif %}
       </ul>
+      {% set can_xem = ds|selectattr("can_bgh")|list %}
+      {% if can_xem %}<div class="cho-xem"><b>Chỗ cần BGH xem ({{ can_xem|length }})</b>
+        <ol>{% for o in can_xem %}<li><a href="#giay" data-mo="{{ o.id }}">{{ o.nhan|truncate(60) }}</a><span class="dong-nho {{ o.can_bgh[0] }}">{{ o.can_bgh[1] }}</span></li>{% endfor %}</ol>
+        <p class="dong-nho">Chỗ không có số liệu được để trống. Lưu được ngay, thầy cô điền tay sau.</p></div>{% endif %}
       <div class="cot-nut">
         {% if kt.nx %}<form method="post" action="/bao-cao-ky/{{ bc.id }}/viec"><input type="hidden" name="viec" value="viet_lai">
           <button class="nut-vien" {% if bc.trang_thai == "dang_viet" %}disabled{% endif %} onclick="return confirm('AI viết lại mọi đoạn nhận xét? Đoạn thầy cô đã sửa sẽ bị thay.')">✦ AI viết lại nhận xét</button></form>{% endif %}
@@ -69,7 +76,9 @@
       </div>
     </div>
     <form method="post" action="/bao-cao-ky/{{ bc.id }}/viec"><input type="hidden" name="viec" value="luu_kho">
-      <button class="chinh rong-het" {% if kt.trong or kt.nx_co < kt.nx or bc.trang_thai == "dang_viet" %}disabled title="Còn ô trống"{% endif %}>Duyệt &amp; lưu vào kho</button></form>
+      {% set so_trong = kt.trong|length + kt.nx - kt.nx_co %}
+      <button class="chinh rong-het" {% if bc.trang_thai == "dang_viet" %}disabled{% endif %}
+        {% if so_trong %}onclick="return confirm('Còn {{ so_trong }} chỗ để trống. Vẫn lưu vào Tủ Mây? Thầy cô điền tay các chỗ đó sau.')"{% endif %}>Duyệt &amp; lưu vào Tủ Mây</button></form>
     <a class="nut-do rong-het" href="/mau-bao-cao/{{ m.id }}">Trả về sửa công thức</a>
     <form method="post" action="/bao-cao-ky/{{ bc.id }}/viec" style="text-align:center"><input type="hidden" name="viec" value="xoa">
       <button class="phu" onclick="return confirm('Xóa bản nháp này?')">Xóa bản nháp</button></form>
@@ -90,6 +99,7 @@ document.querySelectorAll("#giay .o-dien").forEach(el => {
     const o = ct.querySelector("input,textarea"); if (o && !el.classList.contains("nx")) o.focus();
   };
   el.addEventListener("click", mo);
+  document.querySelectorAll('[data-mo="' + el.dataset.o + '"]').forEach(a => a.addEventListener("click", e => { e.preventDefault(); el.scrollIntoView({block: "center"}); mo(); }));
   el.addEventListener("keydown", e => { if (e.key === "Enter") mo(); });
 });
 </script>

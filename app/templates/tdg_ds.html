@@ -1,7 +1,9 @@
-{% extends "nen.html" %}{% block tieu_de %}Báo cáo tự đánh giá{% endblock %}
+{% extends "nen.html" %}{% block tieu_de %}{{ vb or "Thông tư chia theo tiêu chí" }}{% endblock %}
 {% block noi_dung %}
-<div class="dau-trang"><div><h1>Báo cáo tự đánh giá</h1>
-<p class="mo">Mỗi tiêu chí được tách thành từng ý, tìm minh chứng cho từng ý rồi mới viết. Có bao nhiêu dùng bấy nhiêu, thiếu thì ghi thiếu.</p></div></div>
+<p><a href="/bao-cao">← Báo cáo từ mẫu</a></p>
+<div class="dau-trang"><div><h1>{{ vb or "Thông tư chia theo tiêu chí" }}</h1>
+<p class="mo">Văn bản dài (vd Báo cáo tự đánh giá theo Thông tư 57): chương trình đã chia thành {{ ds|length }} tiêu chí. Làm từng phần: AI tách mỗi tiêu chí thành từng ý, tìm minh chứng trong Tủ Mây cho từng ý rồi mới viết. Có bao nhiêu dùng bấy nhiêu; chỗ thiếu hoặc hai nguồn lệch thì để trống “........” và ghi rõ.</p></div></div>
+<div class="buoc-bc"><span class="xong">✓ 1. AI đọc mẫu</span><span class="dang">2. Điền từ dữ liệu đã có</span><span>3. BGH xem, sửa</span><span>4. Lưu vào Tủ Mây</span></div>
 {% if bao %}<p class="tot">{{ bao }}</p>{% endif %}{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
 {% macro nap() %}
 <form method="post" action="/tu-danh-gia/thong-tu" enctype="multipart/form-data" class="luoi-form">
@@ -24,6 +26,6 @@
 <td><a class="{{ 'nut-vien' if t.lam else 'nut-lien' }} nut-nho2" href="{{ '/tu-danh-gia/' ~ t.lam[0].id if t.lam else '/tu-danh-gia/tieu-chi/' ~ t.id }}">{{ "Mở báo cáo" if t.lam else "Làm" }}</a></td></tr>
 {% endfor %}</table></div>
 {% endfor %}
-<details class="hop"><summary>Thêm thông tư khác</summary>{{ nap() }}</details>
+{% if not vb %}<details class="hop"><summary>Thêm thông tư khác</summary>{{ nap() }}</details>{% endif %}
 {% endif %}
 {% endblock %}
