@@ -356,7 +356,7 @@ def luu_cai_dat_ai(request: Request, nao: str = Form("claude"), mo_hinh_claude: 
 def thu_cai_dat_ai(request: Request):
     yeu_cau(request, "quan_ly_tai_khoan")
     if not hoi_sql.dung_duoc():
-        return _trang_cai_dat_ai(request, loi="Cần có khóa Claude và đã nạp dữ liệu trường.")
+        return _trang_cai_dat_ai(request, loi="Cần có khóa Claude và đã có dữ liệu trường hoặc hồ sơ trong kho.")
     return _trang_cai_dat_ai(request, ket_qua=hoi_sql.chay_bo_thu())
 
 
@@ -596,9 +596,11 @@ def tro_ly_hoi(request: Request, q: str = "", truoc: str = "", truoc_sql: str = 
     q = q.strip()[:300]
     if not q:
         return JSONResponse({"ket_luan": "trong"})
-    if not kho and hoi_sql.dung_duoc() and not hoi_sql.la_cau_ho_so(q):
+    if not kho and hoi_sql.dung_duoc() and not hoi_sql.la_so_hieu(q):
+        # GĐ12: cả câu về kế hoạch, tin bài, con số trong hồ sơ cũng do AI hiểu; muốn mở hồ sơ thì AI trả "ve_kho".
         # GĐ10 (13/12): AI (Claude Haiku) tự hiểu câu hỏi, viết SQL chỉ đọc, chương trình chạy. Câu đã hỏi thì trả ngay.
-        dl = hoi_sql.tra_loi(q, hoi_du_lieu._nam_hoc(kho_chu.bo_dau(q)), truoc, truoc_sql, dung_ai=False)
+        dl = hoi_sql.tra_loi(q, hoi_du_lieu._nam_hoc(kho_chu.bo_dau(q)), truoc, truoc_sql, dung_ai=False,
+                              nguoi_id=toi["id"], toan_kho=phan_quyen.co_quyen(toi, "xem_toan_kho"))
         return JSONResponse({"ket_luan": "du_lieu", "dl": dl})
     if not kho and not hoi_sql.dung_duoc():
         # Chưa có khóa Claude: dùng cách cũ (chương trình đếm theo quy tắc)
@@ -631,7 +633,11 @@ def tro_ly_du_lieu(request: Request, q: str = "", truoc: str = "", truoc_sql: st
     toi = yeu_cau(request, "hoi_kho")
     q = q.strip()[:300]
     if hoi_sql.dung_duoc():
-        return JSONResponse(hoi_sql.tra_loi(q, hoi_du_lieu._nam_hoc(kho_chu.bo_dau(q)), truoc, truoc_sql))
+        dl = hoi_sql.tra_loi(q, hoi_du_lieu._nam_hoc(kho_chu.bo_dau(q)), truoc, truoc_sql,
+                             nguoi_id=toi["id"], toan_kho=phan_quyen.co_quyen(toi, "xem_toan_kho"))
+        if dl["trang_thai"] == "ai_ban" and hoi_sql.la_cau_ho_so(q):
+            dl["trang_thai"] = "ve_kho"         # AI bận: câu về hồ sơ thì chương trình vẫn tìm trong kho được
+        return JSONResponse(dl)
     dl = hoi_du_lieu.tra_loi(q, phan_quyen.co_quyen(toi, "lay_so_lieu"), dung_ai=True, truoc=truoc)
     return JSONResponse(dl or {"trang_thai": "khong_hieu"})
 

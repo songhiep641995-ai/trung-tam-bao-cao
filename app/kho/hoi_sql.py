@@ -7,6 +7,7 @@
   3. Chương trình kiểm: chỉ SELECT, chỉ 3 bảng dữ liệu trường, đúng năm học; chạy trên kết nối chỉ đọc,
      có giới hạn thời gian; rồi tự điền con số vào câu trả lời (AI không thấy kết quả).
   4. Câu đã hỏi (cùng cách viết) thì dùng lại SQL đã lưu, trả lời ngay.
+GĐ12: Bé Mây tra thêm Sổ sự kiện (con số, kế hoạch và ảnh minh chứng, tin bài). Ba bảng tạm và cách đọc đoạn văn ở so_tra.py.
 """
 import json
 import os
@@ -14,7 +15,7 @@ import re
 import sqlite3
 import time
 
-from . import ai, du_lieu_truong as dlt
+from . import ai, du_lieu_truong as dlt, so_tra
 from .chu import bo_dau
 from .csdl import DUONG_DAN_DB, ket_noi
 
@@ -44,15 +45,15 @@ BAN_DO_MAC_DINH = """- "Giáo viên" = người có vi_tri 'Giáo viên' (không
 - "Mã địa phương" của học sinh là mã liên kết với tệp khác, chưa dùng để trả lời.
 - Học sinh: máy chủ KHÔNG có họ tên, ngày sinh đầy đủ của học sinh. Hỏi tên học sinh thì trả lời là không có (tên chỉ xem ở máy trường)."""
 
-LOI_NHAC = """Bạn là Bé Mây, trợ lý dữ liệu của một trường tiểu học. Người dùng hỏi bằng tiếng Việt (có thể viết tắt, thiếu dấu, sai chính tả).
+LOI_NHAC = """Bạn là Bé Mây, trợ lý dữ liệu và hồ sơ của một trường tiểu học. Người dùng hỏi bằng tiếng Việt (có thể viết tắt, thiếu dấu, sai chính tả).
 Việc của bạn: hiểu câu hỏi và viết MỘT câu SQLite SELECT để chương trình chạy. Bạn KHÔNG thấy dữ liệu; chương trình sẽ chạy SQL và điền kết quả.
 
 Giải nghĩa của nhà trường (luôn theo đúng):
 {ban_do}
 
 Quy tắc SQL:
-- Chỉ dùng các bảng/cột dưới đây. Dữ liệu đã là của năm học {nam_hoc}: KHÔNG cần (và không được) lọc theo năm học.
-- Cột ghi "chưa có dữ liệu" là cột trống: câu hỏi cần cột đó thì trả dạng 3 (khong_co), không được đếm ra 0.
+- Chỉ dùng các bảng/cột dưới đây. Ba bảng dl_ đã là của năm học {nam_hoc}: KHÔNG cần (và không được) lọc dl_ theo năm học.
+- Cột ghi "chưa có dữ liệu" là cột trống: câu hỏi cần cột đó thì trả dạng 4 (khong_co), không được đếm ra 0.
 - Giá trị chữ: dùng đúng giá trị trong danh sách cho sẵn (phân biệt dấu). Tên người trong câu hỏi ("cô Hiền", "thầy Hùng") thì dùng LIKE '%Hiền%' trên ho_ten hoặc gvcn.
 - "bao nhiêu" -> COUNT. "tên gì / là ai / những ai / kể tên" -> trả cột ho_ten (thêm cột liên quan nếu có ích).
 - "nhiều nhất / ít nhất / đông nhất / lớn tuổi nhất": trả TẤT CẢ dòng bằng giá trị cao nhất/thấp nhất (không dùng LIMIT 1, vì có thể nhiều dòng bằng nhau).
@@ -61,17 +62,22 @@ Quy tắc SQL:
 - Câu hỏi có nhiều ý (vd "bao nhiêu em nữ, GVCN là ai") -> một SELECT với các truy vấn con, đặt tên cột rõ (AS so_nu, AS gvcn).
 - Không dùng LIMIT nhỏ hơn 200.
 {ngu_canh}
-Bảng (cột [các giá trị có thật]):
+DỮ LIỆU TRƯỜNG, năm học {nam_hoc} (cột [các giá trị có thật]):
 {luoc_do}
+
+{so_su_kien}
 
 Câu hỏi: "{cau}"
 
-Trả về đúng MỘT JSON, chọn một trong ba dạng:
+Trả về đúng MỘT JSON, chọn một trong bốn dạng:
 1) Trả lời được: {{"sql": "<SELECT>", "mau": "<câu trả lời tiếng Việt, ngắn, tự nhiên>", "ghi_chu": "<tùy chọn: điều người hỏi nên biết, vd cách bạn hiểu câu hỏi>"}}
    Trong "mau" dùng chỗ trống để chương trình điền: {{so}} = số dòng kết quả (hoặc giá trị COUNT nếu SQL chỉ trả 1 ô),
    {{ds}} = các dòng kết quả nối lại, {{ten_cot}} = giá trị cột đó ở dòng đầu (vd {{so_nu}}, {{gvcn}}). KHÔNG tự viết con số.
-2) Câu hỏi mơ hồ, hiểu nhiều cách mà kết quả khác nhau: {{"hoi_lai": "<một câu hỏi lại ngắn, nêu các lựa chọn>"}}
-3) Dữ liệu không có thông tin đó, hoặc câu hỏi không phải về học sinh/giáo viên/lớp (vd hỏi về hồ sơ, công văn, kế hoạch, tệp): {{"khong_co": "<nói ngắn: thiếu thông tin gì>", "ve_kho": true nếu là câu hỏi về hồ sơ/tài liệu}}"""
+   Nếu hỏi MỘT con số hay một việc cụ thể trong Sổ sự kiện thì thêm "tim": ["<cụm từ>", ...] (2–4 cụm ngắn, gồm từ đồng nghĩa) để chương trình đọc thẳng hồ sơ khi bảng không có.
+2) Câu trả lời nằm trong chữ của tin bài hoặc hồ sơ (việc diễn ra ngày nào, ở đâu, ai tham gia, có nội dung gì, kết quả ra sao): {{"doc": {{"tim": ["<cụm từ>", ...], "can": "<điều cần tìm>", "nam_hoc": "<năm học được hỏi>"}}}}
+   "tim": 2–4 cụm ngắn đúng tên hoạt động, gồm tên gọi khác (vd "hội thao", "ngày hội thể thao").
+3) Câu hỏi mơ hồ, hiểu nhiều cách mà kết quả khác nhau: {{"hoi_lai": "<một câu hỏi lại ngắn, nêu các lựa chọn>"}}
+4) Dữ liệu không có thông tin đó: {{"khong_co": "<nói ngắn: thiếu thông tin gì>"}}. Người dùng muốn TÌM hoặc MỞ một hồ sơ, văn bản (gõ tên tệp, số hiệu, "tìm kế hoạch...", "báo cáo sơ kết thư viện 2025-2026"): {{"khong_co": "", "ve_kho": true}}"""
 
 
 TU_HO_SO = re.compile(r"\b(ho so|ke hoach|cong van|quyet dinh|to trinh|bien ban|thong bao|nghi quyet|tai lieu|van ban|"
@@ -79,8 +85,17 @@ TU_HO_SO = re.compile(r"\b(ho so|ke hoach|cong van|quyet dinh|to trinh|bien ban|
 
 
 def dung_duoc() -> bool:
-    """Có não Claude và đã nạp dữ liệu trường."""
-    return ai.dung_claude() and bool(dlt.cac_nam_hoc())
+    """Có não Claude và có gì đó để tra (dữ liệu trường hoặc Sổ sự kiện)."""
+    if not ai.dung_claude():
+        return False
+    with ket_noi() as c:
+        return bool(dlt.cac_nam_hoc() or c.execute("SELECT 1 FROM su_kien UNION ALL SELECT 1 FROM tin_web UNION ALL "
+                                                   "SELECT 1 FROM ho_so WHERE trang_thai='xong' LIMIT 1").fetchone())
+
+
+def la_so_hieu(cau: str) -> bool:
+    """Chỉ gõ một số hiệu ("460/KH-ĐĐ", "kế hoạch số 460/KH-ĐĐ"): mở kho ngay, khỏi hỏi AI. "Lớp 5/2" không phải số hiệu."""
+    return bool(re.fullmatch(r"\s*([a-z]+ ){0,3}(so )?\d+\s*/\s*[a-z]+(\s*-\s*[a-z0-9]+)*\s*", bo_dau(cau)))
 
 
 def la_cau_ho_so(cau: str) -> bool:
@@ -127,8 +142,9 @@ def luoc_do(nam_hoc: str) -> str:
     return "\n".join(dong)
 
 
-def kiem_sql(sql: str, nam_hoc: str) -> str:
-    """Chỉ cho phép một câu SELECT trên 3 bảng dữ liệu trường. Sai thì báo lỗi, không chạy."""
+def kiem_sql(sql: str, nam_hoc: str, them: set[str] = frozenset()) -> str:
+    """Chỉ cho phép một câu SELECT trên 3 bảng dữ liệu trường (và các bảng trong `them`). Sai thì báo lỗi, không chạy."""
+    duoc = BANG_DUOC | set(them)
     s = (sql or "").strip().rstrip(";").strip()
     if not re.match(r"(?is)^(select|with)\b", s):
         raise ValueError("không phải câu SELECT")
@@ -138,8 +154,8 @@ def kiem_sql(sql: str, nam_hoc: str) -> str:
         raise ValueError("có lệnh không được phép")
     bang = {b.lower() for b in re.findall(r"(?i)\b(?:from|join)\s+([a-z_][a-z0-9_]*)", s)}
     cte = {b.lower() for b in re.findall(r"(?i)\b([a-z_][a-z0-9_]*)\s+as\s*\(", s)}
-    if not bang or not (bang - cte) <= BANG_DUOC:
-        raise ValueError(f"dùng bảng không được phép: {', '.join(sorted(bang - cte - BANG_DUOC))}")
+    if not bang or not (bang - cte) <= duoc:
+        raise ValueError(f"dùng bảng không được phép: {', '.join(sorted(bang - cte - duoc))}")
     return ap_nam_hoc(s, nam_hoc)
 
 
@@ -156,11 +172,23 @@ def ap_nam_hoc(sql: str, nam_hoc: str) -> str:
                   r"left\b|inner\b|cross\b|limit\b|union\b|having\b|natural\b)([a-z_][a-z0-9_]*))?", thay, sql)
 
 
-def chay_sql(sql: str, gioi_han: int = 200) -> tuple[list[str], list[tuple]]:
-    """Chạy trên kết nối CHỈ ĐỌC, tối đa ~2 giây."""
+def _chi_doc(viec, a, *_):
+    """SQLite hỏi hàm này trước mỗi lần đọc: chỉ cho đọc bảng dữ liệu trường và bảng tạm của Sổ sự kiện.
+    Chốt cuối cùng, vì kiem_sql chỉ xét chữ (vd "FROM dl_lop, ho_so" qua được kiem_sql)."""
+    if viec == sqlite3.SQLITE_READ:
+        return sqlite3.SQLITE_OK if a in BANG_DUOC | so_tra.BANG else sqlite3.SQLITE_DENY
+    return sqlite3.SQLITE_OK if viec in (sqlite3.SQLITE_SELECT, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE) else sqlite3.SQLITE_DENY
+
+
+def chay_sql(sql: str, gioi_han: int = 200, so: "so_tra.So | None" = None) -> tuple[list[str], list[tuple]]:
+    """Chạy trên kết nối CHỈ ĐỌC, tối đa ~2 giây. `so`: thêm các bảng tạm của Sổ sự kiện."""
     conn = sqlite3.connect(f"file:{DUONG_DAN_DB}?mode=ro", uri=True, timeout=5)
     try:
+        if so:
+            so.dung_bang(conn)
+            conn.commit()
         conn.execute("PRAGMA query_only = 1")
+        conn.set_authorizer(_chi_doc)
         het = time.time() + 2
         conn.set_progress_handler(lambda: 1 if time.time() > het else 0, 10000)
         cur = conn.execute(sql)
@@ -183,7 +211,7 @@ def _lay_luu(khoa: str):
 
 
 def _luu(khoa, cau, nam_hoc, sql, mau, tieu_de, mo_hinh):
-    """tieu_de: lưu JSON phụ (ghi_chu)."""
+    """tieu_de: lưu JSON phụ (ghi_chu, tim)."""
     with ket_noi() as c:
         c.execute("INSERT OR REPLACE INTO hoi_sql (khoa, cau, nam_hoc, sql, mau, tieu_de, mo_hinh, luc) VALUES (?,?,?,?,?,?,?,?)",
                   (khoa, cau, nam_hoc, sql, mau, json.dumps(tieu_de, ensure_ascii=False), mo_hinh, time.time()))
@@ -206,63 +234,128 @@ def _dien(mau: str, cot: list[str], hang: list[tuple], so) -> str:
     return re.sub(r"\{(\w+)\}", thay, mau)
 
 
-def tra_loi(cau: str, nam_hoc: str, truoc: str = "", truoc_sql: str = "", dung_ai: bool = True) -> dict:
-    """{trang_thai: xong|can_ai|hoi_lai|khong_co|ve_kho|ai_ban|loi_sql, ...}. Con số do chương trình đọc từ CSDL."""
+TOI_DA_DONG = 3000          # đủ để đếm đúng cả danh sách tin bài; màn hình chỉ hiện phần đầu
+
+
+def _hien(v):
+    """Ngày lưu 'YYYY-MM-DD' / 'YYYY-MM', hiện cho người đọc thành 'DD/MM/YYYY' / 'MM/YYYY'."""
+    if isinstance(v, str) and (m := re.fullmatch(r"((?:19|20)\d\d)-(\d\d)(?:-(\d\d))?", v)):
+        return "/".join(x for x in (m[3], m[2], m[1]) if x)
+    return v
+
+
+def tra_loi(cau: str, nam_hoc: str, truoc: str = "", truoc_sql: str = "", dung_ai: bool = True,
+            nguoi_id: int | None = None, toan_kho: bool = True) -> dict:
+    """{trang_thai: xong|can_ai|hoi_lai|khong_co|ve_kho|ai_ban|loi_sql, ...}. Con số do chương trình đọc từ CSDL.
+    nguoi_id, toan_kho: người đang hỏi và quyền xem toàn kho (giáo viên chỉ tra được hồ sơ mình được xem)."""
     t0 = time.perf_counter()
     truoc, truoc_sql = (truoc or "")[:300], (truoc_sql or "")[:1500]
     khoa = _khoa((f"{truoc} | {truoc_sql} → " if truoc else "") + cau, nam_hoc)
+    if not toan_kho:        # câu dẫn AI viết có thể nhắc tên hồ sơ riêng: không dùng chung giữa BGH và giáo viên
+        khoa = f"gv{nguoi_id}|{khoa}"
     luu = _lay_luu(khoa)
-    tt, ghi_chu = {}, ""
+    if not luu and not dung_ai:
+        return {"trang_thai": "can_ai", "nam_hoc": nam_hoc}
+    so = so_tra.So(nguoi_id, toan_kho)
+    tt, ghi_chu, tim, mo_hinh = {}, "", [], None
+
+    def doc_van_ban(cum, can, nam):
+        """AI đọc tin bài, hồ sơ (so_tra.doc)."""
+        nam = nam if re.fullmatch(r"20\d\d-20\d\d", str(nam or "")) else nam_hoc
+        try:
+            kq, tt2 = so_tra.doc(so, cau, str(can or "")[:300], [str(x) for x in cum if x], nam, truoc)
+        except ai.LoiAI as e:
+            return {"trang_thai": "ai_ban", "nam_hoc": nam_hoc, "loi": str(e)}
+        _ghi(cau, truoc, f"doc_{kq['trang_thai']}", kq["cau_tra_loi"], "", tt2)
+        return {**kq, "nam_hoc": nam, "nguon": "Tin bài website trường và hồ sơ trong kho", "cach": "doc", "sql": "",
+                "mo_hinh": tt2.get("mo_hinh") or mo_hinh, "ms": round((time.perf_counter() - t0) * 1000)}
+
     if luu:
         sql, mau, mo_hinh = luu["sql"], luu["mau"], luu["mo_hinh"]
-        ghi_chu = json.loads(luu["tieu_de"] or "{}").get("ghi_chu", "") if (luu["tieu_de"] or "").startswith("{") else ""
+        phu = json.loads(luu["tieu_de"]) if (luu["tieu_de"] or "").startswith("{") else {}
+        ghi_chu, tim = phu.get("ghi_chu", ""), phu.get("tim") or []
     else:
-        if not dung_ai:
-            return {"trang_thai": "can_ai", "nam_hoc": nam_hoc}
         ngu_canh = ""
         if truoc:
             ngu_canh = (f'\nNgữ cảnh hội thoại: câu hỏi ngay trước là "{truoc}"'
                         + (f" và SQL đã dùng: {truoc_sql}" if truoc_sql else "")
                         + '.\nNếu câu mới nối tiếp ("tên gì?", "còn lớp 5/3?", "họ là ai", hoặc là câu trả lời cho câu hỏi lại) thì hiểu theo câu trước; nếu là chủ đề mới thì bỏ qua ngữ cảnh.\n')
         loi_nhac = LOI_NHAC.format(ban_do=ai.cai_dat().get("ban_do") or BAN_DO_MAC_DINH, nam_hoc=nam_hoc,
-                                   luoc_do=luoc_do(nam_hoc), cau=cau.replace('"', "'"), ngu_canh=ngu_canh)
+                                   luoc_do=luoc_do(nam_hoc), so_su_kien=so.mo_ta(cau, nam_hoc), cau=cau.replace('"', "'"), ngu_canh=ngu_canh)
+
+        def hoi_ai(them=""):
+            van_ban, tt = ai.goi(loi_nhac + them, phu=os.environ.get("KHO_MO_HINH_PHU_DU_LIEU"), toi_da=4000)
+            return ai.lay_json(van_ban), tt
         try:
-            van_ban, tt = ai.goi(loi_nhac, phu=os.environ.get("KHO_MO_HINH_PHU_DU_LIEU"))
-            j = ai.lay_json(van_ban)
+            j, tt = hoi_ai()
+            if j.get("sql"):
+                try:            # SQL viết sai thì cho AI sửa một lần, kèm lời báo lỗi
+                    chay_sql(kiem_sql(str(j["sql"]), nam_hoc, so_tra.BANG), 1, so)
+                except (ValueError, sqlite3.Error) as e:
+                    _ghi(cau, truoc, "sua_sql", str(e), str(j["sql"]), tt)
+                    j, tt = hoi_ai(f"\n\nLần trước bạn trả về SQL này: {str(j['sql'])[:1500]}\nChạy bị lỗi: {e}. Sửa lại cho đúng, vẫn trả về một JSON như trên.")
         except ai.LoiAI as e:
             return {"trang_thai": "ai_ban", "nam_hoc": nam_hoc, "loi": str(e)}
         mo_hinh = tt.get("mo_hinh")
         if j.get("hoi_lai"):
-            _ghi(cau, truoc, "hoi_lai", j["hoi_lai"], "", tt)
+            _ghi(cau, truoc, "hoi_lai", str(j["hoi_lai"]), "", tt)
             return {"trang_thai": "hoi_lai", "nam_hoc": nam_hoc, "cau_tra_loi": str(j["hoi_lai"])[:400], "mo_hinh": mo_hinh}
+        if isinstance(j.get("doc"), dict) and not j.get("sql"):
+            _ghi(cau, truoc, "doc", json.dumps(j["doc"], ensure_ascii=False), "", tt)
+            cum = j["doc"].get("tim")
+            return doc_van_ban(cum if isinstance(cum, list) else [cum or cau], j["doc"].get("can"), j["doc"].get("nam_hoc"))
         if not j.get("sql"):
-            ly_do = str(j.get("khong_co") or j.get("ly_do") or "Dữ liệu trường chưa có thông tin này.")[:300]
-            _ghi(cau, truoc, "khong_co", ly_do, "", tt)
+            ly_do = str(j.get("khong_co") or j.get("ly_do") or "Dữ liệu trường và Sổ sự kiện chưa có thông tin này.")[:300]
+            _ghi(cau, truoc, "ve_kho" if j.get("ve_kho") else "khong_co", ly_do, "", tt)
             return {"trang_thai": "ve_kho" if j.get("ve_kho") else "khong_co", "nam_hoc": nam_hoc,
                     "cau_tra_loi": ly_do, "mo_hinh": mo_hinh}
         sql, mau, ghi_chu = str(j["sql"]), str(j.get("mau", "")), str(j.get("ghi_chu") or "")[:300]
+        tim = [str(x) for x in j["tim"]][:4] if isinstance(j.get("tim"), list) else []
     try:
-        sql = kiem_sql(sql, nam_hoc)
-        cot, hang = chay_sql(sql)
-        # tháng/năm sinh lưu 'YYYY-MM', hiện cho người đọc thành 'MM/YYYY'
-        hang = [tuple(f"{v[5:]}/{v[:4]}" if isinstance(v, str) and re.fullmatch(r"(19|20)\d\d-\d\d", v) else v for v in h)
-                for h in hang]
+        sql = kiem_sql(sql, nam_hoc, so_tra.BANG)
+        cot, tho = chay_sql(sql, TOI_DA_DONG, so)
+        hang = [tuple(_hien(v) for v in h) for h in tho]
     except (ValueError, sqlite3.Error) as e:
         _ghi(cau, truoc, "loi_sql", str(e), sql, tt)
         return {"trang_thai": "loi_sql", "nam_hoc": nam_hoc, "ly_do": str(e)[:200], "sql": sql}
+    trong = all(v is None for h in hang for v in h)         # không có dòng nào, hoặc MAX()/MIN() của tập rỗng
+    dung_so = [b for b in so_tra.COT if re.search(rf"\b{b}\b", sql, re.I)]
+    if trong and dung_so and tim:
+        if not dung_ai:
+            return {"trang_thai": "can_ai", "nam_hoc": nam_hoc}
+        kq = doc_van_ban(tim, cau, nam_hoc)
+        # con số không có trong sổ, đọc hồ sơ cũng không thấy: để kho tìm (có thể nằm trong ô Excel chưa đọc)
+        return {**kq, "trang_thai": "ve_kho"} if kq["trang_thai"] == "khong_co" and dung_so == ["ssk_con_so"] else kq
     mot_o = len(cot) == 1 and len(hang) == 1 and isinstance(hang[0][0], (int, float))
-    so = hang[0][0] if mot_o else len(hang)
-    bang = None
-    if (len(hang) > 1 and not (len(cot) == 1 and "{ds}" in mau)) or (hang and len(cot) > 2):
-        bang = {"tieu_de": cot, "hang": [[("" if v is None else str(v)) for v in h] for h in hang]}
-    cau_tl = _dien(mau, cot, hang, so)
-    if not luu:
-        _luu(khoa, cau, nam_hoc, sql, mau, {"ghi_chu": ghi_chu}, mo_hinh)
+    so_dong = hang[0][0] if mot_o else 0 if trong else len(hang)
+    nhieu = f"hơn {TOI_DA_DONG}" if len(hang) == TOI_DA_DONG else so_dong
+    if trong and set(re.findall(r"\{(\w+)\}", mau)) - {"so"}:
+        cau_tl, hang = "Em không thấy dữ liệu nào khớp câu hỏi này.", []
+    else:
+        cau_tl = _dien(mau, cot, hang, nhieu)
+    bang, nguon_ds = None, []
+    if (len(hang) > 1 and not (len(cot) == 1 and "{ds}" in mau)) or (hang and len(cot) > 2 and not dung_so):
+        bang = {"tieu_de": cot, "hang": [[("" if v is None else str(v)) for v in h] for h in hang[:200]], "tong": len(hang)}
+    if dung_so:
+        co_link = {str(v): so.link[v] for h in tho[:200] for v in h if isinstance(v, str) and so.link.get(v)}
+        if bang:
+            bang["link"] = co_link
+        elif len(hang) == 1:
+            nguon_ds = [{"ten": t, "url": u, "trich": "", "mo": ""} for u, t in
+                        {u: t for t, u in sorted(co_link.items(), key=lambda x: len(x[0]))}.items()][:3]
+        ghi_chu = " ".join(x for x in (so.chu_y_lech(tho), ghi_chu) if x)
+    if not luu and not trong:
+        _luu(khoa, cau, nam_hoc, sql, mau, {"ghi_chu": str(j.get("ghi_chu") or "")[:300], "tim": tim}, mo_hinh)
     _ghi(cau, truoc, "xong", cau_tl, sql, tt)
     lan = dlt.tong_quan(nam_hoc)
     nguon = ", ".join(f"danh sách {dlt.TEN_BANG[b].lower()}" for b in dlt.BANG if f"dl_{b}" in sql and lan.get(b))
-    return {"trang_thai": "xong", "nam_hoc": nam_hoc, "cau_tra_loi": cau_tl, "ghi_chu": ghi_chu, "bang_kq": bang,
-            "sql": sql, "nguon": f"{nguon[:1].upper() + nguon[1:]} năm học {nam_hoc}" if nguon else f"Dữ liệu trường năm học {nam_hoc}",
+    if nguon:
+        nguon += f" năm học {nam_hoc}"
+    if dung_so:
+        ten = {"ssk_con_so": "con số trong hồ sơ", "ssk_ke_hoach": "kế hoạch và ảnh minh chứng", "ssk_tin": "tin bài website trường"}
+        nguon = "; ".join(x for x in (nguon, "Sổ sự kiện (" + ", ".join(ten[b] for b in dung_so) + ")") if x)
+    return {"trang_thai": "xong", "nam_hoc": nam_hoc, "cau_tra_loi": cau_tl, "ghi_chu": ghi_chu, "bang_kq": bang, "nguon_ds": nguon_ds,
+            "sql": sql, "nguon": nguon[:1].upper() + nguon[1:] if nguon else f"Dữ liệu trường năm học {nam_hoc}",
             "cach": "da_luu" if luu else "ai", "mo_hinh": mo_hinh, "ms": round((time.perf_counter() - t0) * 1000)}
 
 
@@ -296,6 +389,12 @@ BO_THU = [
     ["Có bao nhiêu em ở Phường Tân Hòa?"],
     ["Có bao nhiêu tổ trưởng chuyên môn là nam?"],
     ["Có bao nhiêu lớp học ngoại ngữ 1?"],
+    # GĐ12: Sổ sự kiện
+    ["Có bao nhiêu kế hoạch chưa có ảnh minh chứng?", "Kể tên."],
+    ["Tháng 11 vừa rồi website trường đăng bao nhiêu tin?"],
+    ["Hội thao tổ chức ngày nào?", "Ở đâu?"],
+    ["Tổng kinh phí các kế hoạch năm nay là bao nhiêu?"],
+    ["Báo cáo sơ kết thư viện 2025-2026"],
 ]
 
 
