@@ -444,7 +444,11 @@ def _o_html(o: dict) -> str:
                 f'{html.escape(v) if v else "(chưa có đoạn nhận xét)"}</span>')
     lop = "o-dien" + (" trong" if not v else "") + (" loi" if o["loi"] and not o["sua_tay"] else "") + \
           (" tay" if o["nguon"] == "tay" or o["sua_tay"] else "")
-    return f'<span class="{lop}" data-o="{o["id"]}" tabindex="0">{html.escape(v) if v else "▢"}</span>'
+    lech = not v and not o["sua_tay"] and "khác nhau (" in (o["loi"] or "")
+    if lech:
+        lop += " lech"
+    return (f'<span class="{lop}" data-o="{o["id"]}" tabindex="0">'
+            f'{html.escape(v) if v else ("lệch" if lech else "trống")}</span>')
 
 
 def _doan_html(chu: str, ma_goc: str, theo_ma: dict) -> str:
@@ -552,16 +556,15 @@ def luu_kho(bc_id: int, toi: dict) -> str:
     if bc["trang_thai"] == "dang_viet":
         raise ValueError("AI đang viết nhận xét, chờ xong rồi duyệt.")
     kt = kiem_tra(cac_o(bc_id))
-    if kt["trong"]:
-        raise ValueError(f"Còn {len(kt['trong'])} ô chưa có số (tô đỏ/xám). Nhập tay rồi duyệt; ô cố ý để trống thì gõ “-”.")
-    if kt["nx_co"] < kt["nx"]:
-        raise ValueError("Còn đoạn nhận xét trống: bấm vào đoạn đó để viết, hoặc cho AI viết lại.")
+    # 28/12: không có số liệu thì để trống cho người dùng điền sau, nêu rõ chỗ đó; vẫn lưu được.
+    con_trong = len(kt["trong"]) + kt["nx"] - kt["nx_co"]
     ten, du_lieu = tao_tep(bc_id)
     ho_so_id, moi = nhan_tep.luu(ten, du_lieu, toi, "rieng", nguon="bao_cao_mau")
     with csdl.ket_noi() as c:
         c.execute("UPDATE bao_cao_ky SET trang_thai='da_luu', ho_so_id=?, duyet_luc=?, duyet_boi=? WHERE id=?",
                   (ho_so_id, time.time(), toi["ho_ten"], bc_id))
-    return (f"Đã duyệt và lưu vào kho Hồ sơ (số {ho_so_id}, phạm vi riêng: người làm và BGH)." if moi else
+    them = f" Còn {con_trong} chỗ để trống trong tệp cho thầy cô điền tay." if con_trong else ""
+    return (f"Đã duyệt và lưu vào kho Hồ sơ (số {ho_so_id}, phạm vi riêng: người làm và BGH).{them}" if moi else
             f"Tệp giống hệt hồ sơ số {ho_so_id} đã có trong kho, không lưu lần hai.")
 
 

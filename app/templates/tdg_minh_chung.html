@@ -1,6 +1,6 @@
 {% extends "nen.html" %}{% import "_tdg_dau.html" as d %}{% block tieu_de %}Minh chứng tiêu chí {{ tc.ma }}{% endblock %}
 {% block noi_dung %}
-<p><a href="/tu-danh-gia">← Báo cáo tự đánh giá</a></p>
+<p><a href="/bao-cao">← Báo cáo từ mẫu</a> · <a href="/bao-cao/thong-tu?vb={{ tc.van_ban|urlencode }}">{{ tc.van_ban }}</a></p>
 <div class="dau-trang"><div><h1>Tiêu chí {{ tc.ma }}. {{ tc.ten }}</h1><p class="mo">Năm học {{ lam.nam_hoc }}. Tìm trong Dữ liệu trường và Kho hồ sơ. Có bao nhiêu dùng bấy nhiêu, thiếu thì ghi thiếu.</p></div></div>
 {{ d.buoc(2, tc, lam) }}
 {% if bao %}<p class="tot">{{ bao }}</p>{% endif %}{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}

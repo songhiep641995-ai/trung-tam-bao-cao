@@ -1,12 +1,23 @@
-{% extends "nen.html" %}{% block tieu_de %}Công thức: {{ m.ten }}{% endblock %}
+{% extends "nen.html" %}{% block tieu_de %}{{ m.ten }}{% endblock %}
 {% block noi_dung %}
-<p><a href="/mau-bao-cao">← Mẫu báo cáo</a></p>
-<div class="dau-trang"><div><h1>Công thức: {{ m.ten }}</h1>
+<p><a href="/bao-cao">← Báo cáo từ mẫu</a></p>
+<div class="dau-trang"><div><h1>{{ m.ten }}</h1>
 <p class="mo">{% if m.trang_thai == "dang_doc" %}AI đang đọc mẫu, trang tự cập nhật.{% else %}Mẫu <a href="/mau-bao-cao/{{ m.id }}/tep">{{ m.ten_tep }}</a>{% if m.ten_huong_dan %} + hướng dẫn {{ m.ten_huong_dan }}{% endif %}. Thầy cô xem từng ô lấy số ở đâu, số thử ra bao nhiêu.{% endif %}</p></div></div>
-<div class="buoc-bc"><span class="xong">✓ 1. Tải mẫu</span><span class="{{ 'xong' if m.trang_thai == 'da_duyet' else 'dang' }}">{{ '✓ ' if m.trang_thai == 'da_duyet' }}2. Duyệt công thức</span><span class="{{ 'dang' if m.trang_thai == 'da_duyet' }}">3. Điền + nhận xét</span><span>4. Duyệt &amp; lưu kho</span></div>
+<div class="buoc-bc"><span class="{{ 'xong' if m.trang_thai == 'da_duyet' else 'dang' }}">{{ '✓ ' if m.trang_thai == 'da_duyet' }}1. AI đọc mẫu</span><span class="{{ 'dang' if m.trang_thai == 'da_duyet' }}">2. Điền từ dữ liệu đã có</span><span>3. BGH xem, sửa</span><span>4. Lưu vào Tủ Mây</span></div>
 
 {% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
 {% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+
+{% if doi_gi %}
+{% set TT = {"co": ("k-ok", "Có đủ"), "mot_phan": ("k-vua", "Có một phần"), "lech": ("k-vua", "Hai nguồn lệch"), "trong": ("k-thieu", "Để trống"), "ai_viet": ("k-ok", "AI viết")} %}
+<div class="hop doi-gi" id="doi-gi">
+  <b class="to">AI đọc thấy mẫu này đòi {{ doi_gi|length }} nhóm nội dung</b>
+  <p class="mo">Chương trình gom từ cách AI đọc từng chỗ cần điền (bảng bên dưới), không tốn thêm tiền. Chỗ nào không có dữ liệu sẽ để trống và ghi rõ.</p>
+  <ul class="doi">{% for g in doi_gi %}<li><span class="stt">{{ loop.index }}</span>
+    <span><b>{{ g.ten }}</b><i>{{ g.so_cho }} chỗ: {{ g.vi_du }}</i></span>
+    <span class="lay"><span class="{{ TT[g.tinh_trang][0] }}">{{ TT[g.tinh_trang][1] }}</span><i>{{ g.ghi if g.tinh_trang != "co" else (g.nguon or g.ghi) }}{% if g.tinh_trang not in ("co", "trong", "ai_viet") and g.nguon %} · {{ g.nguon }}{% endif %}</i></span></li>{% endfor %}</ul>
+</div>
+{% endif %}
 
 {% if m.trang_thai == "da_duyet" %}
 <div class="hop lam-ky" id="lam">

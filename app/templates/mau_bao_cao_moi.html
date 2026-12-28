@@ -1,6 +1,6 @@
 {% extends "nen.html" %}{% block tieu_de %}Tải mẫu mới{% endblock %}
 {% block noi_dung %}
-<p><a href="/mau-bao-cao">← Mẫu báo cáo</a></p>
+<p><a href="/bao-cao">← Báo cáo từ mẫu</a></p>
 <h1>Tải mẫu mới</h1>
 <div class="buoc-bc"><span class="dang">1. Tải mẫu</span><span>2. Duyệt công thức</span><span>3. Điền + nhận xét</span><span>4. Duyệt &amp; lưu kho</span></div>
 {% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
@@ -25,7 +25,7 @@
     <label>Hạn nộp<input type="date" name="han_nop"></label>
   </div>
   <p class="mo"><small>Để trống ngày thì kỳ báo cáo là cả năm học (1/8 – 31/7).</small></p>
-  <div class="nut"><button class="chinh" {% if not co_ai %}disabled{% endif %}>Cho AI đọc mẫu</button><a class="nut-vien" href="/mau-bao-cao">Hủy</a></div>
+  <div class="nut"><button class="chinh" {% if not co_ai %}disabled{% endif %}>Cho AI đọc mẫu</button><a class="nut-vien" href="/bao-cao">Hủy</a></div>
 </div>
 <div class="hop ai-lam-gi"><b>AI sẽ làm gì?</b>
 <ol>

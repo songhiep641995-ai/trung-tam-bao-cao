@@ -138,18 +138,43 @@ def test_tep_sai_loai(kho):
 def test_trang_web_mau_bao_cao(web, qt, gv, kho):
     """Giáo viên không vào được; quản trị tải mẫu, AI giả (Gemma giả) lập công thức, trang hiện đủ ô."""
     assert gv.get("/mau-bao-cao").status_code == 403
-    r = qt.get("/mau-bao-cao")
-    assert r.status_code == 200 and "Tải mẫu mới" in r.text
+    r = qt.get("/mau-bao-cao")                                        # trang cũ chuyển sang trang chung
+    assert r.status_code == 200 and str(r.url).endswith("/bao-cao") and "Thả mẫu hoặc thông tư" in r.text
     with open(kho / "mau" / "mau-so-ket.docx", "rb") as f:
-        r = qt.post("/mau-bao-cao/moi", data={"ten": "Sơ kết thử", "nam_hoc": "2026-2027"},
+        r = qt.post("/bao-cao/nhan", data={"ten": "Sơ kết thử", "nam_hoc": "2026-2027", "ghi_chu": "chỉ khối 4, 5"},
                     files={"tep": ("mau-so-ket.docx", f, "application/octet-stream")})
     assert r.status_code == 200 and "/mau-bao-cao/" in str(r.url)
     for _ in range(60):
-        r = qt.get(str(r.url))
+        r = qt.get(str(r.url).split("?")[0])
         if "AI đang đọc" not in r.text:
             break
         time.sleep(1)
     assert "Ô trong mẫu" in r.text and "Tổng số lớp" in r.text and "AI hỏi" in r.text
+    assert "AI đọc thấy mẫu này đòi" in r.text                         # chương trình gom theo mục, 0 đồng
+    r = qt.get("/bao-cao")
+    assert "Sơ kết thử" in r.text and "AI thấy cần" in r.text
+
+
+@tc("GD1")
+def test_mot_cua_tu_nhan_ra_loai_mau(web, qt, kho):
+    """Một cửa: Word có bảng tiêu chí thì chia phần (không gọi AI); PDF chưa nhận, báo rõ; cả hai luồng chung một danh sách."""
+    import io
+    import docx
+    import tao_tu_danh_gia as gia
+    gia.tao_thong_tu(str(kho / "tt.docx"))
+    d = docx.Document(str(kho / "tt.docx"))
+    d.paragraphs[0].insert_paragraph_before("Ban hành kèm theo Thông tư số 57/2026/TT-BGDĐT ngày 01/9/2026")
+    b = io.BytesIO()
+    d.save(b)
+    r = qt.post("/bao-cao/nhan", data={"nam_hoc": "2026-2027"}, files={"tep": ("tt.docx", b.getvalue(), "application/octet-stream")})
+    assert r.status_code == 200 and "/bao-cao/thong-tu?vb=" in str(r.url)
+    assert "Thông tư 57/2026/TT-BGDĐT" in r.text and "Giáo viên" in r.text and "Báo cáo từ mẫu" in r.text
+    r = qt.post("/bao-cao/nhan", data={}, files={"tep": ("mau.pdf", b"%PDF-1.4", "application/pdf")})
+    assert "/bao-cao?loi=" in str(r.url) and "sẽ thêm" in r.text
+    r = qt.post("/bao-cao/nhan", data={})
+    assert "Thả hoặc chọn một tệp mẫu" in r.text
+    r = qt.get("/bao-cao")
+    assert "Thông tư 57/2026/TT-BGDĐT" in r.text and "tiêu chí" in r.text and "Chưa làm phần nào" in r.text
 
 
 # ---------- GĐ14: làm báo cáo một kỳ ----------
@@ -212,8 +237,6 @@ def test_lam_bao_cao_ky_dien_so_nhan_xet_luu_kho(kho, monkeypatch):
     assert "95%" in nx["canh_bao"] and "84,90" not in nx["canh_bao"]                    # chỉ số bịa bị bắt
     kt = d.kiem_tra(d.cac_o(bc))
     assert kt["trong"] and kt["nx_canh_bao"]
-    with pytest.raises(ValueError, match="chưa có số"):
-        d.luu_kho(bc, {"id": 1, "ho_ten": "Thầy Hiệp", "to_chuyen_mon": ""})
     for x in kt["trong"]:
         d.sua_o(bc, x["id"], "-", "Thầy Hiệp")
     d.sua_o(bc, nx["id"], "Nhà trường có 28 lớp với 849 học sinh.", "Thầy Hiệp")
