@@ -447,9 +447,22 @@ def ket_qua(lam_id: int) -> list[dict]:
                    "lech": _json(k.get("lech"), None), "van": k.get("van") or "", "canh_bao": k.get("canh_bao") or "",
                    "can_viet": k.get("can_viet", 1), "sua_tay": k.get("sua_tay") or 0, "muc_tay": k.get("muc_tay") or 0, "nguoi": k.get("nguoi"),
                    "tu_khoa": _json(k.get("tu_khoa"), []), "de_nghi": _json(k.get("de_nghi"), None)})
+        _gop_lech(ra[:-1], ra[-1])
         for x in filter(None, (ra[-1], ra[-1]["de_nghi"])):
             x["hien"] = hien(x)
     return ra
+
+
+def _gop_lech(ds: list[dict], y: dict) -> None:
+    """AI thấy cùng một chỗ lệch ở hai ý thì coi là một: người dùng chỉ điền một lần. So bằng giá trị và nguồn, không so lời mô tả."""
+    def dau(lech):
+        return {(frozenset(_cac_so(x["gia_tri"])), x["nguon"]) for x in lech["chon"]}
+    if not chua_chon(y) or y["lech"].get("lay_tu"):
+        return
+    a = next((a for a in ds if chua_chon(a) and not a["lech"].get("lay_tu") and dau(a["lech"]) == dau(y["lech"])), None)
+    if a:
+        ma = {frozenset(_cac_so(x["gia_tri"])): x["mc"] for x in y["lech"]["chon"]}
+        y["lech"] = {**a["lech"], "lay_tu": a["id"], "chon": [{**x, "mc": x["mc"] or ma.get(frozenset(_cac_so(x["gia_tri"])), [])} for x in a["lech"]["chon"]]}
 
 
 # ---------- chỗ chưa chắc thì để trống ----------
@@ -477,8 +490,20 @@ def _mau_gia_tri(gia_tri: str) -> tuple[re.Pattern, bool]:
     return re.compile(rf"(?<![\w.,/]){''.join(phan)}(?!\w|[.,]\d|/[A-ZĐ])", re.I), False
 
 
+def _cau_nguon_khac(van: str, lech: dict) -> list[tuple[int, int]]:
+    """Vị trí các câu chỉ dẫn minh chứng không dính tới chỗ lệch."""
+    ma_lech, ra, het = {m for x in lech["chon"] for m in x["mc"]}, [], 0
+    for c in tach_cau(van) if ma_lech else []:
+        dau = van.index(c, het)
+        het, ma = dau + len(c), set(re.findall(r"MC\.\d+\.\d+\.\d+", c))
+        if ma and not ma & ma_lech:
+            ra.append((dau, het))
+    return ra
+
+
 def _che(van: str, lech: dict, can_cu: list[dict]) -> str:
-    """Thay giá trị đang lệch trong câu bằng ô trống. Số trùng nhau mà nghĩa khác (khối 4, 05 phòng) thì để yên."""
+    """Thay giá trị đang lệch trong câu bằng ô trống. Số trùng nhau mà nghĩa khác (khối 4, 05 phòng) thì để yên;
+    câu dẫn minh chứng khác hẳn (hoạt động khác diễn ra cùng ngày) cũng để yên."""
     if O_TRONG in van:
         return van
     chon, co = lech["chon"], False
@@ -491,9 +516,9 @@ def _che(van: str, lech: dict, can_cu: list[dict]) -> str:
         for n in can_cu:
             if set(n["mc"]) & set(chon[k]["mc"]):
                 nghia |= {w for s in _cac_so(gt) for w in _quanh_so(n.get("trich") or n["chu"], s)}
-        cho = []
+        cho, khac = [], _cau_nguon_khac(van, lech)
         for m in mau.finditer(van):
-            if not la_ngay and RE_TEN_GOI.search(van[:m.start()]):
+            if not la_ngay and RE_TEN_GOI.search(van[:m.start()]) or any(a <= m.start() < b for a, b in khac):
                 continue
             gan = re.findall(r"\w+", bo_dau(van[:m.start()]))[-5:] + re.findall(r"\w+", bo_dau(van[m.end():]))[:5]
             cho.append((m.span(), len(nghia & set(gan))))

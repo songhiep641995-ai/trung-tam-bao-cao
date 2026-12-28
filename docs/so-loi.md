@@ -10,9 +10,11 @@ Không ghi tên học sinh, số định danh hay dữ liệu thật; chỉ mô 
   `_dung_chung` chỉ xét khi tên hồ sơ trùng chữ với ý. (c) Việc loại hồ sơ năm trước chỉ nằm trong lời nhắc cho AI.
 - Cách sửa: (a) `hien`, `chu_y`: chưa ai chọn thì chương trình thay chỗ đó bằng "........" và ghi nguồn nào nói gì; danh sách "Chỗ cần điền" ở cuối trang và cuối tệp Word; người điền thì chương trình đặt thẳng vào ô, không gọi AI.
   (b) `_nguon_chung`: ý trống được xét với mọi minh chứng đang dùng, cả lúc tìm lẫn lúc đọc lại. (c) `_ke_hoach_nam_cu`: chương trình tự loại, trừ khi thông tư đòi so với năm trước hoặc duy trì qua các năm. `uoc_tinh` tính lại theo 3 lần đo 28/12.
-- Phép thử chặn tái phát: `kiem-thu/test_tu_danh_gia.py::test_nguon_lech_thi_de_trong`, `::test_mat_het_minh_chung_thi_tim_bu`, `::test_ke_hoach_nam_truoc_khong_dung_cho_nam_nay`; chạy trang và tệp Word với 1.000 hồ sơ và 3.600 tin giả. Chưa chạy lại với AI thật.
+- Phép thử chặn tái phát: `kiem-thu/test_tu_danh_gia.py::test_nguon_lech_thi_de_trong`, `::test_mat_het_minh_chung_thi_tim_bu`, `::test_ke_hoach_nam_truoc_khong_dung_cho_nam_nay`; chạy trang và tệp Word với 1.000 hồ sơ và 3.600 tin giả. Đã chạy lại với AI thật 28/12 (một tiêu chí 12 ý): ba lỗi trên đã hết.
+- Tái phát 28/12/2026: lần chạy thật đó lộ ra ô trống che luôn ngày của một hoạt động khác diễn ra cùng ngày, và một chỗ lệch AI thấy ở hai ý thì hiện hai dòng để điền.
+  Nay `_cau_nguon_khac` để yên câu chỉ dẫn minh chứng khác; `_gop_lech` gộp chỗ lệch cùng giá trị, cùng nguồn. Phép thử thêm: `::test_o_trong_khong_che_viec_khac_cung_ngay`.
 - Bài học chung: không biết chắc thì để trống và nói rõ vì sao, không chọn hộ người dùng.
-- PR: #40
+- PR: #40, #41
 
 ## 10. Tự đánh giá: kế hoạch viết như việc đã làm, mức và câu viết nói hai điều khác nhau (24/12/2026)
 - Triệu chứng: chạy AI thật 3 tiêu chí (42 ý). Hai ý chỉ có bản kế hoạch mà câu đọc như việc đã làm ("Sau mỗi kì giám sát, ... cùng rút kinh nghiệm").

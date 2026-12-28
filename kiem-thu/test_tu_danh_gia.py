@@ -560,3 +560,23 @@ def test_mat_het_minh_chung_thi_tim_bu(kho):
     assert y["muc_do"] != "chua" and dung["doan_id"] in [n["doan_id"] for n in y["can_cu"]] and y["van"] and "8.8.01" not in y["van"]
     dl = t.xem_doc_lai(t.lay(lam), t.ket_qua(lam))
     assert "minh chứng đang dùng ở ý khác" in next(x for x in dl["sua"] if x["y"]["ma"] == b["ma"])["ly_do"]
+
+
+@tc("BM3")
+def test_o_trong_khong_che_viec_khac_cung_ngay(kho):
+    """Lỗi đo được 28/12 với AI thật: hội thao cùng ngày 19/10 cũng bị che, và một chỗ lệch hiện hai dòng ở "Chỗ cần điền"."""
+    t, lam = kho["t"], _lam(kho)
+    ngay = {"mo_ta": "Ngày đi trải nghiệm khối 4, 5", "dung": 1, "nguoi": None,
+            "chon": [{"gia_tri": "20/10/2026", "nguon": "13/KH-ĐĐ Đi trải nghiệm", "mc": ["MC.1.1.01"]}, {"gia_tri": "19/10/2026", "nguon": "Bài đăng", "mc": ["MC.1.1.02"]}]}
+    a, b = _y(kho, lam, "1.1"), _y(kho, lam, "1.2")
+    t._ghi_kq(lam, a["id"], lech=ngay, van="Khối 4 và khối 5 đi trải nghiệm ngày 19/10/2026 (MC.1.1.02).")
+    t._ghi_kq(lam, b["id"], van="Khối 4 đi trải nghiệm ngày 19/10/2026 theo Kế hoạch 13 (MC.1.1.02). Kế hoạch ghi ngày 20/10/2026 (MC.1.1.01). "
+              "Môn kéo co tổ chức ngày 19/10/2026 (MC.1.1.09).",
+              lech={"mo_ta": "Ngày tổ chức", "dung": 0, "nguoi": None, "chon": [{**ngay["chon"][1]}, {**ngay["chon"][0], "mc": []}]})
+    assert _y(kho, lam, "1.2")["hien"] == ("Khối 4 đi trải nghiệm ngày ........ theo Kế hoạch 13 (MC.1.1.02). Kế hoạch ghi ngày ........ (MC.1.1.01). "
+                                           "Môn kéo co tổ chức ngày 19/10/2026 (MC.1.1.09).")
+    cho = [x for x in t.can_dien(t.ket_qua(lam)) if x["loai"] == "lech" and x["y"]["id"] in (a["id"], b["id"])]
+    assert [x["ma"] for x in cho] == ["1.1, 1.2"]
+    t.dien(lam, [(a["id"], "lech", "0", "")], "Cô A")
+    assert "20/10/2026" in _y(kho, lam, "1.1")["hien"] and "Môn kéo co tổ chức ngày 19/10/2026" in _y(kho, lam, "1.2")["hien"]
+    assert "trải nghiệm ngày 20/10/2026" in _y(kho, lam, "1.2")["hien"] and not t.chua_chon(_y(kho, lam, "1.2"))
