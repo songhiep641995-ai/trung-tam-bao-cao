@@ -3,6 +3,17 @@
 Đọc sổ này trước khi sửa lỗi hoặc giao tính năng mới. Mục mới ghi lên đầu.
 Không ghi tên học sinh, số định danh hay dữ liệu thật; chỉ mô tả kiểu dữ liệu và số dòng.
 
+## 12. Kiểm tra tên trước khi nộp báo nhầm Quốc hiệu, tên trường là tên học sinh (28/12/2026)
+- Triệu chứng: gần như tệp nào cũng hiện "Có thể là tên chưa có trong danh sách: TRƯỜNG TIỂU HỌC ĐỐNG, CHỦ NGHĨA VIỆT NAM", người dùng quen tay bấm "Đã xem".
+- Nguyên nhân gốc: `loi.js` bỏ dấu rồi mới so với họ người (TRƯỜNG thành Trương, CHỦ thành Chu, BÁO CÁO thành Cao) và không biết thể thức văn bản.
+  Trang Soát có vá riêng bằng một danh sách nhỏ, trang nộp hồ sơ thì không. Thêm một lỗi cùng chỗ: `che-tep.js` bỏ mất dấu xuống dòng trong đoạn,
+  nên "Nguyễn Văn An" xuống dòng "Lớp 3A" dính thành một chữ và tên có trong danh sách KHÔNG được che.
+- Cách sửa: `the-thuc.js` ghi các phần cố định theo Nghị định 30/2020/NĐ-CP (so cả dấu), chỉ bỏ qua đúng phần đó, chữ đứng cạnh vẫn được dò tên.
+  Che tên có trong bảng mã không đi qua danh sách này. Máy chủ dùng chung danh sách (`the_thuc.py`) cho tin bài và trang Soát; lời nhắc AI có thêm phần giải nghĩa thể thức.
+- Phép thử chặn tái phát: `kiem-thu/test_che_ten_trinh_duyet.py::test_the_thuc_khong_phai_ten` (có các ca tên học sinh nằm sát phần thể thức).
+- Bài học chung: báo nhầm nhiều cũng là lỗi an toàn, vì người dùng sẽ bỏ qua cả cảnh báo đúng. So chữ tiếng Việt phải giữ dấu khi văn bản có dấu.
+- PR: #PRSO
+
 ## 11. Tự đánh giá: hai nguồn lệch nhau thì web tự chọn một; ý báo "Chưa có" dù ý bên cạnh đang có minh chứng (28/12/2026)
 - Triệu chứng: chạy AI thật 3 tiêu chí (42 ý). (a) Kế hoạch và tin bài ghi hai ngày khác nhau cho cùng một chuyến đi, web tạm dùng một ngày và viết vào báo cáo.
   (b) Một ý ghi "Chưa có" trong khi kế hoạch và tin bài của đúng việc đó đang dùng ở ý khác. (c) Một ý của năm nay lấy kế hoạch của năm học trước làm minh chứng.

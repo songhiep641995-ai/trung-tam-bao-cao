@@ -5,7 +5,8 @@
  * - Hai em trùng họ tên: tìm ngày sinh (hoặc lớp) nằm cùng dòng/hàng để biết là em nào.
  *   Không phân biệt được thì vẫn che, ghi "HS-????" và báo "cần xem lại".
  * - Ngày sinh của em có tên trong tệp cũng bị che thành "**／**／****".
- * - Cụm 2–4 chữ viết hoa bắt đầu bằng họ phổ biến mà không có trong danh sách: báo "cần xem lại".
+ * - Cụm 2–4 chữ viết hoa bắt đầu bằng họ phổ biến mà không có trong danh sách: báo "cần xem lại",
+ *   trừ các phần thể thức văn bản như Quốc hiệu, tên cơ quan, chức vụ người ký (the-thuc.js).
  * Không gửi gì lên mạng: mọi việc chạy trên máy đang mở trang.
  */
 (function (goc) {
@@ -135,27 +136,39 @@
 
     /** Cụm giống tên người (bắt đầu bằng họ phổ biến) nhưng không có trong danh sách. */
     nghiTen(chu) {
-      const ra = [], nhom = [];
+      const ra = [], TT = goc.CheTen.TheThuc, cacDong = String(chu || "").split("\n"), nguoiKy = TT.dongNguoiKy(cacDong);
+      cacDong.forEach((d, i) => { if (!nguoiKy.has(i)) this._nghiDong(d, TT, ra); });
+      return ra;
+    }
+
+    _nghiDong(chu, TT, ra) {
+      const laHo = w => HO_PHO_BIEN.has(chuan(w)) && !TT.laTuThuong(w);
+      const nhom = [];
+      let truoc = [];                 // các chữ đứng ngay trước nhóm (kể cả chữ thường), để nhận "phường …", "Trường Tiểu học …"
       const dong = () => {
         // "Em Phạm Gia Hân": bỏ các chữ viết hoa đứng trước họ (Em, Học sinh…)
-        const dau = nhom.findIndex(w => HO_PHO_BIEN.has(chuan(w)));
-        const ten = dau < 0 ? [] : nhom.slice(dau, dau + 4);
-        if (ten.length >= 2) {
+        for (let i = 0; i < nhom.length;) {
+          const boDi = TT.doDaiCum(nhom, i) || (laHo(nhom[i]) ? TT.tenCoQuan(truoc.concat(nhom.slice(0, i)), nhom, i, laHo) : 1);
+          if (boDi) { i += boDi; continue; }
+          const ten = nhom.slice(i, i + 4);
+          i += 4;
+          if (ten.length < 2) continue;
           const cum = ten.join(" "), c = chuan(cum);
           if (!this.boQua.has(c) && !this.theoTen.has(c) && !ra.includes(cum)) ra.push(cum);
         }
+        truoc = truoc.concat(nhom);
         nhom.length = 0;
       };
       let cuoi = null;
-      for (const m of String(chu || "").matchAll(/[\p{L}\p{N}]+/gu)) {
+      for (const m of chu.matchAll(/[\p{L}\p{N}]+/gu)) {
         const w = m[0];
         const lien = cuoi !== null && chu.slice(cuoi, m.index).replace(/ /g, "") === "";
-        if (w.length > 1 && w[0] !== w[0].toLowerCase()) { if (!lien) dong(); nhom.push(w); }
-        else dong();
+        if (!lien) { dong(); truoc = []; }
+        if (w.length > 1 && w[0] !== w[0].toLowerCase()) nhom.push(w);
+        else { dong(); truoc.push(w); }
         cuoi = m.index + w.length;
       }
       dong();
-      return ra;
     }
   }
 
