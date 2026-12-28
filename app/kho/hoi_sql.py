@@ -60,6 +60,9 @@ Quy tắc SQL:
 - So sánh tháng/năm sinh giáo viên: ngay_sinh dạng 'YYYY-MM' (chương trình tự hiển thị thành MM/YYYY).
 - Chỉ lấy cột cần cho câu trả lời (vd hỏi tên thì chỉ ho_ten, không lặp lại cột đã lọc như mon_day).
 - Câu hỏi có nhiều ý (vd "bao nhiêu em nữ, GVCN là ai") -> một SELECT với các truy vấn con, đặt tên cột rõ (AS so_nu, AS gvcn).
+- Người hỏi dùng tên gọi chung thì lấy MỌI giá trị thuộc nhóm đó (vd "đại học" gồm 'Đại học' và 'Đại học sư phạm').
+- "Viên chức" và "hợp đồng" là hai nhóm khác nhau: người có hop_dong bắt đầu bằng 'Viên chức' KHÔNG phải "giáo viên hợp đồng".
+- Nhóm được hỏi không có trong danh sách giá trị thì vẫn đếm (ra 0) và nói rõ trong "ghi_chu" dữ liệu hiện chỉ có nhóm nào.
 - Không dùng LIMIT nhỏ hơn 200.
 {ngu_canh}
 DỮ LIỆU TRƯỜNG, năm học {nam_hoc} (cột [các giá trị có thật]):
@@ -73,6 +76,8 @@ Trả về đúng MỘT JSON, chọn một trong bốn dạng:
 1) Trả lời được: {{"sql": "<SELECT>", "mau": "<câu trả lời tiếng Việt, ngắn, tự nhiên>", "ghi_chu": "<tùy chọn: điều người hỏi nên biết, vd cách bạn hiểu câu hỏi>"}}
    Trong "mau" dùng chỗ trống để chương trình điền: {{so}} = số dòng kết quả (hoặc giá trị COUNT nếu SQL chỉ trả 1 ô),
    {{ds}} = các dòng kết quả nối lại, {{ten_cot}} = giá trị cột đó ở dòng đầu (vd {{so_nu}}, {{gvcn}}). KHÔNG tự viết con số.
+   Kết quả có thể nhiều dòng (kể cả "nhiều nhất") thì "mau" KHÔNG dùng {{ten_cot}}, chỉ dùng {{so}} hoặc {{ds}}. Kết quả chắc chắn một dòng thì phải dùng {{ten_cot}} cho mọi cột.
+   "ghi_chu" chỉ viết khi người hỏi có thể hiểu lầm con số; một câu ngắn, lời thường, KHÔNG nêu tên bảng, tên cột, SQL. Không có gì đáng nói thì bỏ trống.
    Nếu hỏi MỘT con số hay một việc cụ thể trong Sổ sự kiện thì thêm "tim": ["<cụm từ>", ...] (2–4 cụm ngắn, gồm từ đồng nghĩa) để chương trình đọc thẳng hồ sơ khi bảng không có.
 2) Câu trả lời nằm trong chữ của tin bài hoặc hồ sơ (việc diễn ra ngày nào, ở đâu, ai tham gia, có nội dung gì, kết quả ra sao): {{"doc": {{"tim": ["<cụm từ>", ...], "can": "<điều cần tìm>", "nam_hoc": "<năm học được hỏi>"}}}}
    "tim": 2–4 cụm ngắn đúng tên hoạt động, gồm tên gọi khác (vd "hội thao", "ngày hội thể thao").
@@ -199,7 +204,8 @@ def chay_sql(sql: str, gioi_han: int = 200, so: "so_tra.So | None" = None) -> tu
 
 
 def _khoa(cau: str, nam_hoc: str) -> str:
-    return nam_hoc + "|" + re.sub(r"[^a-z0-9/ ]", "", bo_dau(cau).lower()).strip()
+    """"v2|": cách viết câu trả lời đổi 28/12, không dùng lại câu lưu theo cách cũ."""
+    return "v2|" + nam_hoc + "|" + re.sub(r"[^a-z0-9/ ]", "", bo_dau(cau).lower()).strip()
 
 
 def _lay_luu(khoa: str):
@@ -232,6 +238,24 @@ def _dien(mau: str, cot: list[str], hang: list[tuple], so) -> str:
             return "" if dau[k] is None else str(dau[k])
         return m.group(0)
     return re.sub(r"\{(\w+)\}", thay, mau)
+
+
+def _loi_thuong(chu: str) -> str:
+    """Bỏ phần nhắc tên bảng, tên cột (dl_lop, ban_tru = 'Có'): người dùng không cần và không hiểu."""
+    chu = re.sub(r"\s*\([^()]*\b[a-z]+[0-9]?_[a-z_]+\b[^()]*\)", "", chu or "")
+    return " ".join(x for x in re.split(r"(?<=[.!?])\s+", chu) if not re.search(r"\b[a-z]+_[a-z_]+\b|\bgvcn\b|\bnn[12]\b", x)).strip()
+
+
+def _cau_dan(mau: str, cot: list[str], hang: list[tuple], trong: bool, mot_o: bool, dung_so: bool) -> str:
+    """Sửa mẫu câu AI viết cho khớp số dòng thật (AI viết mẫu khi chưa thấy kết quả)."""
+    dien = set(re.findall(r"\{(\w+)\}", mau))
+    if trong:           # "Có 0 kế hoạch, gồm:" -> "Có 0 kế hoạch."
+        return re.sub(r"[,;]?\s*(?:\b(danh sách\s+)?\b(bao gồm|gồm có|gồm|như sau|như bên dưới|bên dưới|dưới đây|là))?\s*[:.]?\s*$", ".", mau, count=1, flags=re.I)
+    if len(hang) > 1 and dien & set(cot):       # mẫu viết cho một dòng mà có nhiều dòng bằng nhau
+        return "Có {so} kết quả: {ds}." if len(hang) <= 10 and not dung_so else "Có {so} kết quả:"
+    if len(hang) == 1 and not mot_o and not dien - {"so"} and not dung_so:       # quên chỗ điền: câu trả lời bị cụt
+        return re.sub(r"[\s:.]+$", "", mau) + ": {ds}."
+    return mau
 
 
 TOI_DA_DONG = 3000          # đủ để đếm đúng cả danh sách tin bài; màn hình chỉ hiện phần đầu
@@ -305,7 +329,7 @@ def tra_loi(cau: str, nam_hoc: str, truoc: str = "", truoc_sql: str = "", dung_a
             cum = j["doc"].get("tim")
             return doc_van_ban(cum if isinstance(cum, list) else [cum or cau], j["doc"].get("can"), j["doc"].get("nam_hoc"))
         if not j.get("sql"):
-            ly_do = str(j.get("khong_co") or j.get("ly_do") or "Dữ liệu trường và Sổ sự kiện chưa có thông tin này.")[:300]
+            ly_do = _loi_thuong(str(j.get("khong_co") or j.get("ly_do") or ""))[:300] or "Dữ liệu trường và Sổ sự kiện chưa có thông tin này."
             _ghi(cau, truoc, "ve_kho" if j.get("ve_kho") else "khong_co", ly_do, "", tt)
             return {"trang_thai": "ve_kho" if j.get("ve_kho") else "khong_co", "nam_hoc": nam_hoc,
                     "cau_tra_loi": ly_do, "mo_hinh": mo_hinh}
@@ -318,6 +342,7 @@ def tra_loi(cau: str, nam_hoc: str, truoc: str = "", truoc_sql: str = "", dung_a
     except (ValueError, sqlite3.Error) as e:
         _ghi(cau, truoc, "loi_sql", str(e), sql, tt)
         return {"trang_thai": "loi_sql", "nam_hoc": nam_hoc, "ly_do": str(e)[:200], "sql": sql}
+    mau_goc, ghi_chu = mau, _loi_thuong(ghi_chu)
     trong = all(v is None for h in hang for v in h)         # không có dòng nào, hoặc MAX()/MIN() của tập rỗng
     dung_so = [b for b in so_tra.COT if re.search(rf"\b{b}\b", sql, re.I)]
     if trong and dung_so and tim:
@@ -332,9 +357,12 @@ def tra_loi(cau: str, nam_hoc: str, truoc: str = "", truoc_sql: str = "", dung_a
     if trong and set(re.findall(r"\{(\w+)\}", mau)) - {"so"}:
         cau_tl, hang = "Em không thấy dữ liệu nào khớp câu hỏi này.", []
     else:
+        mau = _cau_dan(mau, cot, hang, trong, mot_o, bool(dung_so))
         cau_tl = _dien(mau, cot, hang, nhieu)
     bang, nguon_ds = None, []
-    if (len(hang) > 1 and not (len(cot) == 1 and "{ds}" in mau)) or (hang and len(cot) > 2 and not dung_so):
+    da_ke = "{ds}" in mau and (len(cot) == 1 or (len(hang) <= 10 and not dung_so))      # đã kể hết trong câu thì không lặp ở bảng
+    quen = hang and not trong and not mot_o and dung_so and not set(re.findall(r"\{(\w+)\}", mau)) - {"so"}
+    if (len(hang) > 1 and not da_ke) or (hang and len(cot) > 2 and not dung_so and not da_ke) or quen:
         bang = {"tieu_de": cot, "hang": [[("" if v is None else str(v)) for v in h] for h in hang[:200]], "tong": len(hang)}
     if dung_so:
         co_link = {str(v): so.link[v] for h in tho[:200] for v in h if isinstance(v, str) and so.link.get(v)}
@@ -343,9 +371,9 @@ def tra_loi(cau: str, nam_hoc: str, truoc: str = "", truoc_sql: str = "", dung_a
         elif len(hang) == 1:
             nguon_ds = [{"ten": t, "url": u, "trich": "", "mo": ""} for u, t in
                         {u: t for t, u in sorted(co_link.items(), key=lambda x: len(x[0]))}.items()][:3]
-        ghi_chu = " ".join(x for x in (so.chu_y_lech(tho), ghi_chu) if x)
+        ghi_chu = " ".join(x for x in (so.chu_y_lech(tho), so.chu_y_anh(sql, nam_hoc), ghi_chu) if x)
     if not luu and not trong:
-        _luu(khoa, cau, nam_hoc, sql, mau, {"ghi_chu": str(j.get("ghi_chu") or "")[:300], "tim": tim}, mo_hinh)
+        _luu(khoa, cau, nam_hoc, sql, mau_goc, {"ghi_chu": str(j.get("ghi_chu") or "")[:300], "tim": tim}, mo_hinh)
     _ghi(cau, truoc, "xong", cau_tl, sql, tt)
     lan = dlt.tong_quan(nam_hoc)
     nguon = ", ".join(f"danh sách {dlt.TEN_BANG[b].lower()}" for b in dlt.BANG if f"dl_{b}" in sql and lan.get(b))
@@ -411,6 +439,8 @@ def chay_bo_thu() -> list[dict]:
             t0 = time.perf_counter()
             kq = tra_loi(cau, nam_hoc, truoc, truoc_sql)
             tl = kq.get("cau_tra_loi") or kq.get("ly_do") or kq.get("loi") or kq["trang_thai"]
+            if kq["trang_thai"] == "ve_kho":
+                tl = "(Câu về hồ sơ: Bé Mây chuyển sang tìm trong kho.)"
             if kq.get("bang_kq"):
                 tl += " | " + "; ".join(", ".join(h) for h in kq["bang_kq"]["hang"][:40])
             if kq.get("ghi_chu"):

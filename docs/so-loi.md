@@ -3,6 +3,16 @@
 Đọc sổ này trước khi sửa lỗi hoặc giao tính năng mới. Mục mới ghi lên đầu.
 Không ghi tên học sinh, số định danh hay dữ liệu thật; chỉ mô tả kiểu dữ liệu và số dòng.
 
+## 13. Bé Mây trả lời cụt, lộ tên cột và số thứ tự đoạn (28/12/2026)
+- Triệu chứng: chạy thử 27 câu với Haiku thật: "Giáo viên nhiều tuổi nhất có 1 người, như sau:" rồi hết; "Có 0 kế hoạch..., gồm:";
+  ghi chú nhắc `dl_lop`, `ban_tru`; câu kinh phí nhắc "đoạn [3] đến [8]"; "giáo viên hợp đồng trình độ đại học" ra 0 nhưng giải thích sai.
+- Nguyên nhân gốc: `app/kho/hoi_sql.py`: AI viết mẫu câu khi chưa biết kết quả có mấy dòng; chương trình điền nguyên mẫu, không kiểm
+  mẫu có khớp số dòng thật. `so_tra.doc` đưa đoạn có đánh số cho AI mà không chặn số đó trong câu trả lời.
+- Cách sửa: `_cau_dan` chỉnh mẫu theo số dòng (0, 1, nhiều); `_loi_thuong` bỏ câu nhắc tên cột; `SO_DOAN` chặn số thứ tự đoạn;
+  hỏi "chưa có ảnh" thì nói thêm số kế hoạch chờ xác nhận và chưa rõ năm học; thêm quy tắc chung về tên nhóm trong lời nhắc.
+- Phép thử chặn tái phát: 3 bài cuối `kiem-thu/test_hoi_so_su_kien.py`.
+- Bài học chung: AI giả luôn trả mẫu câu đẹp nên không lộ lỗi; chức năng AI phải thử bằng AI thật rồi mới coi là xong.
+
 ## 12. Kiểm tra tên trước khi nộp báo nhầm Quốc hiệu, tên trường là tên học sinh (28/12/2026)
 - Triệu chứng: gần như tệp nào cũng hiện "Có thể là tên chưa có trong danh sách: TRƯỜNG TIỂU HỌC ĐỐNG, CHỦ NGHĨA VIỆT NAM", người dùng quen tay bấm "Đã xem".
 - Nguyên nhân gốc: `loi.js` bỏ dấu rồi mới so với họ người (TRƯỜNG thành Trương, CHỦ thành Chu, BÁO CÁO thành Cao) và không biết thể thức văn bản.
