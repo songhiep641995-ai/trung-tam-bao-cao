@@ -161,6 +161,19 @@ class So:
                 ra.append(f"{nhom[0][0]}: " + "; ".join(f"“{hs}” ghi {gt}" for _, gt, hs in dict.fromkeys(nhom)))
         return ("Các hồ sơ ghi khác nhau, chưa ai chọn số đúng. " + ". ".join(ra[:5]) + ".") if ra else ""
 
+    def chu_y_anh(self, sql: str, nam_hoc: str) -> str:
+        """Hỏi kế hoạch "chưa có ảnh" mà còn kế hoạch chờ xác nhận hoặc chưa rõ năm học: nói thêm, kẻo "0" bị hiểu là đủ ảnh."""
+        if TT_ANH["chua"] not in sql or TT_ANH["cho"] in sql:
+            return ""
+        mot_nam = nam_hoc in sql
+        kh = [r for r in self.dong["ssk_ke_hoach"] if not mot_nam or not r[4] or r[4] == nam_hoc]
+        cho = sum(r[5] == TT_ANH["cho"] and bool(r[4] or not mot_nam) for r in kh)
+        khong_nam = sum(not r[4] and r[5] != TT_ANH["co"] for r in kh) if mot_nam else 0
+        ra = [f"Còn {cho} kế hoạch chờ xác nhận ảnh, chưa tính ở đây."] if cho else []
+        if khong_nam:
+            ra.append(f"Có {khong_nam} kế hoạch chưa rõ năm học cũng chưa có ảnh được xác nhận.")
+        return " ".join(ra)
+
     # ---------- đọc đoạn văn ----------
 
     def tim_doan(self, cum: list[str], nam_hoc: str) -> list[dict]:
@@ -218,10 +231,14 @@ Quy tắc:
 - Ngày đăng tin và ngày ký kế hoạch KHÔNG phải ngày tổ chức. Tin không ghi ngày tổ chức thì nói là tin không ghi, và nêu ngày đăng tin.
 - Có nhiều đợt, nhiều năm khác nhau cùng khớp câu hỏi thì nêu từng đợt kèm năm học.
 - Hai nguồn nói khác nhau về cùng một điều: nêu cả hai trong "lech", nguồn nào ghi gì, không chọn hộ.
+- Người đọc KHÔNG thấy số thứ tự đoạn: trong "tra_loi", "lech", "khong_co" gọi nguồn bằng tên tin bài, tên hồ sơ, không viết "đoạn [3]".
 - "trich": chép NGUYÊN VĂN 1 câu (hoặc phần câu) trong đoạn làm căn cứ cho câu trả lời.
 Chỉ trả về MỘT JSON:
 {{"tra_loi": "<câu trả lời>", "can_cu": [{{"d": <số thứ tự đoạn>, "trich": "<nguyên văn>"}}], "lech": "<hai nguồn khác nhau thế nào, hoặc để trống>"}}
-Không đoạn nào trả lời được: {{"khong_co": "<nói ngắn: các đoạn có gì, thiếu gì>"}}"""
+Không đoạn nào trả lời được: {{"khong_co": "<một, hai câu ngắn: tài liệu có gì, thiếu gì>"}}"""
+
+
+SO_DOAN = re.compile(r"\[\d+\]|\bđoạn (số )?\d", re.I)
 
 
 def _nfc(s) -> str:
@@ -253,7 +270,7 @@ def doc(so: So, cau: str, can: str, cum: list[str], nam_hoc: str, truoc: str = "
         cau=cau.replace('"', "'"), can=can or cau, truoc=f'\n(Câu hỏi ngay trước: "{truoc}")' if truoc else "",
         doan="\n\n".join(f"{dau(i, d)}\n{d['chu']}" for i, d in enumerate(ds, 1))), toi_da=4000)
     j = ai.lay_json(van_ban)
-    nguon, cho_phep = [], set()
+    nguon, cho_phep, trong_doan = [], set(), set()
     for x in j.get("can_cu") or []:
         try:
             d = ds[int(x.get("d")) - 1] if int(x.get("d")) > 0 else None
@@ -264,16 +281,19 @@ def doc(so: So, cau: str, can: str, cum: list[str], nam_hoc: str, truoc: str = "
             nguon.append({"ten": d["ten"], "url": d["url"], "trich": trich[:400],
                           "mo": " · ".join(y for y in (nhan[d["loai"]].capitalize(), dang(d),
                                                        f"trang {d['trang']}" if d.get("trang") else "") if y)})
+            trong_doan |= _so(d["chu"])
             cho_phep |= _so(trich) | _so(d["ten"]) | _so(d["ngay"]) | _so(d["nam_hoc"])
     tl, lech = str(j.get("tra_loi") or "").strip()[:900], str(j.get("lech") or "").strip()[:500]
     if not tl or not nguon:
-        ly_do = str(j.get("khong_co") or "").strip()[:300]
+        ly_do = cat_gon(str(j.get("khong_co") or "").strip(), 400)
+        if SO_DOAN.search(ly_do):           # nhắc số thứ tự đoạn: người đọc không hiểu, bỏ
+            ly_do = "Em đã đọc các tin bài, hồ sơ gần nhất (bên dưới) nhưng không thấy thông tin này."
         gan = [{"ten": d["ten"], "url": d["url"], "trich": "", "mo": nhan[d["loai"]].capitalize()} for d in ds]
         gan = list({g["url"]: g for g in gan}.values())[:3]
         return {"trang_thai": "khong_co", "cau_tra_loi": ly_do or "Em đã đọc các tin bài, hồ sơ gần nhất nhưng chưa thấy câu trả lời.",
                 "nguon_ds": gan}, tt
-    if not _so(tl) <= cho_phep:             # con số không có trong câu gốc: không dùng lời AI, đưa thẳng câu gốc
+    if SO_DOAN.search(tl) or not _so(tl) <= cho_phep:             # con số không có trong câu gốc: không dùng lời AI, đưa thẳng câu gốc
         tl = "Em tìm thấy các đoạn sau, thầy cô xem trực tiếp câu gốc giúp em."
-    if not _so(lech) <= cho_phep:
+    if SO_DOAN.search(lech) or not _so(lech) <= cho_phep | trong_doan:
         lech = "Các nguồn ghi khác nhau, thầy cô xem câu gốc bên dưới."
     return {"trang_thai": "xong", "cau_tra_loi": tl, "ghi_chu": lech, "nguon_ds": nguon[:6]}, tt

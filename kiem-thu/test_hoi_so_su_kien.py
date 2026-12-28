@@ -173,3 +173,46 @@ def test_nhanh_voi_kho_lon(hoi):
     assert kq["cau_tra_loi"] == "3600 tin" and giay < 3, giay
     assert len(hoi.nhac[0]) < 25000
     print(giay, len(hoi.nhac[0]))
+
+
+def test_cau_tra_loi_khong_bi_cut(hoi):
+    """Lỗi thấy khi chạy Haiku thật 28/12: AI viết mẫu câu khi chưa biết kết quả có mấy dòng."""
+    from app.kho import hoi_sql
+    with hoi.csdl.ket_noi() as c:
+        c.executemany("INSERT INTO dl_giao_vien (nam_hoc, ho_ten, vi_tri, ngay_sinh, stt) VALUES (?,?,?,?,?)",
+                      [(N, "Người A", "Giáo viên", "1965-09", 1), (N, "Người B", "Giáo viên", "1980-01", 2),
+                       (N, "Người C", "Nhân viên", "1980-01", 3)])
+    s = "SELECT ho_ten, ngay_sinh FROM dl_giao_vien WHERE "
+    kq = hoi("ai lớn tuổi nhất", {"sql": s + "ngay_sinh = '1965-09'", "mau": "Giáo viên nhiều tuổi nhất có {so} người, như sau:"})
+    assert kq["cau_tra_loi"] == "Giáo viên nhiều tuổi nhất có 1 người, như sau: Người A, 09/1965."
+    assert hoi("ai lớn tuổi nhất")["cau_tra_loi"] == kq["cau_tra_loi"]          # câu đã lưu cũng đủ
+    kq = hoi("ai sinh 1980", {"sql": s + "ngay_sinh = '1980-01'", "mau": "Đó là {ho_ten}. Nếu nhiều người thì: {ds}",
+                             "ghi_chu": "Lấy từ bảng dl_giao_vien. Tính cả nhân viên."})
+    assert kq["cau_tra_loi"] == "Có 2 kết quả: Người B, 01/1980; Người C, 01/1980." and not kq["bang_kq"]
+    assert kq["ghi_chu"] == "Tính cả nhân viên."
+    kq = hoi("ai sinh 1950", {"sql": s + "ngay_sinh = '1950-01'", "mau": "Có {so} người, gồm:"})
+    assert kq["cau_tra_loi"] == "Có 0 người."
+    assert hoi_sql._loi_thuong("Chưa có nơi ở (cột phuong_xa trống), chỉ có mã.") == "Chưa có nơi ở, chỉ có mã."
+
+
+def test_khong_con_ke_hoach_thieu_anh_thi_noi_ro_so_cho_xac_nhan(hoi):
+    a = them_ke_hoach(hoi.csdl, "Kế hoạch A", "2026-10-01", "501/KH-ĐĐ")
+    b = them_ke_hoach(hoi.csdl, "Kế hoạch B", "2026-10-01", "502/KH-ĐĐ")
+    dat(hoi.csdl, b, nam_hoc=None)
+    them_tin(hoi.csdl, 1, "Tin A", "2026-10-20 08:00")
+    with hoi.csdl.ket_noi() as c:
+        c.execute("DELETE FROM ghep_anh")
+        c.execute("INSERT INTO ghep_anh (tin_id, trang_thai, ung_vien) VALUES (1, 'cho', ?)", (json.dumps([{"id": a}]),))
+    kq = hoi("mấy kế hoạch chưa có ảnh", {"sql": "SELECT COUNT(*) FROM ssk_ke_hoach WHERE tinh_trang_anh = 'chưa có ảnh' AND nam_hoc = '2026-2027'",
+                                         "mau": "Có {so} kế hoạch."})
+    assert kq["cau_tra_loi"] == "Có 0 kế hoạch."
+    assert "Còn 1 kế hoạch chờ xác nhận" in kq["ghi_chu"] and "Có 1 kế hoạch chưa rõ năm học" in kq["ghi_chu"]
+
+
+def test_doc_khong_lo_so_thu_tu_doan(hoi):
+    _hoi_thao(hoi.csdl)
+    kq = hoi("kinh phí hội thao", DOC, {"khong_co": "Đoạn [1] không ghi số tiền."})
+    assert "[1]" not in kq["cau_tra_loi"] and kq["nguon_ds"]
+    kq = hoi("hội thao mấy lớp", DOC, {"tra_loi": "28 lớp.", "can_cu": [{"d": 1, "trich": "28 lớp tham gia Hội thao"}],
+                                      "lech": "Tin đăng ghi ngày 14/11/2026."})
+    assert kq["ghi_chu"] == "Tin đăng ghi ngày 14/11/2026."
