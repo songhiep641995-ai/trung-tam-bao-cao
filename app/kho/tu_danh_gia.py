@@ -305,8 +305,8 @@ def _loi_de_hieu(e: Exception) -> str:
 
 def uoc_tinh(so_y: int) -> float:
     """USD ước tính cho tìm minh chứng + viết + đọc lại một tiêu chí so_y ý (Haiku).
-    Đo thật 24/12: 9 ý 0,0449; 12 ý 0,0588; 21 ý 0,0900; 28 ý 0,1144 USD. Cộng thêm phần dò lại theo tên tin bài (ước tính)."""
-    return (0.013 + so_y * 0.0045) * doc_hieu.GIA_RA / 0.5
+    Đo thật 28/12: 9 ý 0,0558; 12 ý 0,0818; 21 ý 0,1505 USD. Cộng thêm phần tìm bù minh chứng từ ý khác (ước tính)."""
+    return (0.003 + so_y * 0.0073) * doc_hieu.GIA_RA / 0.5
 
 
 def uoc_doc_lai(so_y: int) -> float:
@@ -447,7 +447,112 @@ def ket_qua(lam_id: int) -> list[dict]:
                    "lech": _json(k.get("lech"), None), "van": k.get("van") or "", "canh_bao": k.get("canh_bao") or "",
                    "can_viet": k.get("can_viet", 1), "sua_tay": k.get("sua_tay") or 0, "muc_tay": k.get("muc_tay") or 0, "nguoi": k.get("nguoi"),
                    "tu_khoa": _json(k.get("tu_khoa"), []), "de_nghi": _json(k.get("de_nghi"), None)})
+        for x in filter(None, (ra[-1], ra[-1]["de_nghi"])):
+            x["hien"] = hien(x)
     return ra
+
+
+# ---------- chỗ chưa chắc thì để trống ----------
+
+O_TRONG = "........"
+# số đứng sau các chữ này là tên gọi (khối 4, lớp 5), không phải con số đang lệch
+RE_TEN_GOI = re.compile(r"(?:khối|lớp|mức|tháng|năm|ngày|điều|khoản|quý|kỳ|kì|tuần|tổ|thứ|bậc)\s+(?:\d+\w*(?:\s*[,-]\s*|\s+và\s+))*$", re.I)
+
+
+def _loi_so(gia_tri: str) -> str:
+    """Phần số của một giá trị: "ngày 19/10/2026" thành "19/10/2026", "05 giáo viên" thành "05"."""
+    m = re.search(r"\d(?:.*\d)?", gia_tri)
+    return m[0] if m else gia_tri
+
+
+def _mau_gia_tri(gia_tri: str) -> tuple[re.Pattern, bool]:
+    """Mẫu tìm giá trị trong câu, kể cả khi viết khác đi (04 và 4; 19/10/2026 và 19 tháng 10 năm 2026). Trả (mẫu, có phải ngày hay không)."""
+    m = re.search(r"(\d{1,2})\s*/\s*(\d{1,2})(?:\s*/\s*(\d{4}))?(?![\d/])", gia_tri) or \
+        re.search(r"(\d{1,2})\s+tháng\s+(\d{1,2})(?:\s+năm\s+(\d{4}))?", gia_tri)
+    if m and 1 <= int(m[1]) <= 31 and 1 <= int(m[2]) <= 12:
+        d, t, n = int(m[1]), int(m[2]), m[3] or r"\d{4}"
+        return re.compile(rf"(?<![\d/])0?{d}\s*/\s*0?{t}(?:\s*/\s*{n}(?!\d)|(?![\d/]))|(?<!\d)0?{d}\s+tháng\s+0?{t}(?!\d)(?:\s+năm\s+{n})?", re.I), True
+    phan = [r"0*" + re.escape(re.sub(r"^0+(?=\d)", "", x)) if x[:1].isdigit() else r"\s+".join(map(re.escape, re.split(r"\s+", x)))
+            for x in re.split(r"(\d+(?:[.,]\d+)*)", _loi_so(gia_tri)) if x]
+    return re.compile(rf"(?<![\w.,/]){''.join(phan)}(?!\w|[.,]\d|/[A-ZĐ])", re.I), False
+
+
+def _che(van: str, lech: dict, can_cu: list[dict]) -> str:
+    """Thay giá trị đang lệch trong câu bằng ô trống. Số trùng nhau mà nghĩa khác (khối 4, 05 phòng) thì để yên."""
+    if O_TRONG in van:
+        return van
+    chon, co = lech["chon"], False
+    for k in [lech["dung"], *(i for i in range(len(chon)) if i != lech["dung"])]:
+        gt = chon[k]["gia_tri"]
+        mau, la_ngay = _mau_gia_tri(gt)
+        if co and not la_ngay:
+            break
+        nghia = {w for w in re.findall(r"\w+", bo_dau(lech["mo_ta"])) if not w.isdigit()}
+        for n in can_cu:
+            if set(n["mc"]) & set(chon[k]["mc"]):
+                nghia |= {w for s in _cac_so(gt) for w in _quanh_so(n.get("trich") or n["chu"], s)}
+        cho = []
+        for m in mau.finditer(van):
+            if not la_ngay and RE_TEN_GOI.search(van[:m.start()]):
+                continue
+            gan = re.findall(r"\w+", bo_dau(van[:m.start()]))[-5:] + re.findall(r"\w+", bo_dau(van[m.end():]))[:5]
+            cho.append((m.span(), len(nghia & set(gan))))
+        cao = max((d for _, d in cho), default=0)
+        if not la_ngay:
+            cho = [x for x in cho if x[1] and x[1] >= 0.6 * cao]
+        for (a, b), _ in reversed(cho):
+            van, co = van[:a] + O_TRONG + van[b:], True
+    return van
+
+
+def chua_chon(y: dict) -> bool:
+    return bool(y.get("lech")) and not y["lech"].get("nguoi")
+
+
+def hien(y: dict) -> str:
+    """Câu để người đọc thấy. Nguồn lệch nhau mà chưa ai chọn thì chỗ đó là ô trống; câu người đã sửa thì giữ đúng như họ viết."""
+    van = y.get("van") or ""
+    return _che(van, y["lech"], y["can_cu"]) if van and chua_chon(y) and not y.get("sua_tay") else van
+
+
+def ly_do_lech(y: dict) -> str:
+    """ "413/KH-ĐĐ ghi 20/10/2026, tin bài «...» ghi 19/10/2026" """
+    ra = []
+    for x in y["lech"]["chon"]:
+        ten = gon(x["nguon"])
+        so_hieu = re.match(r"\d+/[\wĐ-]+", ten)
+        ten = so_hieu[0] if so_hieu else f"«{ten[:60].rstrip()}{'…' if len(ten) > 60 else ''}»"
+        loai = next((n["loai"] for n in y["can_cu"] if set(n["mc"]) & set(x["mc"])), "")
+        ra.append(f"{'Dữ liệu trường' if loai == 'dl' else f'tin bài {ten}' if loai == 'tin' else ten} ghi {x['gia_tri']}")
+    return ", ".join(ra)
+
+
+def can_dien(ds: list[dict]) -> list[dict]:
+    """Mọi chỗ còn trống của báo cáo: nguồn lệch nhau trước, rồi tới phần thiếu của từng ý."""
+    cho = {y["id"]: y for y in ds if chua_chon(y)}
+    ra = [{"loai": "lech", "y": y, "ma": ", ".join([y["ma"], *(b["ma"] for b in cho.values() if b["lech"].get("lay_tu") == i)]),
+           "can": y["lech"]["mo_ta"], "vi_sao": f"Nguồn lệch nhau: {ly_do_lech(y)}"} for i, y in cho.items() if y["lech"].get("lay_tu") not in cho]
+    return ra + [{"loai": "thieu", "y": y, "ma": y["ma"], "can": y["thieu"], "vi_sao": "Mới có kế hoạch, chưa có kết quả" if y["muc_do"] == "ke_hoach"
+                  else "Kho chưa có hồ sơ" if y["muc_do"] == "chua" else "Mới có minh chứng một phần"} for y in ds if y["muc_do"] != "co" and y["thieu"]]
+
+
+def dien(lam_id: int, tra_loi: list[tuple[int, str, str, str]], nguoi: str) -> str:
+    """Người dùng điền một lượt. tra_loi: [(y_id, "lech" | "thieu", số thứ tự nguồn đã chọn, chữ tự ghi)]. Dòng để trống thì bỏ qua."""
+    so = 0
+    for y_id, loai, chon, chu in sorted(tra_loi, key=lambda x: x[1]):        # chỗ lệch trước, để phần thêm sau nối vào câu đã điền
+        chu = gon(chu)
+        if loai == "lech" and (chu or chon.isdigit()):
+            chon_lech(lam_id, y_id, -1 if chu else int(chon), nguoi, chu)
+        elif loai == "thieu" and chu:
+            y = _y(lam_id, y_id)
+            van = f"{y['hien']} {chu[:1].upper()}{chu[1:]}".strip()[:3000]
+            _ghi_kq(lam_id, y_id, van=van + ("" if van[-1] in ".!?" else "."), thieu="", sua_tay=1, nguoi=nguoi)
+        else:
+            continue
+        so += 1
+    if not so:
+        raise ValueError("Chưa điền ô nào.")
+    return f"Đã điền {so} chỗ vào báo cáo."
 
 
 def dem(ds: list[dict]) -> dict:
@@ -623,6 +728,12 @@ def _la_du_dinh(n: dict) -> bool:
     return n["loai"] == "kho" and n.get("loai_vb") in LOAI_DU_DINH or n["loai"] == "tin" and bo_dau(n["ten"]).strip().startswith("ke hoach")
 
 
+def _ke_hoach_nam_cu(n: dict, y: dict, nam_hoc: str) -> bool:
+    """Kế hoạch của năm học khác không cho biết năm nay làm gì, trừ khi thông tư đòi so với năm trước hoặc duy trì qua các năm."""
+    return n["loai"] == "kho" and n.get("loai_vb") in LOAI_DU_DINH and n.get("nam_hoc") not in ("", None, nam_hoc) and not re.search(
+        r"\b(so voi|nam (hoc )?truoc|cac nam|nhieu nam|hai nam|\d+ nam|lien tuc|duy tri)\b", bo_dau(f"{y['ten']} {y['trich']}"))
+
+
 def _doi_ke_hoach(y: dict) -> bool:
     """Lời thông tư có nhắc chính việc lập kế hoạch thì bản kế hoạch mới có thể chứng minh được ý đó."""
     return bool(re.search(r"\b(ke hoach|phuong an|de an)\b", bo_dau(f"{y['ten']} {y['trich']}")))
@@ -638,6 +749,7 @@ def _chot_muc(muc_do: str, can_cu: list[dict], y: dict, chi_can_van_ban=None) ->
 def _kiem_xet(j: dict, theo_ten: dict[str, dict], tc_ma: str, nam_hoc: str, y: dict) -> dict:
     """Soát kết quả AI: nguồn phải có, câu trích phải đúng nguyên văn, chỗ lệch phải có thật trong nguồn."""
     can_cu, vt = [], {}
+    theo_ten = {t: n for t, n in theo_ten.items() if not _ke_hoach_nam_cu(n, y, nam_hoc)}
     for x in (j.get("can_cu") or [])[:NGUON_MOT_Y]:
         ten = str(x.get("nguon", "")) if isinstance(x, dict) else str(x)
         n = theo_ten.get(ten)
@@ -787,17 +899,27 @@ def _do_lai(lam: dict, tc: dict, viec: list[tuple[dict, list[dict]]], kq: dict[i
             kq[y_id] = {**k, "lech": k["lech"] or kq[y_id]["lech"]}
 
 
+def _nguon_chung(y_id: int, kq: dict[int, dict]) -> list[dict]:
+    """Minh chứng các ý khác đang dùng, nguồn dùng ở nhiều ý đứng trước. Bỏ lời trích và mã: ý này phải tự trích lại."""
+    dung = {}
+    for k in (k for i, k in kq.items() if i != y_id):
+        for n in k["can_cu"]:
+            if n["loai"] != "dl":
+                dung.setdefault(n["doan_id"], []).append({a: b for a, b in n.items() if a not in ("trich", "mc")})
+    return [x[0] for x in sorted(dung.values(), key=len, reverse=True)]
+
+
 def _dung_chung(lam: dict, tc: dict, viec: list[tuple[dict, list[dict]]], kq: dict[int, dict], tu_khoa: dict[int, list[str]]) -> None:
-    """Minh chứng đã dùng ở ý này mà TÊN nói đúng việc của ý kia thì ý kia cũng phải được xét với nó. Chỉ thay khi kết quả tốt hơn."""
+    """Minh chứng đã dùng ở ý này mà TÊN nói đúng việc của ý kia thì ý kia cũng phải được xét với nó. Ý chưa có gì thì xét với mọi
+    minh chứng đang dùng: trước khi báo "Chưa có" phải thử hết cái đã có. Chỉ thay khi kết quả tốt hơn."""
     def cum(s):
         return f" {' '.join(re.findall(r'[a-z0-9]+', bo_dau(s or '')))} "
-    chung = {n["doan_id"]: {k: v for k, v in n.items() if k not in ("trich", "mc")} for k in kq.values() for n in k["can_cu"] if n["loai"] != "dl"}
     them = []
     for y, _ in viec:
         cu = kq[y["id"]]
         khoa = [c for c in map(cum, [y["ten"], *tu_khoa[y["id"]]]) if len(c.split()) > 1]
         co = {n["doan_id"] for n in cu["can_cu"] if n["loai"] != "dl"}
-        moi = [n for i, n in chung.items() if i not in co and any(c in cum(n["ten"]) for c in khoa)]
+        moi = [n for n in _nguon_chung(y["id"], kq) if n["doan_id"] not in co and (cu["muc_do"] == "chua" or any(c in cum(n["ten"]) for c in khoa))]
         if moi and cu["muc_do"] != "co":
             them.append((y, cu["can_cu"] + moi[:DOAN_MOT_Y]))
     if not them:
@@ -902,17 +1024,51 @@ def _y(lam_id: int, y_id: int) -> dict:
     return y
 
 
-def chon_lech(lam_id: int, y_id: int, vi_tri: int, nguoi: str) -> str:
+def chon_lech(lam_id: int, y_id: int, vi_tri: int, nguoi: str, gia_tri: str = "") -> str:
+    """Người chọn một nguồn, hoặc tự ghi giá trị khác (vi_tri = -1). Chương trình điền thẳng vào ô trống, không cần AI viết lại."""
     y = _y(lam_id, y_id)
-    if not y["lech"] or not 0 <= vi_tri < len(y["lech"]["chon"]):
-        raise ValueError("Ý này không có chỗ lệch.")
-    doi = y["lech"]["dung"] != vi_tri
-    goc = y["lech"].get("lay_tu") or y_id       # cùng một chỗ lệch dùng ở nhiều ý: chọn một lần cho tất cả
+    gia_tri = gon(gia_tri)[:60]
+    if not y["lech"] or not (gia_tri if vi_tri == -1 else 0 <= vi_tri < len(y["lech"]["chon"])):
+        raise ValueError("Chưa ghi giá trị cần điền." if y["lech"] and vi_tri == -1 else "Ý này không có chỗ lệch.")
+    goc, viet_lai = y["lech"].get("lay_tu") or y_id, False       # cùng một chỗ lệch dùng ở nhiều ý: chọn một lần cho tất cả
+    nam_hoc = lay(lam_id)["nam_hoc"]
     for x in ket_qua(lam_id):
-        if x["lech"] and goc in (x["id"], x["lech"].get("lay_tu")):
-            _ghi_kq(lam_id, x["id"], lech={**x["lech"], "dung": vi_tri, "nguoi": nguoi}, **({"can_viet": 1} if doi else {}))
-    viet_lai = " Câu đã viết cần viết lại." if doi and y["van"] else ""
-    return f"Ý {y['ma']}: dùng số {y['lech']['chon'][vi_tri]['gia_tri']}.{viet_lai}"
+        if not x["lech"] or goc not in (x["id"], x["lech"].get("lay_tu")):
+            continue
+        cu, chon = x["lech"], list(x["lech"]["chon"])
+        if vi_tri == -1:
+            chon = [c for c in chon if not c.get("tu_ghi")] + [{"gia_tri": gia_tri, "nguon": f"{nguoi} ghi", "mc": [], "tu_ghi": 1}]
+        moi = {**cu, "chon": chon, "dung": vi_tri if vi_tri >= 0 else len(chon) - 1, "nguoi": nguoi}
+        doi = chon[moi["dung"]]["gia_tri"] != cu["chon"][cu["dung"]]["gia_tri"]
+        van, them = x["hien"] if x["sua_tay"] else _che(x["van"], cu, x["can_cu"]), {}
+        if O_TRONG in van:
+            van = _dien_o(van, chon[moi["dung"]], x["can_cu"])
+            them = {"van": van, **({"canh_bao": _soat_lech(van, moi) or soat_van(van, x["can_cu"], nam_hoc, moi)} if doi else {})}
+        elif x["van"] and x["sua_tay"]:
+            them = {"canh_bao": _soat_lech(van, moi) or x["canh_bao"]}
+        elif x["van"] and doi:                  # câu không ghi rõ con số nên chương trình không điền được
+            them, viet_lai = {"can_viet": 1}, True
+        _ghi_kq(lam_id, x["id"], lech=moi, **them)
+    return f"Ý {y['ma']}: dùng {gia_tri or y['lech']['chon'][vi_tri]['gia_tri']}." + (" Câu đã viết cần viết lại." if viet_lai else "")
+
+
+def _dien_o(van: str, chon: dict, can_cu: list[dict]) -> str:
+    """Điền giá trị đã chọn vào ô trống, thêm mã minh chứng của nguồn được chọn vào cùng câu."""
+    ma = [m for m in chon["mc"] if any(m in n["mc"] for n in can_cu)]
+    truoc, _, sau = van.partition(O_TRONG)
+    m = re.search(r"\((MC\.[^)]*)\)", sau)
+    if m and (moi := [x for x in ma if x not in m[1]]):
+        sau = f"{sau[:m.start()]}({', '.join([m[1], *moi])}){sau[m.end():]}"
+    return (truoc + O_TRONG + sau).replace(O_TRONG, _loi_so(chon["gia_tri"]))
+
+
+def _nguoi_tu_dien(y: dict, van: str, nguoi: str) -> dict | None:
+    """Người sửa câu và đã thay ô trống bằng chữ của mình: coi như đã quyết chỗ lệch. Trả chỗ lệch mới, hoặc None nếu chưa quyết."""
+    if not chua_chon(y) or O_TRONG in van or O_TRONG not in y["hien"]:
+        return None
+    k = next((i for i, x in enumerate(y["lech"]["chon"]) if _mau_gia_tri(x["gia_tri"])[0].search(van)), None)
+    chon = y["lech"]["chon"] + ([{"gia_tri": "theo câu đã sửa", "nguon": f"{nguoi} ghi", "mc": [], "tu_ghi": 1}] if k is None else [])
+    return {**y["lech"], "chon": chon, "dung": len(chon) - 1 if k is None else k, "nguoi": nguoi}
 
 
 def bo_can_cu(lam_id: int, y_id: int, vi_tri: int) -> str:
@@ -1314,6 +1470,7 @@ Xét LẦN LƯỢT TỪNG Ý, ý nào cũng phải trả lời:
 3. "muc_do": "co", "mot_phan", "ke_hoach" hoặc "chua". Mọi minh chứng đều "khong" thì "chua"; chỉ có kế hoạch của đúng việc đó thì "ke_hoach", không phải "chua".
 4. "thieu_sai": true nếu phần "Thiếu" đang ghi bị lệch hoặc hẹp hơn lời thông tư (vd kéo theo chủ đề riêng của hồ sơ tìm được). "thieu": phần còn thiếu gọi đúng điều thông tư đòi, tối đa 15 chữ, không viết hoa chữ đầu.
 5. "loi_cau": câu viết có suy diễn, nói quá, nhắc minh chứng "khong" thì nêu phần cần cắt; không thì "".
+Chỗ "........" trong câu là ô nhà trường chừa trống để điền sau: không phải lỗi.
 6. "ly_do": một câu ngắn cho người không chuyên, giải thích chỗ phải sửa; không phải sửa gì thì "".
 
 Chỉ trả về MỘT JSON: {{"y": [{{"id": 3, "doi_hoi": "...", "minh_chung": [{{"so": 1, "tra_loi": "mot_phan"}}], "muc_do": "mot_phan", "thieu_sai": false, "thieu": "...", "loi_cau": "", "ly_do": ""}}]}}"""
@@ -1355,7 +1512,7 @@ def _doc_lai(lam_id: int, duoc_sua: set[int], bo_cau: list | None = None):
         x = _goi("tdg_lam", lam_id, LOI_NHAC_DOC_LAI.format(ma=tc["ma"], ten=tc["ten"], nam_hoc=lam["nam_hoc"], muc=muc_tt, y="\n\n".join(khoi[i:i + Y_DOC_LAI]))).get("y")
         tra += [z for z in x or [] if isinstance(z, dict) and str(z.get("id", "")).isdigit() and i < int(z["id"]) <= i + Y_DOC_LAI]
     bo_cau = [] if bo_cau is None else bo_cau
-    sua, nhac, viet_lai, da = [], [], {y["id"]: y for y in doc if y["can_viet"] and not y["sua_tay"]}, set()
+    mat, sua, nhac, viet_lai, da = [], [], [], {y["id"]: y for y in doc if y["can_viet"] and not y["sua_tay"]}, set()
     for x in tra:
         so = str(x["id"])
         if not so.isdigit() or not 1 <= int(so) <= len(doc) or so in da:
@@ -1363,7 +1520,7 @@ def _doc_lai(lam_id: int, duoc_sua: set[int], bo_cau: list | None = None):
         da.add(so)
         y, ly_do = doc[int(so) - 1], gon(x.get("ly_do"))[:300]
         xet = {int(z["so"]): z.get("tra_loi") for z in x.get("minh_chung") or [] if isinstance(z, dict) and str(z.get("so", "")).isdigit()}
-        bo = {i for i in range(1, len(y["can_cu"]) + 1) if xet.get(i) == "khong"}
+        bo = {i for i, n in enumerate(y["can_cu"], 1) if xet.get(i) == "khong" or _ke_hoach_nam_cu(n, y, lam["nam_hoc"])}
         muc = x.get("muc_do") if x.get("muc_do") in BAC and BAC[x["muc_do"]] < BAC[y["muc_do"]] else y["muc_do"]   # chỉ hạ, không nâng
         con = [] if muc == "chua" else [n for i, n in enumerate(y["can_cu"], 1) if i not in bo]
         if not con:
@@ -1397,7 +1554,24 @@ def _doc_lai(lam_id: int, duoc_sua: set[int], bo_cau: list | None = None):
                 viet_lai[y["id"]] = y
         else:
             viet_lai.pop(y["id"], None)
+            mat.append((y, {n.get("doan_id") for n in y["can_cu"]}))
             _ghi_kq(lam_id, y["id"], **moi, van=None, canh_bao=None, can_viet=0, lech=None)
+    if mat:                                     # bỏ hết minh chứng sai thì phải thử minh chứng các ý khác đang dùng, rồi mới được báo "Chưa có"
+        _buoc(lam_id, f"AI đang tìm bù minh chứng cho {len(mat)} ý…")
+        kq = {y["id"]: y for y in ket_qua(lam_id)}
+        bu = [(y, moi) for y, cu_id in mat if (moi := [n for n in _nguon_chung(y["id"], kq) if n["doan_id"] not in cu_id][:DOAN_MOT_Y])]
+        try:
+            tim_bu = _xet(lam, tc, bu) if bu else {}
+        except Exception as e:                  # tìm bù hỏng thì ý đó vẫn là "Chưa có" như AI đọc lại đã nói
+            print(f"[tu-danh-gia] tìm bù hỏng: {_loi_de_hieu(e)}", flush=True)
+            tim_bu = {}
+        for y, _ in bu:
+            k = tim_bu.get(y["id"], {})
+            if k.get("can_cu"):
+                _ghi_kq(lam_id, y["id"], **k)
+                viet_lai[y["id"]] = {**y, **k, "van": ""}
+                s = next(s for s in sua if s["y_id"] == y["id"])
+                s["ly_do"] = f"{s['ly_do']} Đã thay bằng minh chứng đang dùng ở ý khác."
     if viet_lai:
         _buoc(lam_id, f"AI đang viết lại {len(viet_lai)} ý sau khi đọc lại…")
         for y in viet_lai.values():
@@ -1412,7 +1586,7 @@ def _doc_lai(lam_id: int, duoc_sua: set[int], bo_cau: list | None = None):
     con_van = [(so, sau[y["id"]]) for so, y in enumerate(doc, 1) if sau[y["id"]]["van"]]
     _buoc(lam_id, "AI đang so số giữa các ý…")
     try:
-        ds_lech = _goi("tdg_lam", lam_id, LOI_NHAC_SO_SO.format(y="\n".join(f"Ý {so}. {y['ten']}: {y['van']}" for so, y in con_van))).get("lech") if len(con_van) > 1 else []
+        ds_lech = _goi("tdg_lam", lam_id, LOI_NHAC_SO_SO.format(y="\n".join(f"Ý {so}. {y['ten']}: {y['hien']}" for so, y in con_van))).get("lech") if len(con_van) > 1 else []
     except Exception as e:                      # các chỗ đã sửa vẫn phải được ghi lại để người xem và trả lại được
         print(f"[tu-danh-gia] so số hỏng: {_loi_de_hieu(e)}", flush=True)
         ds_lech = []
@@ -1422,7 +1596,7 @@ def _doc_lai(lam_id: int, duoc_sua: set[int], bo_cau: list | None = None):
             so, gt = (str(c.get("id", "")), gon(c.get("gia_tri"))[:40]) if isinstance(c, dict) else ("", "")
             if so.isdigit() and 1 <= int(so) <= len(doc):
                 yid = doc[int(so) - 1]["id"]
-                if _cac_so(gt) and _cac_so(gt) <= _cac_so(sau[yid]["van"]):   # sau khi viết lại mà số đó vẫn còn
+                if _cac_so(gt) and _cac_so(gt) <= _cac_so(sau[yid]["hien"]):   # sau khi viết lại mà số đó vẫn còn
                     chon.setdefault(yid, gt)
         if len({frozenset(_cac_so(g)) for g in chon.values()}) > 1:
             lech.append({"mo_ta": gon(x.get("mo_ta"))[:120], "giai_thich": gon(x.get("giai_thich"))[:200], "chon": [{"y_id": k, "gia_tri": g} for k, g in chon.items()]})
@@ -1496,8 +1670,11 @@ def tra_lai(lam_id: int, y_id: int) -> str:
 def sua_van(lam_id: int, y_id: int, van: str, nguoi: str) -> str:
     y = _y(lam_id, y_id)
     van = gon(van)[:3000]
-    cb = soat_van(van, y["can_cu"], lay(lam_id)["nam_hoc"], y["lech"]) if van and y["can_cu"] else None
-    _ghi_kq(lam_id, y_id, van=van, sua_tay=1, can_viet=0, canh_bao=cb, nguoi=nguoi)
+    lech = _nguoi_tu_dien(y, van, nguoi) if van else None
+    cb = soat_van(van, y["can_cu"], lay(lam_id)["nam_hoc"], lech or y["lech"]) if van and y["can_cu"] else None
+    _ghi_kq(lam_id, y_id, **({"lech": lech} if lech else {}), van=van, sua_tay=1, can_viet=0, canh_bao=cb, nguoi=nguoi)
+    if lech and lech["chon"][lech["dung"]]["mc"]:       # người điền đúng số của một nguồn: áp cho các ý khác cùng chỗ lệch
+        chon_lech(lam_id, y_id, lech["dung"], nguoi)
     return f"Đã lưu ý {y['ma']}." + (f" {cb}" if cb else "")
 
 
@@ -1514,13 +1691,26 @@ def danh_gia(ds: list[dict]) -> dict[str, str]:
 def kiem_tra(ds: list[dict]) -> dict:
     return {"canh_bao": [y for y in ds if y["canh_bao"]], "thieu": [y for y in ds if y["muc_do"] != "co"],
             "can_viet": [y for y in ds if y["can_viet"]], "lech": [y for y in ds if y["lech"] and not y["lech"].get("lay_tu")],
-            "lech_cho": [y for y in ds if y["lech"] and not y["lech"].get("nguoi")]}
+            "lech_cho": [y for y in ds if chua_chon(y)], "can_dien": can_dien(ds)}
 
 
-def van_html(van: str, ten_mc: dict[str, str]) -> str:
-    return re.sub(r"MC\.\d+\.\d+\.\d+",
-                  lambda m: f'<a class="mc" data-mc="{m.group(0)}" href="#" title="{html.escape(ten_mc.get(m.group(0), ""), quote=True)}">{m.group(0)}</a>',
-                  html.escape(van or ""))
+RE_DANH_DAU = re.compile(r"\[(?:Thiếu|Cần điền): [^\]]*\]|\.{8}")
+
+
+def chu_y(y: dict) -> str:
+    """Câu của một ý trong báo cáo: phần đã viết + chỗ cần điền kèm lý do + phần thiếu, đều do chương trình ghép."""
+    def sach(s):
+        return s.replace("[", "(").replace("]", ")")
+    return " ".join(x for x in (hien(y), f"[Cần điền: {sach(y['lech']['mo_ta'])}. Nguồn lệch nhau: {sach(ly_do_lech(y))}]" if y.get("van") and chua_chon(y) else "",
+                                f"[Thiếu: {sach(y['thieu'])}]" if y["muc_do"] != "co" and y["thieu"] else "") if x)
+
+
+def van_html(y: dict, ten_mc: dict[str, str]) -> str:
+    """Câu của một ý (chu_y) để hiện trên trang: mã minh chứng bấm được, chỗ trống và lý do tô vàng."""
+    chu = re.sub(r"MC\.\d+\.\d+\.\d+",
+                 lambda m: f'<a class="mc" data-mc="{m.group(0)}" href="#" title="{html.escape(ten_mc.get(m.group(0), ""), quote=True)}">{m.group(0)}</a>',
+                 html.escape(chu_y(y)))
+    return RE_DANH_DAU.sub(lambda m: f'<span class="thieu">{m[0]}</span>', chu)
 
 
 def cac_mc(lam_id: int, ds: list[dict] | None = None) -> list[dict]:
@@ -1572,10 +1762,10 @@ def _viet_doan(p, chu: str, dam: str = ""):
     from docx.enum.text import WD_COLOR_INDEX
     if dam:
         p.add_run(dam).bold = True
-    for khuc in re.split(r"(\[Thiếu: [^\]]*\])", chu):
+    for khuc in re.split(f"({RE_DANH_DAU.pattern})", chu):
         if khuc:
             r = p.add_run(khuc)
-            if khuc.startswith("[Thiếu:"):
+            if RE_DANH_DAU.fullmatch(khuc):
                 r.font.highlight_color = WD_COLOR_INDEX.YELLOW
 
 
@@ -1603,13 +1793,8 @@ def _bang(d, dau: list[str], hang: list[list[str]], rong: list[float]):
     return t
 
 
-def chu_y(y: dict) -> str:
-    """Câu của một ý trong báo cáo: phần đã viết + phần thiếu do chương trình ghép."""
-    return " ".join(x for x in (y["van"], f"[Thiếu: {y['thieu']}]" if y["muc_do"] != "co" and y["thieu"] else "") if x)
-
-
 def ten_tep(lam: dict, tc: dict, ds: list[dict]) -> str:
-    nhap = "" if all(y["muc_do"] == "co" for y in ds) else " (bản nháp)"
+    nhap = "" if all(y["muc_do"] == "co" and not chua_chon(y) for y in ds) else " (bản nháp)"
     return f"Báo cáo tự đánh giá năm học {lam['nam_hoc']} - Tiêu chí {tc['ma']} {tc['ten']}{nhap}.docx"
 
 
@@ -1669,6 +1854,11 @@ def tao_word(lam_id: int, danh_muc: bool = False) -> tuple[str, bytes]:
           [1, 2.6, 6.1, 4.3, 2.5])
     if not danh_muc:
         _phu_luc_anh(d, lam_id, ds)
+        if cho := can_dien(ds):
+            d.add_paragraph()
+            dam("Chỗ cần điền trước khi nộp (điền xong thì xóa bảng này)")
+            _bang(d, ["TT", "Ý", "Cần điền", "Vì sao để trống", "Nội dung điền"],
+                  [[str(i), f"{x['ma']}. {x['y']['ten']}", x["can"][:1].upper() + x["can"][1:], x["vi_sao"], ""] for i, x in enumerate(cho, 1)], [1, 3.6, 4, 4.4, 3.5])
     ra = io.BytesIO()
     d.save(ra)
     ten = f"Danh mục minh chứng - Tiêu chí {tc['ma']} năm học {lam['nam_hoc']}.docx" if danh_muc else ten_tep(lam, tc, ds)
@@ -1782,7 +1972,8 @@ def quyet_de_nghi(lam_id: int, y_id: int, chon: str, nguoi: str, van: str = "") 
         moi = gon(van)[:3000] if chon == "sua" else dn["van"]
         if chon == "sua" and not moi:
             raise ValueError("Câu sửa đang trống.")
-        _ghi_kq(lam_id, y_id, muc_do=dn["muc_do"], can_cu=dn["can_cu"], thieu=dn["thieu"], lech=dn["lech"], van=moi,
+        _ghi_kq(lam_id, y_id, muc_do=dn["muc_do"], can_cu=dn["can_cu"], thieu=dn["thieu"], van=moi,
+                lech=chon == "sua" and _nguoi_tu_dien(dn, moi, nguoi) or dn["lech"],
                 canh_bao=soat_van(moi, dn["can_cu"], lay(lam_id)["nam_hoc"]) if chon == "sua" else dn["canh_bao"],
                 can_viet=0 if moi else 1, sua_tay=int(chon == "sua"), nguoi=nguoi if chon == "sua" else None, de_nghi=None)
     elif chon == "giu":

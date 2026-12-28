@@ -117,7 +117,9 @@ def test_viet_soat_so_va_luu_khi_thieu(kho):
     bao = t.sua_van(lam, ds[0]["id"], "Trường có 999 giáo viên.", "Người thử")
     assert "999" in bao and "chưa có mã" in bao
     t.chon_lech(lam, _y(kho, lam, "1.3")["id"], 1, "Người thử")
-    with pytest.raises(ValueError):                                    # đổi số mà chưa viết lại
+    assert not _y(kho, lam, "1.3")["can_viet"] and "05" in _y(kho, lam, "1.3")["van"]   # chương trình tự điền số đã chọn, không cần AI
+    t.bo_can_cu(lam, _y(kho, lam, "1.2")["id"], 0)
+    with pytest.raises(ValueError):                                    # đổi minh chứng mà chưa viết lại
         t.luu_kho(lam, TOI)
     t.viet(lam, chay_nen=False)
     assert "999" in _y(kho, lam, "1.1")["van"]                         # câu người sửa không bị viết đè
@@ -479,3 +481,82 @@ def test_co_viec_da_lam_thi_khong_ha_thanh_ke_hoach(kho):
     kho["dem"]["sua"] = None
     van, bo, _ = t._doi_chieu(t.lay(lam), [({**y, "can_cu": [kh, bc]}, "Trường có làm (MC.8.8.02). Lớp 5 đi trải nghiệm (MC.7.7.07).")])[y["id"]]
     assert "7.7.07" not in van and "không thuộc ý này" in bo[0]["ly_do"]
+
+
+@tc("BM3")
+def test_nguon_lech_thi_de_trong(kho):
+    """Anh dặn 28/12: không biết nguồn nào đúng thì để trống và nói rõ, người dùng điền sau. Web và Word cùng một câu."""
+    import io
+    from docx import Document
+    t, lam = kho["t"], _lam(kho)
+    t.viet(lam, chay_nen=False)
+    y3 = _y(kho, lam, "1.3")
+    t._ghi_kq(lam, y3["id"], van="Trường có 04 thạc sĩ và 40 đại học (MC.2.2.01).", sua_tay=0)
+    ngay = {"mo_ta": "Ngày đi trải nghiệm khối 4, 5", "dung": 1, "nguoi": None,
+            "chon": [{"gia_tri": "20/10/2026", "nguon": "13/KH-ĐĐ Đi trải nghiệm", "mc": []}, {"gia_tri": "19/10/2026", "nguon": "Bài đăng", "mc": []}]}
+    y1 = _y(kho, lam, "1.1")
+    t._ghi_kq(lam, y1["id"], lech=ngay, sua_tay=0, van="Ngày 19 tháng 10 năm 2026, khối 4, 5 đi trải nghiệm (MC.2.2.01).")
+    ds = t.ket_qua(lam)
+    assert _y(kho, lam, "1.3")["hien"] == "Trường có ........ thạc sĩ và 40 đại học (MC.2.2.01)."
+    assert _y(kho, lam, "1.1")["hien"] == "Ngày ........, khối 4, 5 đi trải nghiệm (MC.2.2.01)."
+    assert "13/KH-ĐĐ ghi 20/10/2026, «Bài đăng» ghi 19/10/2026" in t.chu_y(_y(kho, lam, "1.1"))
+    cho = t.can_dien(ds)
+    assert [x["loai"] for x in cho[:3]] == ["lech", "lech", "thieu"] and len(cho) == 2 + sum(bool(y["thieu"]) for y in ds)
+    d = Document(io.BytesIO(t.tao_word(lam)[1]))
+    chu = " ".join(o.text for bg in d.tables for h in bg.rows for o in h.cells)
+    assert "Ngày ........, khối 4, 5" in chu and "19 tháng 10" not in chu and len(d.tables[-1].rows) == len(cho) + 1
+    y4 = _y(kho, lam, "1.4")
+    bao = t.dien(lam, [(y1["id"], "lech", "", "21/10/2026"), (y3["id"], "lech", "1", ""), (y4["id"], "thieu", "", "trường đã họp ngày 02/11"),
+                       (_y(kho, lam, "1.2")["id"], "thieu", "", " ")], "Cô A")
+    assert "3 chỗ" in bao and _y(kho, lam, "1.1")["hien"] == "Ngày 21/10/2026, khối 4, 5 đi trải nghiệm (MC.2.2.01)."
+    assert "Trường có 05 thạc sĩ và 40 đại học" in t.chu_y(_y(kho, lam, "1.3")) and "05" not in _y(kho, lam, "1.3")["canh_bao"]
+    y4 = _y(kho, lam, "1.4")
+    assert t.chu_y(y4) == "Trường đã họp ngày 02/11." and y4["nguoi"] == "Cô A" and y4["muc_do"] == "chua"
+    assert not any(x["y"]["ma"] in ("1.1", "1.3", "1.4") and x["loai"] == "lech" for x in t.can_dien(t.ket_qua(lam)))
+    with pytest.raises(ValueError, match="Chưa điền"):
+        t.dien(lam, [(y1["id"], "lech", "", "")], "Cô A")
+    t._ghi_kq(lam, y1["id"], lech=ngay, sua_tay=0, van="Ngày 19/10/2026 đi trải nghiệm (MC.2.2.01).")      # sửa thẳng trong câu cũng là điền
+    t.sua_van(lam, y1["id"], "Lớp 5 đi trải nghiệm ngày ........ (MC.2.2.01).", "Cô A")
+    assert t.chua_chon(_y(kho, lam, "1.1"))
+    t.sua_van(lam, y1["id"], "Lớp 5 đi trải nghiệm ngày 20/10/2026 (MC.2.2.01).", "Cô A")
+    y1 = _y(kho, lam, "1.1")
+    assert y1["lech"]["nguoi"] == "Cô A" and y1["lech"]["dung"] == 0 and "20/10/2026" in y1["hien"]
+
+
+@tc("BM3")
+def test_ke_hoach_nam_truoc_khong_dung_cho_nam_nay(kho):
+    """Lỗi đo được 28/12 với AI thật: ý của năm nay lấy kế hoạch năm học trước làm minh chứng."""
+    t, lam = kho["t"], _lam(kho)
+    y = next(y for y in t.ket_qua(lam) if y["muc_do"] == "mot_phan" and y["can_cu"][0]["loai"] == "kho" and not t._doi_ke_hoach(y))
+    n = {**y["can_cu"][0], "loai_vb": "KH", "nam_hoc": "2025-2026"}
+    xet = {"muc_do": "ke_hoach", "can_cu": [{"nguon": "D1", "trich": n["trich"]}]}
+    y = {**y, "ten": "Hoạt động trải nghiệm", "trich": "tổ chức hoạt động trải nghiệm"}
+    assert t._kiem_xet(xet, {"D1": n}, "2.2", "2026-2027", y)["muc_do"] == "chua"
+    assert t._kiem_xet(xet, {"D1": {**n, "nam_hoc": "2026-2027"}}, "2.2", "2026-2027", y)["muc_do"] == "ke_hoach"
+    assert t._kiem_xet(xet, {"D1": n}, "2.2", "2026-2027", {**y, "trich": "tăng so với năm trước"})["can_cu"]
+    assert t._kiem_xet({**xet, "muc_do": "mot_phan"}, {"D1": {**n, "loai_vb": "BC"}}, "2.2", "2026-2027", y)["can_cu"]    # báo cáo năm trước: để AI xét
+
+
+@tc("BM3")
+def test_mat_het_minh_chung_thi_tim_bu(kho):
+    """Lỗi đo được 28/12 với AI thật: đọc lại bỏ hết minh chứng sai rồi báo "Chưa có", dù ý khác đang dùng đúng minh chứng cần."""
+    t, lam = kho["t"], _lam(kho)
+    t.viet(lam, chay_nen=False)
+    ds = t.ket_qua(lam)
+    a = next(y for y in ds if y["muc_do"] == "mot_phan" and y["can_cu"][0]["loai"] == "kho" and not y["lech"])
+    b = next(y for y in ds if y["muc_do"] == "chua")
+    dung = a["can_cu"][0]
+    t._ghi_kq(lam, b["id"], muc_do="mot_phan", van="Trường có tổ chức bữa ăn (MC.8.8.01).", can_viet=0,
+              can_cu=[{**dung, "doan_id": 99999, "mc": ["MC.8.8.01"], "ten": "Tin sai", "trich": "nói chuyện khác hẳn"}])
+    so = [y["ma"] for y in t.ket_qua(lam) if y["van"] and y["can_cu"]].index(b["ma"])
+
+    def sua(h, y):
+        if h == "_doc_lai":
+            return [{"id": 1 + so, "minh_chung": [{"so": 1, "tra_loi": "khong"}], "muc_do": "chua", "thieu": "biên bản", "ly_do": "Tin nói việc khác."}]
+        return [{"id": 1, "muc_do": "mot_phan", "thieu": "biên bản", "can_cu": [{"nguon": f"D{i}", "trich": dung["trich"]} for i in range(1, 9)]}] if h == "_xet_mc" else y
+    kho["dem"]["sua"] = sua
+    t._doc_lai(lam, {b["id"]})
+    y = _y(kho, lam, b["ma"])
+    assert y["muc_do"] != "chua" and dung["doan_id"] in [n["doan_id"] for n in y["can_cu"]] and y["van"] and "8.8.01" not in y["van"]
+    dl = t.xem_doc_lai(t.lay(lam), t.ket_qua(lam))
+    assert "minh chứng đang dùng ở ý khác" in next(x for x in dl["sua"] if x["y"]["ma"] == b["ma"])["ly_do"]

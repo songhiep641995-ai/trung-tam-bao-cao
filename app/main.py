@@ -1390,8 +1390,9 @@ def tdg_mot_y(request: Request, lam_id: int, y_id: int, bao: str = "", loi: str 
 
 
 @app.post("/tu-danh-gia/{lam_id}/viec")
-def tdg_viec(request: Request, lam_id: int, viec: str = Form(...)):
-    """viec: tim_lai | viet | doc_lai | xet_moi | luu_kho | xoa."""
+def tdg_viec(request: Request, lam_id: int, viec: str = Form(...), y: list[int] = Form([]), loai: list[str] = Form([]),
+             chon: list[str] = Form([]), chu: list[str] = Form([])):
+    """viec: tim_lai | viet | doc_lai | xet_moi | dien | luu_kho | xoa. Bốn danh sách y, loai, chon, chu: mỗi vị trí là một dòng của "Chỗ cần điền"."""
     toi = yeu_cau(request, "bao_cao_mau")
     lam, tc = _can_lam(lam_id)
     duong, bao = f"/tu-danh-gia/{lam_id}", ""
@@ -1409,6 +1410,11 @@ def tdg_viec(request: Request, lam_id: int, viec: str = Form(...)):
             duong += "?buoc=3"
         elif viec == "xet_moi":
             tdg.xet_ho_so_moi(lam_id)
+        elif viec == "dien":
+            duong += "?buoc=3"
+            if not len(y) == len(loai) == len(chon) == len(chu):
+                raise ValueError("Trang gửi thiếu ô. Tải lại trang rồi điền lại.")
+            bao = tdg.dien(lam_id, list(zip(y, loai, chon, chu)), toi["ho_ten"])
         elif viec == "luu_kho":
             bao = tdg.luu_kho(lam_id, toi)
         elif viec == "xoa":
@@ -1427,7 +1433,7 @@ def tdg_viec(request: Request, lam_id: int, viec: str = Form(...)):
 @app.post("/tu-danh-gia/{lam_id}/y/{y_id}")
 def tdg_y_viec(request: Request, lam_id: int, y_id: int, viec: str = Form(...), so: int = Form(0), muc_do: str = Form(""),
                thieu: str = Form(""), van: str = Form(""), ho_so_id: int = Form(0), ve: str = Form("y"),
-               tin_id: int = Form(0), anh: list[int] = Form([])):
+               tin_id: int = Form(0), anh: list[int] = Form([]), gia_tri: str = Form("")):
     """viec: chon_anh | chon_lech | bo | muc_do | sua_van | viet_lai | them_ho_so | tra_lai | nhan | sua | giu. ve: quay về trang ý (y) hay trang báo cáo (bc)."""
     toi = yeu_cau(request, "bao_cao_mau")
     _, tc = _can_lam(lam_id)
@@ -1437,7 +1443,7 @@ def tdg_y_viec(request: Request, lam_id: int, y_id: int, viec: str = Form(...), 
         if viec in ("viet_lai", "them_ho_so"):
             _tdg_ai()
         if viec == "chon_lech":
-            bao = tdg.chon_lech(lam_id, y_id, so, toi["ho_ten"])
+            bao = tdg.chon_lech(lam_id, y_id, so, toi["ho_ten"], gia_tri)
         elif viec == "bo":
             bao = tdg.bo_can_cu(lam_id, y_id, so)
         elif viec == "muc_do":

@@ -8,11 +8,11 @@
 {% macro de_nghi(lam, y, van_html, MUC_DO) %}
 <div class="hop" id="dn{{ y.id }}"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="font-size:17px">Ý {{ y.ma }}. {{ y.ten }}</b>
   <span><span class="tt {{ mau(y.muc_do) }}">{{ MUC_DO[y.muc_do] }}</span>{% if y.de_nghi.muc_do != y.muc_do %} → <span class="tt {{ mau(y.de_nghi.muc_do) }}">{{ MUC_DO[y.de_nghi.muc_do] }}</span>{% endif %}</span></div>
-  <div class="cu-moi"><div><p class="mo">Đang có{% if y.sua_tay %} (thầy cô đã sửa){% endif %}</p><div class="cu">{{ van_html(y.van)|safe }}{% if y.muc_do != "co" and y.thieu %} <span class="thieu">[Thiếu: {{ y.thieu }}]</span>{% endif %}</div></div>
-  <div><p class="mo">AI đề nghị thay</p><div class="moi">{{ van_html(y.de_nghi.van)|safe }}{% if y.de_nghi.muc_do != "co" and y.de_nghi.thieu %} <span class="thieu">[Thiếu: {{ y.de_nghi.thieu }}]</span>{% endif %}</div></div></div>
+  <div class="cu-moi"><div><p class="mo">Đang có{% if y.sua_tay %} (thầy cô đã sửa){% endif %}</p><div class="cu">{{ van_html(y)|safe }}</div></div>
+  <div><p class="mo">AI đề nghị thay</p><div class="moi">{{ van_html(y.de_nghi)|safe }}</div></div></div>
   {% if y.de_nghi.canh_bao %}<p class="dong-nho cam">⚠ {{ y.de_nghi.canh_bao }}</p>{% endif %}
   <form method="post" action="/tu-danh-gia/{{ lam.id }}/y/{{ y.id }}"><input type="hidden" name="ve" value="bc">
-    <details><summary>Sửa câu mới rồi nhận</summary><textarea name="van" rows="4" maxlength="3000">{{ y.de_nghi.van }}</textarea><button class="nut-nho2 vien" name="viec" value="sua">Nhận câu đã sửa</button></details>
+    <details><summary>Sửa câu mới rồi nhận</summary><textarea name="van" rows="4" maxlength="3000">{{ y.de_nghi.hien }}</textarea><button class="nut-nho2 vien" name="viec" value="sua">Nhận câu đã sửa</button></details>
     <div class="hang-nut"><button class="nut-nho2 chinh" name="viec" value="nhan">Nhận bản mới</button><button class="nut-nho2 vien" name="viec" value="giu">Giữ bản cũ</button></div></form></div>
 {% endmacro %}
 {% macro khoi_moi(lam, moi, de_nghi_ds, van_html, MUC_DO) %}
