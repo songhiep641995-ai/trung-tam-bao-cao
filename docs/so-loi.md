@@ -3,6 +3,17 @@
 Đọc sổ này trước khi sửa lỗi hoặc giao tính năng mới. Mục mới ghi lên đầu.
 Không ghi tên học sinh, số định danh hay dữ liệu thật; chỉ mô tả kiểu dữ liệu và số dòng.
 
+## 11. Tự đánh giá: hai nguồn lệch nhau thì web tự chọn một; ý báo "Chưa có" dù ý bên cạnh đang có minh chứng (28/12/2026)
+- Triệu chứng: chạy AI thật 3 tiêu chí (42 ý). (a) Kế hoạch và tin bài ghi hai ngày khác nhau cho cùng một chuyến đi, web tạm dùng một ngày và viết vào báo cáo.
+  (b) Một ý ghi "Chưa có" trong khi kế hoạch và tin bài của đúng việc đó đang dùng ở ý khác. (c) Một ý của năm nay lấy kế hoạch của năm học trước làm minh chứng.
+- Nguyên nhân gốc: (a) `lech.dung` luôn có giá trị nên câu viết, trang và tệp Word đều dùng số đó dù chưa ai chọn. (b) `_doc_lai` bỏ hết minh chứng sai rồi dừng, không thử minh chứng của ý khác;
+  `_dung_chung` chỉ xét khi tên hồ sơ trùng chữ với ý. (c) Việc loại hồ sơ năm trước chỉ nằm trong lời nhắc cho AI.
+- Cách sửa: (a) `hien`, `chu_y`: chưa ai chọn thì chương trình thay chỗ đó bằng "........" và ghi nguồn nào nói gì; danh sách "Chỗ cần điền" ở cuối trang và cuối tệp Word; người điền thì chương trình đặt thẳng vào ô, không gọi AI.
+  (b) `_nguon_chung`: ý trống được xét với mọi minh chứng đang dùng, cả lúc tìm lẫn lúc đọc lại. (c) `_ke_hoach_nam_cu`: chương trình tự loại, trừ khi thông tư đòi so với năm trước hoặc duy trì qua các năm. `uoc_tinh` tính lại theo 3 lần đo 28/12.
+- Phép thử chặn tái phát: `kiem-thu/test_tu_danh_gia.py::test_nguon_lech_thi_de_trong`, `::test_mat_het_minh_chung_thi_tim_bu`, `::test_ke_hoach_nam_truoc_khong_dung_cho_nam_nay`; chạy trang và tệp Word với 1.000 hồ sơ và 3.600 tin giả. Chưa chạy lại với AI thật.
+- Bài học chung: không biết chắc thì để trống và nói rõ vì sao, không chọn hộ người dùng.
+- PR: #40
+
 ## 10. Tự đánh giá: kế hoạch viết như việc đã làm, mức và câu viết nói hai điều khác nhau (24/12/2026)
 - Triệu chứng: chạy AI thật 3 tiêu chí (42 ý). Hai ý chỉ có bản kế hoạch mà câu đọc như việc đã làm ("Sau mỗi kì giám sát, ... cùng rút kinh nghiệm").
   Một ý xếp "Mới có kế hoạch" nhưng câu lại kể hoạt động đã tổ chức, kèm mã minh chứng của ý khác. Số tiền web báo trước chỉ bằng khoảng 40% tiền thật.
@@ -10,7 +21,7 @@ Không ghi tên học sinh, số định danh hay dữ liệu thật; chỉ mô 
   (b) `soat_van` thấy mã của ý khác thì chỉ tô cam, vẫn giữ câu. (c) `uoc_tinh` tính theo lần đo đầu, trước khi có dò lại, đối chiếu và đọc lại.
 - Cách sửa: `_ro_ke_hoach`: câu chỉ dựa vào kế hoạch mà không nhắc tới kế hoạch thì chương trình thêm "Theo kế hoạch", câu có chữ "đã" thì cảnh báo cho người xem;
   `_bo_ma_la`: bỏ mã, bỏ câu của ý khác và hiện câu đã bỏ; `_doc_lai`: AI nhận có minh chứng về việc đã làm thì không hạ xuống "Mới có kế hoạch"; `uoc_tinh`, `uoc_doc_lai` tính lại theo 5 lần đo thật.
-- Phép thử chặn tái phát: `kiem-thu/test_tu_danh_gia.py::test_ke_hoach_khong_bi_viet_nhu_da_lam`, `::test_co_viec_da_lam_thi_khong_ha_thanh_ke_hoach`. Chưa chạy lại với AI thật.
+- Phép thử chặn tái phát: `kiem-thu/test_tu_danh_gia.py::test_ke_hoach_khong_bi_viet_nhu_da_lam`, `::test_co_viec_da_lam_thi_khong_ha_thanh_ke_hoach`. Đã chạy lại với AI thật 28/12: câu dựa vào kế hoạch đều ghi rõ là kế hoạch; số tiền báo trước vẫn thấp hơn thật khoảng 20–30% (xem mục 11).
 - Bài học chung: điều gì chương trình biết chắc (loại hồ sơ, mã thuộc ý nào) thì chương trình tự quyết, không để AI nhớ hộ.
 - PR: #39
 
@@ -23,7 +34,7 @@ Không ghi tên học sinh, số định danh hay dữ liệu thật; chỉ mô 
 - Phép thử chặn tái phát: `kiem-thu/test_tu_danh_gia.py::test_minh_chung_y_khac_co_ten_dung_viec`, `::test_cau_khong_bi_cut`, `::test_tin_co_ten_dung_viec_duoc_uu_tien`. Đã chạy lại với AI thật 24/12: ý phòng cháy có tin bài tập huấn, không còn câu cụt (ý từng bị cụt lần này không có minh chứng nên phần (b) chưa được thử thẳng).
 - Tái phát 24/12/2026: báo cáo ghi thiếu hoạt động thể chất, thẩm mỹ và kênh thông tin với phụ huynh, trong khi website trường có tin hội thao, văn nghệ, họp phụ huynh.
   Lần sửa trên chỉ giúp khi tin đã nằm ở ý khác hoặc tên tin trùng từ khóa; ý "Một phần" vẫn không được dò lại và AI không biết website có những tin gì.
-  Nay `_do_lai` xét mọi ý chưa "Có", cho AI xem tên mọi tin bài của năm học (tối đa 400) kèm phần còn thiếu, rồi AI gọi đúng tin. Phép thử thêm: `::test_y_mot_phan_van_duoc_do_lai_theo_ten_tin`; chạy trang với 1.000 hồ sơ và 3.600 tin giả. Chưa chạy lại với AI thật.
+  Nay `_do_lai` xét mọi ý chưa "Có", cho AI xem tên mọi tin bài của năm học (tối đa 400) kèm phần còn thiếu, rồi AI gọi đúng tin. Phép thử thêm: `::test_y_mot_phan_van_duoc_do_lai_theo_ten_tin`; chạy trang với 1.000 hồ sơ và 3.600 tin giả. Đã chạy lại với AI thật 28/12: các ý đó đã dùng tin hội thao, văn nghệ, họp phụ huynh.
 - Bài học chung: chữ đưa cho AI không được cắt giữa câu; minh chứng tìm được ở một chỗ phải dùng được cho cả báo cáo.
 - PR: #37, #39
 

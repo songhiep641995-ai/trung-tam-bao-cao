@@ -422,6 +422,10 @@ button:disabled { opacity:.5; cursor:not-allowed; }
 .giay-bc.tdg { padding:28px 32px; overflow-x:auto; min-width:0; } .giay-bc.tdg th { border:1px solid #9ca3af; padding:6px 8px; background:none; }
 .giay-bc.tdg .cau { cursor:pointer; border-radius:4px; } .giay-bc.tdg .cau:hover, .giay-bc.tdg .cau.chon { background:#eff6ff; }
 .giay-bc.tdg .cau.cb { background:#fff7ed; box-shadow:-3px 0 0 var(--cam); }
+.hai-ben-bc.rong > div { min-width:0; }
+.can-dien .cd { display:grid; grid-template-columns:1fr 1fr; gap:14px; padding:12px 0; border-top:1px solid var(--vien); font-size:14.5px; } .can-dien .cd .dong-nho { display:block; margin-top:4px; }
+.can-dien .cd select, .can-dien .cd input, .can-dien .cd textarea { margin:0 0 6px; font-size:14px; } .can-dien > button { margin-top:12px; }
+@media (max-width: 860px) { .can-dien .cd { grid-template-columns:1fr; gap:6px; } }
 .cu-moi { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:12px; } .cu-moi>div>div { padding:10px 12px; border-radius:8px; }
 .cu-bo { background:#fef2f2; text-decoration:line-through; text-decoration-color:#f87171; }
 .dl-y { border-top:1px solid #dbeafe; padding:8px 0; margin-top:8px; } .dl-y summary { cursor:pointer; line-height:1.7; } .dl-y summary .dong-nho { display:block; font-weight:400; margin-left:16px; }
