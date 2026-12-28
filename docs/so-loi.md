@@ -12,7 +12,7 @@ Không ghi tên học sinh, số định danh hay dữ liệu thật; chỉ mô 
   Che tên có trong bảng mã không đi qua danh sách này. Máy chủ dùng chung danh sách (`the_thuc.py`) cho tin bài và trang Soát; lời nhắc AI có thêm phần giải nghĩa thể thức.
 - Phép thử chặn tái phát: `kiem-thu/test_che_ten_trinh_duyet.py::test_the_thuc_khong_phai_ten` (có các ca tên học sinh nằm sát phần thể thức).
 - Bài học chung: báo nhầm nhiều cũng là lỗi an toàn, vì người dùng sẽ bỏ qua cả cảnh báo đúng. So chữ tiếng Việt phải giữ dấu khi văn bản có dấu.
-- PR: #PRSO
+- PR: #43
 
 ## 11. Tự đánh giá: hai nguồn lệch nhau thì web tự chọn một; ý báo "Chưa có" dù ý bên cạnh đang có minh chứng (28/12/2026)
 - Triệu chứng: chạy AI thật 3 tiêu chí (42 ý). (a) Kế hoạch và tin bài ghi hai ngày khác nhau cho cùng một chuyến đi, web tạm dùng một ngày và viết vào báo cáo.
