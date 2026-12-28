@@ -179,6 +179,11 @@ mark { background:#fef08a; color:inherit; padding:0 1px; border-radius:3px; }
 .cham i:nth-child(2) { animation-delay:.15s; } .cham i:nth-child(3) { animation-delay:.3s; }
 @keyframes cham { 50% { opacity:.3; } }
 @media (max-width:760px) { .bb { right:12px; bottom:12px; } .bb-nut { right:12px; bottom:12px; } }
+/* GĐ12: Bé Mây trả lời từ Sổ sự kiện */
+.ds-so > div, .nguon-so > div { padding:7px 0; border-top:1px solid var(--vien); overflow-wrap:anywhere; }
+.ds-so > div > b, .ds-so > div > span, .nguon-so > div > a, .nguon-so > div > span { display:block; }
+.ds-so b { font-weight:600; } .nguon-so { font-size:13px; margin-bottom:6px; }
+.nguon-so q { display:block; margin-top:3px; color:#374151; font-style:italic; }
 /* GĐ8: bảng số liệu trong Trợ lý số */
 .bang-so { width:100%; table-layout:fixed; border-collapse:collapse; background:#fff; border:1px solid var(--vien); border-radius:10px; margin:6px 0; }
 .bang-so td { padding:6px 10px; }

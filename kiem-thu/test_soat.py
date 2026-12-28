@@ -24,6 +24,8 @@ def ho_so(tmp_path_factory):
 def kho(tmp_path, monkeypatch, ho_so):
     from app.kho import ai, csdl
     monkeypatch.setattr(csdl, "THU_MUC_KHO", str(tmp_path / "kho"))
+    from app.kho import web_truong
+    monkeypatch.setattr(web_truong, "THU_MUC_ANH", str(tmp_path / "kho" / "anh-web"))
     monkeypatch.setattr(csdl, "DUONG_DAN_DB", str(tmp_path / "kho" / "kho.db"))
     monkeypatch.setattr(ai, "_tep_cai_dat", lambda: str(tmp_path / "cai-dat-ai.json"))
     monkeypatch.setattr(ai, "co_ai", lambda: True)

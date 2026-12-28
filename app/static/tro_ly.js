@@ -11,7 +11,7 @@
   try { tt = JSON.parse(sessionStorage.getItem(KHOA)) || {}; } catch (e) { tt = {}; }
   tt.tin = tt.tin || [];
   const luu = () => sessionStorage.setItem(KHOA, JSON.stringify({ mo: tt.mo, tin: tt.tin.slice(-30) }));
-  const GOI_Y = ['Trường có bao nhiêu giáo viên nam?', 'Báo cáo sơ kết thư viện 2025-2026', '460/KH-ĐĐ'];
+  const GOI_Y = ['Trường có bao nhiêu giáo viên nam?', 'Kế hoạch nào chưa có ảnh minh chứng?', 'Báo cáo sơ kết thư viện 2025-2026', '460/KH-ĐĐ'];
 
   const tao = (the, lop, chu) => { const e = document.createElement(the); if (lop) e.className = lop; if (chu != null) e.textContent = chu; return e; };
   const tr = m => (m.truoc ? '&truoc=' + encodeURIComponent(m.truoc) : '') + (m.truoc_sql ? '&truoc_sql=' + encodeURIComponent(m.truoc_sql) : '');
@@ -60,22 +60,62 @@
     else d.append(tao('p', 'xn xam', sl.trang_thai === 'ai_ban' ? TEN + ' đang bận, số trên do chương trình tự tìm, chưa xác nhận.' : 'Số trên do chương trình tự tìm, chưa xác nhận.'));
     return d;
   }
+  const lkNguon = (url, chu) => {      // nguồn: trang trong web, hoặc tin bài trên website trường (mở thẻ mới)
+    if (!/^(\/(?!\/)|https?:\/\/)/.test(url)) return tao('span', '', chu);
+    const a = lk(url, chu); a.title = chu; if (url[0] !== '/') { a.target = '_blank'; a.rel = 'noopener'; } return a;
+  };
+  const TEN_COT = { ho_ten: 'Họ tên', ten: 'Tên', so_hieu: 'Số hiệu', gia_tri: 'Giá trị', don_vi: 'Đơn vị', nam_hoc: 'Năm học', ho_so: 'Hồ sơ',
+    chu_de: 'Chủ đề', ngay_ky: 'Ngày ký', tinh_trang_anh: 'Ảnh', so_anh: 'Số ảnh', so_tin: 'Số tin', tieu_de: 'Tin bài', ngay_dang: 'Ngày đăng',
+    ke_hoach: 'Kế hoạch', trang: 'Trang', cau_goc: 'Câu gốc', tinh_trang: 'Tình trạng', chuyen_muc: 'Mục', ngay_tin_dau: 'Tin đầu', ngay_tin_cuoi: 'Tin cuối' };
+  const tenCot = c => TEN_COT[c] || c.replace(/_/g, ' ');
+  const HIEN = 60;
+  function bangKQ(kq) {
+    const link = kq.link || {}, hang = kq.hang.slice(0, HIEN), d = tao('div'), o = v => Object.hasOwn(link, v) ? lkNguon(link[v], v) : document.createTextNode(v);
+    if (kq.link && kq.tieu_de.length > 2) {        // Sổ sự kiện: tên dài, nhiều cột → mỗi dòng một mục cho dễ đọc
+      const i0 = Math.max(0, kq.tieu_de.findIndex(c => c === 'ten' || c === 'tieu_de'));
+      const ds = tao('div', 'ds-so');
+      hang.forEach(h => {
+        const m = tao('div'), b = tao('b'), p = tao('span', 'nho'); b.append(o(h[i0])); m.append(b);
+        h.forEach((v, i) => { if (i === i0 || !v) return; if (p.childNodes.length) p.append(' · '); p.append(tenCot(kq.tieu_de[i]) + ': ', o(v)); });
+        m.append(p); ds.append(m);
+      });
+      d.append(ds);
+    } else {
+      const t = tao('table', 'bang-so'), th = tao('tr');
+      kq.tieu_de.forEach(c => th.append(tao('th', '', tenCot(c)))); t.append(th);
+      hang.forEach(h => { const r = tao('tr'); h.forEach(v => { const td = tao('td'); td.append(o(v)); r.append(td); }); t.append(r); });
+      d.append(t);
+    }
+    if ((kq.tong || kq.hang.length) > HIEN) d.append(tao('p', 'nho', 'Đang hiện ' + HIEN + ' dòng đầu trong ' + kq.tong + ' dòng.'));
+    return d;
+  }
+  function dsNguon(ds) {
+    const d = tao('div', 'nguon-so');
+    ds.forEach(n => { const m = tao('div'); m.append(lkNguon(n.url, n.ten)); if (n.mo) m.append(tao('span', 'nho', n.mo)); if (n.trich) m.append(tao('q', '', n.trich)); d.append(m); });
+    return d;
+  }
   // Dữ liệu trường: con số do chương trình đếm trong bảng HS/GV/lớp
   function dlTraLoi(m) {
     const dl = m.dl || m.kq.dl, d = tao('div', 'so-lieu');
     if (m.dl_cho) { const p = tao('p', 'nho'); const c = tao('span', 'cham'); c.append(tao('i'), tao('i'), tao('i')); p.append(c, ' Đang hiểu câu hỏi…'); d.append(p); return d; }
     if (dl.trang_thai === 'ai_ban') { d.append(tao('p', '', TEN + ' đang bận, thầy cô hỏi lại sau ít phút, hoặc hỏi gọn hơn (vd "lớp 3A có bao nhiêu em nữ").')); return d; }
-    if (dl.trang_thai === 'hoi_lai' || dl.trang_thai === 'khong_co') { d.append(tao('p', '', dl.cau_tra_loi)); return d; }
+    if (dl.trang_thai === 'hoi_lai' || dl.trang_thai === 'khong_co') {
+      d.append(tao('p', '', dl.cau_tra_loi));
+      if (dl.nguon_ds && dl.nguon_ds.length) d.append(tao('p', 'nho', 'Gần nhất em tìm được:'), dsNguon(dl.nguon_ds));
+      return d;
+    }
     if (dl.trang_thai === 'loi_sql') { d.append(tao('p', '', 'Em hiểu câu hỏi nhưng chưa tra được (' + (dl.ly_do || 'lỗi') + '). Thầy cô hỏi cách khác giúp em nhé.')); return d; }
+    if (dl.trang_thai === 'xong' && dl.cach === 'doc') {      // GĐ12: AI đọc tin bài, hồ sơ; kèm câu gốc
+      const p = tao('p'); p.append(tao('b', '', dl.cau_tra_loi)); d.append(p);
+      if (dl.ghi_chu) d.append(tao('p', 'xn cam', dl.ghi_chu));
+      d.append(tao('p', 'nho', 'Câu gốc:'), dsNguon(dl.nguon_ds));
+      return d;
+    }
     if (dl.trang_thai === 'xong' && dl.sql) {          // GĐ10: AI hiểu câu hỏi, chương trình chạy và đếm
       const p = tao('p'); p.append(tao('b', '', dl.cau_tra_loi)); d.append(p);
       if (dl.ghi_chu) d.append(tao('p', 'nho', dl.ghi_chu));
-      if (dl.bang_kq && dl.bang_kq.hang.length) {
-        const t = tao('table', 'bang-so'), th = tao('tr');
-        dl.bang_kq.tieu_de.forEach(c => th.append(tao('th', '', c))); t.append(th);
-        dl.bang_kq.hang.slice(0, 60).forEach(h => { const r = tao('tr'); h.forEach(v => r.append(tao('td', '', v))); t.append(r); });
-        d.append(t);
-      }
+      if (dl.bang_kq && dl.bang_kq.hang.length) d.append(bangKQ(dl.bang_kq));
+      if (dl.nguon_ds && dl.nguon_ds.length) d.append(dsNguon(dl.nguon_ds));
       d.append(tao('p', 'nho', 'Nguồn: ' + dl.nguon + ' · ' + TEN + ' hiểu câu hỏi, chương trình đếm' + (dl.cach === 'da_luu' ? ' (câu đã hỏi trước đó).' : '.')));
       return d;
     }
@@ -136,7 +176,7 @@
   function veTin() {
     if (!tt.mo || !than) return;
     than.replaceChildren();
-    than.append(tao('div', 'tn bot', 'Chào ' + NGUOI + '. Thầy cô hỏi về hồ sơ, học sinh, giáo viên hay lớp học đều được, có dấu hay không dấu cũng được.'));
+    than.append(tao('div', 'tn bot', 'Chào ' + NGUOI + '. Thầy cô hỏi về hồ sơ, kế hoạch, hoạt động của trường, học sinh, giáo viên hay lớp học đều được, có dấu hay không dấu cũng được.'));
     if (!tt.tin.length) {
       const g = tao('div', 'goi-y-bb');
       GOI_Y.forEach(c => { const n = tao('button', '', c); n.type = 'button'; n.onclick = () => hoi(c); g.append(n); });

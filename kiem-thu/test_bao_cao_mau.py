@@ -18,6 +18,8 @@ tc = pytest.mark.tieu_chi
 def kho(tmp_path, monkeypatch):
     from app.kho import csdl, ai, hoi_sql
     monkeypatch.setattr(csdl, "THU_MUC_KHO", str(tmp_path / "kho"))
+    from app.kho import web_truong
+    monkeypatch.setattr(web_truong, "THU_MUC_ANH", str(tmp_path / "kho" / "anh-web"))
     monkeypatch.setattr(csdl, "DUONG_DAN_DB", str(tmp_path / "kho" / "kho.db"))
     monkeypatch.setattr(hoi_sql, "DUONG_DAN_DB", str(tmp_path / "kho" / "kho.db"))   # kết nối chỉ đọc của Bé Mây
     monkeypatch.setattr(ai, "_tep_cai_dat", lambda: str(tmp_path / "cai-dat-ai.json"))
