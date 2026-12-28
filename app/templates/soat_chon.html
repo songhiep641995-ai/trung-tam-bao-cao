@@ -1,6 +1,6 @@
 {% extends "nen.html" %}{% block tieu_de %}Soát trước khi nộp{% endblock %}
 {% block noi_dung %}
-<p><a href="{{ '/soat-truoc-khi-nop/' ~ bo.id if bo and bo.lan else '/soat-truoc-khi-nop' if bo else '/tu-danh-gia' }}">← {{ "Kết quả soát" if bo and bo.lan else "Soát trước khi nộp" if bo else "Báo cáo tự đánh giá" }}</a></p>
+<p><a href="{{ '/soat-truoc-khi-nop/' ~ bo.id if bo and bo.lan else '/soat-truoc-khi-nop' if bo else '/bao-cao' }}">← {{ "Kết quả soát" if bo and bo.lan else "Soát trước khi nộp" if bo else "Báo cáo từ mẫu" }}</a></p>
 <div class="dau-trang"><div><h1>{{ "Thay tệp và soát lại" if bo and bo.lan else "Soát trước khi nộp" }}</h1>
 <p class="mo">{% if bo %}{{ bo.ten }}, năm học {{ bo.nam_hoc }}. {% if bo.lan %}Web chỉ đọc lại tệp mới. Chỗ đã bỏ qua không báo lại.{% endif %}{% else %}Chọn bộ hồ sơ sắp nộp. Web đọc chéo các tệp và chỉ ra chỗ cần sửa.{% endif %}</p></div></div>
 {% if bao %}<p class="tot">{{ bao }}</p>{% endif %}<p class="loi" id="loi" {% if not loi %}hidden{% endif %}>{{ loi or "" }}</p>
@@ -48,9 +48,10 @@
 </div></div>
 <input type="file" id="o-thay" hidden aria-label="Tệp thay">
 <script type="application/json" id="can-bo">{{ can_bo|tojson }}</script>
-<script src="/static/che-ten/loi.js?v=2"></script>
+<script src="/static/che-ten/loi.js?v=3"></script>
+<script src="/static/che-ten/the-thuc.js?v=1"></script>
 <script src="/static/che-ten/bang-ma.js?v=3"></script>
 <script src="/static/che-ten/thu-vien/jszip.min.js"></script>
-<script src="/static/che-ten/che-tep.js?v=1"></script>
-<script src="/static/che-ten/soat-chon.js?v=1"></script>
+<script src="/static/che-ten/che-tep.js?v=2"></script>
+<script src="/static/che-ten/soat-chon.js?v=2"></script>
 {% endblock %}

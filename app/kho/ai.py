@@ -24,6 +24,8 @@ import time
 import urllib.error
 import urllib.request
 
+from . import the_thuc
+
 
 class LoiAI(RuntimeError):
     pass
@@ -144,7 +146,9 @@ def doc_so_hieu_trong_anh(anh_png: bytes) -> str:
     return so if re.fullmatch(r"\d{1,5}", so) else ""
 
 
-LOI_NHAC_CHEP_TRANG = """Ảnh là một trang văn bản tiếng Việt được quét (kế hoạch, báo cáo, quyết định... của trường học).
+LOI_NHAC_CHEP_TRANG = the_thuc.CHO_AI + """
+
+Ảnh là một trang văn bản tiếng Việt được quét (kế hoạch, báo cáo, quyết định... của trường học).
 Hãy CHÉP LẠI NGUYÊN VĂN mọi chữ trên trang, đúng chính tả và đúng DẤU tiếng Việt như trong ảnh.
 - Giữ thứ tự từ trên xuống, mỗi dòng của văn bản một dòng. Phần đầu hai cột (tên cơ quan bên trái, quốc hiệu bên phải) thì chép cột trái trước rồi cột phải.
 - Giữ nguyên mọi con số, dấu chấm phẩy trong số (1.318; 92,35%), số hiệu (Số: 432/KH-ĐĐ), ngày tháng.

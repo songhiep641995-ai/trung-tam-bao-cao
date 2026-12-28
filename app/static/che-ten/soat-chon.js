@@ -18,13 +18,6 @@
   const loi = t => { $("loi").textContent = t; $("loi").hidden = !t; if (t) $("loi").scrollIntoView({ block: "center", behavior: "smooth" }); };
   const the = (ten, chu, lop) => { const e = document.createElement(ten); if (chu != null) e.textContent = chu; if (lop) e.className = lop; return e; };
 
-  /* Chữ viết hoa đầu văn bản, bỏ dấu thì giống họ người (TRƯỜNG ~ Trương, TỜ TRÌNH ~ Từ). Báo nhầm ở mọi tệp thì người dùng sẽ bấm "Đã xem" cho qua. */
-  const KHONG_PHAI_HO = new Set("trường tờ tự tư tử độ đô đồ đổ đỏ hộ họ hỗ lễ phần phân phản".split(" "));
-  function nghiThat(tim, cum) {
-    const tu = cum.normalize("NFC").split(" ");
-    return !KHONG_PHAI_HO.has(tu[0].toLowerCase()) || tim.nghiTen(tu.slice(1).join(" ")).some(c => nghiThat(tim, c));
-  }
-
   async function trangThaiBang() {
     coBang = BM.daCo() && await BM.docLai().catch(() => false);
     const o = $("bang-ma");
@@ -74,7 +67,7 @@
         if (kq.trang_thai === "loi") { boQuaTep.push(`${f.name} (${kq.loi})`); continue; }
         if (coBang) { h.tep = new File([kq.blob], kq.ten_ra, { type: kq.blob.type || f.type }); h.ten = kq.ten_ra; h.soTen = bc.so_ten; }
         if (kq.trang_thai === "khong_che") h.lyDo.push(bc.ghi_chu[0] || "máy không dò được tên");
-        const nghi = bc.nghi.filter(c => nghiThat(tim, c));
+        const nghi = bc.nghi;
         if (nghi.length) h.lyDo.push("giống tên người: " + nghi.slice(0, 4).join(", ") + (nghi.length > 4 ? "…" : ""));
         if (bc.ghi_chu.some(g => /trang scan/.test(g))) h.lyDo.push("bản quét, máy không dò được tên");
       }

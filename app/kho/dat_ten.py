@@ -20,6 +20,9 @@ LOAI_VAN_BAN = {
     "BIÊN BẢN": "BB", "HƯỚNG DẪN": "HD", "CHƯƠNG TRÌNH": "CTr", "ĐỀ ÁN": "ĐA", "PHƯƠNG ÁN": "PA",
     "QUY CHẾ": "QC", "QUY ĐỊNH": "QyĐ", "GIẤY MỜI": "GM", "DANH SÁCH": "DS", "NGHỊ QUYẾT": "NQ",
     "THÔNG TƯ": "TT", "CÔNG VĂN": "CV", "GIẤY GIỚI THIỆU": "GGT", "BẢN CAM KẾT": "CK", "KẾT LUẬN": "KL",
+    "CHỈ THỊ": "CT", "THÔNG CÁO": "TC", "DỰ ÁN": "DA", "HỢP ĐỒNG": "HĐ", "CÔNG ĐIỆN": "CĐ", "BẢN GHI NHỚ": "BGN",
+    "BẢN THỎA THUẬN": "BTT", "GIẤY ỦY QUYỀN": "GUQ", "GIẤY NGHỈ PHÉP": "GNP", "PHIẾU GỬI": "PG", "PHIẾU CHUYỂN": "PC",
+    "PHIẾU BÁO": "PB",   # đủ tên loại theo NĐ 30/2020, Phụ lục III
     "THƯ MỤC": "TM", "PHIẾU": "PH", "BẢN TỰ ĐÁNH GIÁ": "TĐG", "BÁO CÁO TỰ ĐÁNH GIÁ": "BC",
 }
 _LOAI_SAP = sorted(LOAI_VAN_BAN, key=len, reverse=True)

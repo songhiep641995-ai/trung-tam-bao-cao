@@ -12,10 +12,12 @@ import json
 import re
 import time
 
-from . import ai, csdl, tim
+from . import ai, csdl, the_thuc, tim
 from .chu import bo_dau
 
-LOI_NHAC = """Bạn là cán bộ văn thư của một trường tiểu học, giúp tìm hồ sơ trong kho.
+LOI_NHAC = the_thuc.CHO_AI + """
+
+Bạn là cán bộ văn thư của một trường tiểu học, giúp tìm hồ sơ trong kho.
 Người dùng hỏi: «{cau}»
 
 Chương trình tìm được các hồ sơ sau (chỉ có tên, chưa có nội dung):

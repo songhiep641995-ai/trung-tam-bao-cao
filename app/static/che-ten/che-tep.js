@@ -69,7 +69,10 @@
       return nguCanhHang.get(tr);
     };
     for (const p of [...xml.getElementsByTagNameNS(ns, "p")]) {
-      const nut = [...p.getElementsByTagNameNS(ns, "t")].filter(t => tren(t, ns, "p") === p);
+      // Xuống dòng, phím Tab trong đoạn tính là khoảng cách: không có thì "Nguyễn Văn An" + "Lớp 3A" dính liền, không nhận ra tên.
+      const nut = [...p.getElementsByTagNameNS(ns, "*")].filter(t => tren(t, ns, "p") === p)
+        .map(t => t.localName === "t" ? t : ["br", "cr"].includes(t.localName) ? { textContent: "\n" }
+          : t.localName === "tab" && t.parentNode.localName === "r" ? { textContent: "\t" } : null).filter(Boolean);
       const chu = nut.map(n => n.textContent).join("");
       if (!chu.trim()) continue;
       const h = hangCua(p);

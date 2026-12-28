@@ -32,7 +32,7 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
-from . import csdl
+from . import csdl, the_thuc
 from .chu import bo_dau, cat_gon
 
 GOC = os.environ.get("WEB_TRUONG_URL", "https://thdongdatanbinh.hcm.edu.vn").rstrip("/")
@@ -304,10 +304,12 @@ def che_ten(chu: str, can_bo: set[str]) -> str:
     Tin bài hay nêu tên học sinh đạt giải; tên phải được che trước khi lưu vào kho và trước khi gửi AI."""
     from .soat import RE_TEN_NGUOI
     ra, cuoi = [], 0
-    for m in RE_TEN_NGUOI.finditer(chu or ""):
+    for m in the_thuc.cac_ten(RE_TEN_NGUOI, chu):
         ten = bo_dau(re.sub(r"\s+", " ", m.group(1)))
         truoc = bo_dau(chu[max(0, m.start() - 14):m.start()])
-        if ten.startswith("ho chi minh") or ten in can_bo or re.search(r"\b(thay|co|gv|gvcn|ong|ba|dong chi|d/c|truong|duong|bac)\W*$", truoc):
+        # "Lớp trưởng", "liên đội trưởng" là học sinh; "hiệu trưởng", "tổ trưởng" chuyên môn là cán bộ
+        em = re.search(r"\b(lop|doi) truong\W*$", truoc)
+        if ten in can_bo or not em and re.search(r"\b(thay|co|gv|gvcn|ong|ba|dong chi|d/c|truong|duong|bac)\W*$", truoc):
             continue
         ra += [chu[cuoi:m.start(1)], "[đã che tên]"]
         cuoi = m.end(1)
