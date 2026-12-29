@@ -1,50 +1,50 @@
-{% extends "nen.html" %}{% block tieu_de %}Cài đặt AI{% endblock %}
+{% extends "nen.html" %}{% import "_khung.html" as k %}{% block tieu_de %}Cài đặt AI{% endblock %}
+{% macro usd(so) %}{{ "%.4f"|format(so)|replace(".", ",") }}{% endmacro %}
 {% block noi_dung %}
-<h1>Cài đặt AI</h1>
-<p class="nho">Bộ não của {{ ten_tro_ly }}. AI chỉ đọc câu hỏi và mô tả các cột dữ liệu, không thấy danh sách; con số do chương trình đếm.</p>
-{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
-{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+{% call k.dau_cd(toi, "ai") %}{% endcall %}
+{{ k.bao_loi(bao, loi) }}
 <form method="post" class="hop">
-  <h2>Não đang dùng: {{ nao }}</h2>
-  <label>Chọn não
+  <div class="hai-cot">
+  <label>AI đang dùng
     <select name="nao">
-      <option value="claude" {% if cd.get('nao','claude') == 'claude' %}selected{% endif %}>Claude (trả phí theo câu hỏi, nhanh)</option>
-      <option value="gemma" {% if cd.get('nao') == 'gemma' %}selected{% endif %}>Gemma 4 (miễn phí, mã nguồn mở, chậm, hay bận)</option>
+      <option value="claude" {% if cd.get('nao','claude') == 'claude' %}selected{% endif %}>Claude (trả phí, nhanh)</option>
+      <option value="gemma" {% if cd.get('nao') == 'gemma' %}selected{% endif %}>Gemma 4 (miễn phí, chậm, hay bận)</option>
     </select></label>
   <label>Mô hình Claude
     <select name="mo_hinh_claude">
       {% for ma, ten in mo_hinh.items() %}<option value="{{ ma }}" {% if ma == mo_hinh_chon %}selected{% endif %}>{{ ten }}</option>{% endfor %}
-    </select></label>
-  <label>Khóa Claude (API key, bắt đầu bằng sk-ant-)
-    <input type="password" name="khoa" autocomplete="off" placeholder="{% if co_khoa %}Đã có khóa …{{ duoi_khoa }} (để trống nếu không đổi){% else %}Dán khóa từ platform.claude.com{% endif %}"></label>
-  <label>Giải nghĩa chữ riêng của trường (AI luôn làm theo; mỗi dòng một ý)
-    <textarea name="ban_do" rows="9">{{ ban_do }}</textarea></label>
+    </select></label></div>
+  <label>Khóa Claude
+    <input type="password" name="khoa" autocomplete="off" placeholder="{% if co_khoa %}Đã có khóa …{{ duoi_khoa }}, để trống nếu không đổi{% else %}Dán khóa từ platform.claude.com, bắt đầu bằng sk-ant-{% endif %}"></label>
+  <details class="gon"><summary>Giải nghĩa chữ riêng của trường</summary>
+    <label>AI luôn làm theo, mỗi dòng một ý<textarea name="ban_do" rows="9">{{ ban_do }}</textarea></label></details>
   <button class="chinh">Lưu</button>
+  <p class="dong-tt" style="margin-bottom:0">Đang chạy: {{ nao }}. AI chỉ đọc câu hỏi và mô tả các cột dữ liệu, không thấy danh sách học sinh.</p>
 </form>
-<form method="post" action="/cai-dat-ai/ocr" class="hop" id="ocr">
-  <h2>Đọc ảnh quét (OCR)</h2>
-  <p class="nho">Bộ chữ Tesseract: {% if ocr.bo_chu_tot %}bản tốt nhất (12 MB){% else %}bản rút gọn (đang tải bản tốt nhất){% endif %}.
-    Trong kho có {{ ocr.ho_so }} hồ sơ quét, khoảng {{ ocr.trang }} trang{% if ocr.da_ai %}, {{ ocr.da_ai }} hồ sơ đã do AI đọc{% endif %}.</p>
-  <label><input type="checkbox" name="ocr_ai" value="1" {% if cd.get('ocr_ai_bat') %}checked{% endif %} {% if not co_khoa %}disabled{% endif %}>
-    Dùng Claude (Haiku) chép chữ trang quét – chính xác hơn, đọc được cả chữ viết tay; khoảng 0,001 USD (~25đ) một trang</label>
-  <p class="nho">Đọc lại {{ ocr.trang }} trang đang có bằng AI: ước tính {{ "%.4f"|format(ocr.usd)|replace(".", ",") }} – {{ "%.4f"|format(ocr.usd_cao)|replace(".", ",") }} USD
-    (chưa gồm đọc hiểu con số lại, xem ở Sổ sự kiện).{% if ocr.da_trang %} Đã tiêu cho {{ ocr.da_trang }} trang: {{ "%.4f"|format(ocr.da_tieu)|replace(".", ",") }} USD.{% endif %}
-    Tắt ô trên thì đọc lại bằng Tesseract bản tốt + từ điển (miễn phí).</p>
-  <label>Từ điển sửa dấu của trường (mỗi dòng một cụm từ hai chữ trở lên; OCR đọc cùng chữ cái mà sai dấu thì sửa theo đây)
-    <textarea name="tu_dien" rows="6" placeholder="Ngô Thị Mỹ Linh&#10;Lớp học mở">{{ cd.get('tu_dien_ocr', '') }}</textarea></label>
-  <p class="nho"><small>Đã có sẵn {{ so_tu_san }} cụm hay gặp (Đống Đa, Tân Hòa, triển khai, kết quả, Hiệu trưởng…).</small></p>
-  <button class="chinh" name="hanh_dong" value="luu">Lưu</button>
-  {% if ocr.ho_so %}<button name="hanh_dong" value="doc_lai">Lưu và đọc lại {{ ocr.ho_so }} hồ sơ quét</button>{% endif %}
-</form>
-<form method="post" action="/cai-dat-ai/thu" class="hop">
-  <h2>Chạy bộ câu hỏi thử</h2>
-  <p class="nho">Hỏi {{ so_cau }} câu mẫu (đếm, hỏi tên, hỏi nối tiếp, câu mơ hồ, Sổ sự kiện). Mất khoảng 1–2 phút, ước tính 0,02 USD với Haiku.</p>
-  <button>Chạy thử</button>
-</form>
+
+<details class="mo-ra" id="ocr"><summary>Đọc ảnh quét và sửa dấu</summary><form method="post" action="/cai-dat-ai/ocr">
+  <label class="dong"><input type="checkbox" name="ocr_ai" value="1" {% if cd.get('ocr_ai_bat') %}checked{% endif %} {% if not co_khoa %}disabled{% endif %}>
+    <span>Dùng Claude (Haiku) đọc trang quét: chính xác hơn, đọc được cả chữ viết tay, khoảng 25đ một trang</span></label>
+  <p class="dong-tt">Kho có {{ ocr.ho_so }} hồ sơ quét, khoảng {{ ocr.trang }} trang{% if ocr.da_ai %}, {{ ocr.da_ai }} hồ sơ đã do AI đọc{% endif %}. Đọc lại hết bằng AI: ước tính {{ usd(ocr.usd) }} – {{ usd(ocr.usd_cao) }} USD. Tắt ô trên thì đọc miễn phí bằng Tesseract (bộ chữ {% if ocr.bo_chu_tot %}tốt nhất{% else %}rút gọn, đang tải bản tốt nhất{% endif %}).</p>
+  <label>Từ điển sửa dấu, mỗi dòng một cụm từ hai chữ trở lên
+    <textarea name="tu_dien" rows="6" placeholder="Trần Thị Thử&#10;Lớp học mở">{{ cd.get('tu_dien_ocr', '') }}</textarea></label>
+  <p class="dong-tt">Đã có sẵn {{ so_tu_san }} cụm hay gặp như Đống Đa, Tân Hòa, Hiệu trưởng.</p>
+  <div class="hang"><button class="chinh" name="hanh_dong" value="luu">Lưu</button>
+  {% if ocr.ho_so %}<button name="hanh_dong" value="doc_lai">Lưu và đọc lại {{ ocr.ho_so }} hồ sơ quét</button>{% endif %}</div>
+</form></details>
+
+<details class="mo-ra"><summary>Chi phí AI đã dùng</summary><div>
+  <table class="bang">{% for ten, so in chi_phi %}<tr><td>{{ ten }}</td><td class="phai">{{ usd(so) }} USD</td></tr>{% endfor %}
+  <tr><td><b>Tổng</b></td><td class="phai"><b>{{ usd(chi_phi|sum(attribute=1)) }} USD</b></td></tr></table>
+  <p class="dong-tt">Tính theo số chữ AI đọc và viết. Chưa gồm câu hỏi cho {{ ten_tro_ly }}; số tiền thật xem ở platform.claude.com.</p></div></details>
+
+<details class="mo-ra" {% if ket_qua %}open{% endif %}><summary>Kiểm tra {{ ten_tro_ly }} bằng câu hỏi mẫu</summary><div>
+<form method="post" action="/cai-dat-ai/thu" class="hang"><button>Chạy thử</button><span class="mo">{{ so_cau }} câu, mất 1 đến 2 phút, khoảng 0,02 USD với Haiku.</span></form>
 {% if ket_qua %}
-<table class="bang">
+<div class="cuon" style="margin-top:12px"><table class="bang">
   <tr><th>#</th><th>Câu hỏi</th><th>{{ ten_tro_ly }} trả lời</th><th>Giây</th></tr>
-  {% for k in ket_qua %}<tr><td>{{ loop.index }}</td><td>{{ k.cau }}</td><td>{{ k.tl }}</td><td>{{ k.giay }}</td></tr>{% endfor %}
-</table>
-{% endif %}
+  {% for r in ket_qua %}<tr><td>{{ loop.index }}</td><td>{{ r.cau }}</td><td>{{ r.tl }}</td><td>{{ r.giay }}</td></tr>{% endfor %}
+</table></div>
+{% endif %}</div></details>
+<script>if (location.hash === "#ocr") document.getElementById("ocr").open = true;</script>
 {% endblock %}

@@ -1,0 +1,28 @@
+{# Khung chung của giao diện gọn (29/12): biểu tượng, mục menu, hàng thẻ ngang của từng mục, dòng quay lại, thanh bước. #}
+{% set IC = {
+ "nha": '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+ "kho": '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+ "bc": '<path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M8.5 13h7M8.5 17h5"/>',
+ "cd": '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',
+ "len": '<path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'
+} %}
+{% macro bieu_tuong(k) %}<svg viewBox="0 0 24 24" aria-hidden="true">{{ IC[k]|safe }}</svg>{% endmacro %}
+{% macro muc_menu(href, icon, ten, mo) %}<a href="{{ href }}" class="muc{{ ' dang-mo' if mo }}">{{ bieu_tuong(icon) }}<span>{{ ten|safe }}</span></a>{% endmacro %}
+
+{% macro the_ngang(ds, dang) %}<nav class="the-ngang" aria-label="Các phần">{% for ma, href, ten in ds %}<a href="{{ href }}"{% if ma == dang %} class="dang-mo" aria-current="page"{% endif %}>{{ ten }}</a>{% endfor %}</nav>{% endmacro %}
+
+{# Đầu trang của ba mục lớn: tên mục + nút chính bên phải (đưa vào bằng caller) + hàng thẻ. #}
+{% macro dau(ten, ds, dang) %}<div class="dau-trang"><h1>{{ ten }}</h1><div class="hang">{{ caller() }}</div></div>{% if ds|length > 1 %}{{ the_ngang(ds, dang) }}{% endif %}{% endmacro %}
+{% macro dau_kho(toi, dang) %}{% if co_quyen(toi, "quan_ly_kho") -%}
+{% set nut = caller() %}{% call dau("Kho dữ liệu", [("ho-so", "/ho-so", "Hồ sơ, văn bản"), ("truong", "/du-lieu-truong", "Học sinh, giáo viên, lớp"), ("hoat-dong", "/so-su-kien", "Hoạt động và ảnh")], dang) %}{{ nut }}{% endcall %}
+{%- else %}{% set nut = caller() %}{% call dau("Hồ sơ", [], dang) %}{{ nut }}{% endcall %}{% endif %}{% endmacro %}
+{% macro dau_bc(dang) %}{% set nut = caller() %}{% call dau("Làm báo cáo", [("bao-cao", "/bao-cao", "Báo cáo"), ("soat", "/soat-truoc-khi-nop", "Soát trước khi nộp")], dang) %}{{ nut }}{% endcall %}{% endmacro %}
+{% macro dau_cd(toi, dang) %}{% set nut = caller() %}{% set ds = [("tai-khoan", "/tai-khoan", "Tài khoản"), ("ai", "/cai-dat-ai", "Cài đặt AI")] if co_quyen(toi, "quan_ly_tai_khoan") else [] %}
+{% if co_quyen(toi, "xem_nhat_ky") %}{% set ds = ds + [("nhat-ky", "/nhat-ky", "Nhật ký")] %}{% endif %}{% call dau("Cài đặt", ds, dang) %}{{ nut }}{% endcall %}{% endmacro %}
+
+{# Lối quay lại: các cặp (đường dẫn, tên). #}
+{% macro ve(ds) %}<p class="ve">{% for href, ten in ds %}{% if loop.first %}<a href="{{ href }}">← {{ ten }}</a>{% else %} · <a href="{{ href }}">{{ ten }}</a>{% endif %}{% endfor %}</p>{% endmacro %}
+
+{# Thanh bước mảnh: "Bước i trên n: tên". #}
+{% macro buoc(i, n, ten) %}<div class="buoc">{% for k in range(1, n + 1) %}<i{% if k < i %} class="xong"{% elif k == i %} class="dang"{% endif %}></i>{% endfor %}<span>Bước {{ i }} trên {{ n }}: {{ ten }}</span></div>{% endmacro %}
+{% macro bao_loi(bao, loi) %}{% if bao %}<p class="tot" role="status">{{ bao }}</p>{% endif %}{% if loi %}<p class="loi" role="alert">{{ loi }}</p>{% endif %}{% endmacro %}

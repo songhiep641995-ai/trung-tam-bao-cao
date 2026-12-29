@@ -1,9 +1,10 @@
-{% extends "nen.html" %}{% block tieu_de %}Trang chính{% endblock %}
+{% extends "nen.html" %}{% import "_khung.html" as k %}{% block tieu_de %}Trang chính{% endblock %}
 {% block noi_dung %}
-<h1>Chào {{ toi.ho_ten }}</h1>
-<p class="mo">{{ ten_vai_tro(toi.vai_tro) }}{% if toi.to_chuyen_mon %} · {{ toi.to_chuyen_mon }}{% endif %}</p>
-<div class="luoi-viec">
-  <a class="the viec" href="/nop-ho-so"><b>Nộp hồ sơ vào Tủ Mây</b><span class="mo">Kéo thả tệp Word, Excel, PowerPoint, PDF, ảnh, hoặc dán đường link. Kho tự đọc số hiệu và đặt tên.</span></a>
-  <a class="the viec" href="/ho-so"><b>Hồ sơ của tôi</b><span class="mo">Xem các hồ sơ đã nộp, sửa tên khi kho đọc sai, tải bản gốc.</span></a>
+<div class="dau-trang"><h1>Chào {{ toi.ho_ten }}</h1></div>
+<div class="lon">
+  <a href="/nop-ho-so">{{ k.bieu_tuong("len") }}<span><b>Nộp hồ sơ</b><small>Kéo tệp vào, máy tự đặt tên</small></span></a>
+  <a class="hai" href="/ho-so">{{ k.bieu_tuong("kho") }}<span><b>Tìm hồ sơ</b><small>Của tôi và hồ sơ chung</small></span></a>
 </div>
+{% if ds %}<h2>Hồ sơ tôi vừa nộp</h2>
+<table class="bang">{% for h in ds %}<tr><td class="ten-tep"><a href="/ho-so/{{ h.id }}">{{ h.ten_hien_thi or h.ten_goc }}</a>{% if h.trang_thai != "xong" %} <span class="nhan tt-{{ h.trang_thai }}">{{ TT_HO_SO[h.trang_thai] }}</span>{% endif %}</td><td class="mo phai">{{ (h.nap_luc|gio)[6:11] }}</td></tr>{% endfor %}</table>{% endif %}
 {% endblock %}

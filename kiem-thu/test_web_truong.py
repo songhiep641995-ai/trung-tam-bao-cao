@@ -96,7 +96,7 @@ def test_doc_ca_website_chi_luu_link(web_doc, web_gia):
     assert t["so_loi"] == 1 and httpx.get(web_gia + "/dem").json()["anh"] == 0      # không tải ảnh nào về
     assert not os.listdir(os.path.join(web_doc["thu_muc"], "kho", "anh-web"))
     trang = qt.get("/so-su-kien?tab=tin").text
-    assert "Ảnh minh chứng" in trang and "/anh-web/" in trang
+    assert "Ảnh hoạt động" in trang and "/anh-web/" in trang
     assert "Tủ Mây chỉ giữ link" in qt.get("/so-su-kien").text
     a = db.execute("SELECT id, url FROM anh_web").fetchone()
     k = httpx.Client(base_url=web_doc["goc"], cookies=qt.cookies, follow_redirects=False)
@@ -256,11 +256,11 @@ def test_ghep_anh_tren_web(web_doc, kho_mau):
     g = db.execute("SELECT * FROM ghep_anh WHERE ho_so_id=?", (ids[0],)).fetchall()
     assert {r["tin_id"] for r in g} == {1400023, 1500023} and g[0]["trang_thai"] == "tu_dong"
     trang = qt.get("/so-su-kien?tab=anh").text
-    assert "Kế hoạch đã có ảnh" in trang and "423/KH-ĐĐ" in trang
+    assert "kế hoạch" in trang and "đã có ảnh" in trang and "423/KH-ĐĐ" in trang
     assert "Chưa có ảnh" in trang and "519/KH-ĐĐ" in trang
 
     h = qt.get(f"/ho-so/{ids[0]}").text
-    assert "Ảnh minh chứng từ website trường" in h and f"/ho-so/{ids[0]}/anh/1400023.zip" in h and "Gỡ ghép" in h
+    assert "Ảnh hoạt động (" in h and f"/ho-so/{ids[0]}/anh/1400023.zip" in h and "Gỡ ghép" in h
     so_anh = db.execute("SELECT COUNT(*) FROM anh_web WHERE tin_id=1400023").fetchone()[0]
     gv = dang_nhap(web_doc["goc"], "giao_vien")
     r = gv.get(f"/ho-so/{ids[0]}/anh/1400023.zip")
@@ -282,7 +282,7 @@ def test_ghep_anh_tren_web(web_doc, kho_mau):
 
     # Quản trị xác nhận: chọn kế hoạch cho một tin đang chờ, giữ chờ một tin chưa thấy
     xn = qt.get("/so-su-kien/xac-nhan").text
-    assert "Xác nhận ghép ảnh" in xn
+    assert "Chọn kế hoạch cho tin ảnh" in xn
     cho = db.execute("SELECT tin_id, ung_vien FROM ghep_anh WHERE trang_thai='cho'").fetchone()
     if cho:
         uv = json.loads(cho["ung_vien"])[0]["id"]
@@ -300,12 +300,12 @@ def test_ghep_anh_tren_web(web_doc, kho_mau):
 @tc("CP1")
 def test_doc_hieu_tren_web(web_doc, kho_mau):
     """Thẻ Con số: báo giá trước, chỉ quản trị bấm "Bắt đầu đọc"; đọc xong có số đúng nguyên văn, số AI bịa bị bỏ,
-    hai báo cáo ghi lượt mượn khác nhau → Cần xem lại; trang hồ sơ có "AI ghi nhớ gì" """
+    hai báo cáo ghi lượt mượn khác nhau → Cần xem lại; trang hồ sơ có "Con số AI ghi nhớ" """
     qt = kho_mau["qt"]
     t = qt.get("/so-su-kien?tab=con-so").text
-    assert "Báo giá trước khi cho AI đọc" in t and "Bắt đầu đọc" in t and "CHƯA ĐỌC" in t
+    assert "Báo giá trước khi cho AI đọc" in t and "Bắt đầu đọc" in t and "AI chưa đọc" in t
     pc = kho_mau["ke_hoach"][1]
-    assert "CHƯA ĐỌC" in qt.get(f"/ho-so/{pc}").text
+    assert "Chưa đọc" in qt.get(f"/ho-so/{pc}").text
     bgh = dang_nhap(web_doc["goc"], "bgh")
     assert "Bắt đầu đọc</button>" not in bgh.get("/so-su-kien?tab=con-so").text
     assert bgh.post("/so-su-kien/doc-hieu", data={"bat": 1}).status_code == 403
@@ -321,8 +321,8 @@ def test_doc_hieu_tren_web(web_doc, kho_mau):
     t = qt.get("/so-su-kien?tab=con-so").text
     assert "Cần xem lại" in t and "<mark>1.318</mark>" in t and "Ô bảng Excel" in t
     h = qt.get(f"/ho-so/{pc}").text
-    assert "AI ghi nhớ gì từ hồ sơ này" in h and "ĐỌC XONG" in h and "ghi nhớ <b>4 con số</b>" in h and "Cho AI đọc lại" in h
-    assert "đã đọc hết" in t and "ĐỌC XONG" in t
+    assert "Con số AI ghi nhớ" in h and "Đọc xong lúc" in h and "ghi nhớ <b>4 con số</b>" in h and "Cho AI đọc lại" in h
+    assert "AI đã đọc hết" in t
     qt.post("/so-su-kien/doc-hieu", data={"bat": 0})
     db.close()
 

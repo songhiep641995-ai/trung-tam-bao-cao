@@ -86,7 +86,7 @@
   function dong(h, phu) {
     const o = the("div", null, "soat-tep"), b = the("b", h.kho ? h.kho.ten : h.ten);
     b.append(the("span", phu, "dong-nho"));
-    const x = the("button", "Bỏ", "nut-nho2 vien");
+    const x = the("button", "Bỏ", "nut-nho2");
     x.type = "button"; x.onclick = () => { hang = hang.filter(k => k !== h); ve(); };
     o.append(b, x);
     return o;
@@ -101,7 +101,7 @@
       for (const h of hang) if (h.vai === vai && h.duong && !h.thay) (thuMuc[h.duong.split("/")[0]] = thuMuc[h.duong.split("/")[0]] || []).push(h);
       for (const [ten, ds] of Object.entries(thuMuc)) {
         const anh = ds.filter(h => h.anh).length, che = ds.reduce((n, h) => n + h.soTen, 0);
-        const d = the("div", null, "soat-tep"), b = the("b", ten), x = the("button", "Bỏ", "nut-nho2 vien");
+        const d = the("div", null, "soat-tep"), b = the("b", ten), x = the("button", "Bỏ", "nut-nho2");
         b.append(the("span", `${ds.length} tệp: ${ds.length - anh} văn bản, ${anh} ảnh` + (che ? `, đã che ${che} chỗ tên học sinh` : ""), "dong-nho"));
         x.type = "button"; x.onclick = () => { hang = hang.filter(h => !ds.includes(h)); ve(); };
         d.append(b, x); o.append(d);
@@ -120,7 +120,7 @@
     $("can-xem").hidden = !can.length && !anh;
     if (boQuaTep.length) tienDo.textContent = `Bỏ qua ${boQuaTep.length} tệp web không đọc được: ${boQuaTep.slice(0, 4).join(", ")}${boQuaTep.length > 4 ? "…" : ""}`;
     const soVb = hang.filter(h => !h.anh).length;
-    $("uoc").textContent = soVb && $("dung-ai").checked ? `${soVb} văn bản mới, ước tính khoảng ${(soVb * +khung.dataset.dong).toLocaleString("vi-VN")} đ. Số tiền thật hiện ở trang kết quả.` : "";
+    $("uoc").textContent = soVb && $("dung-ai").checked ? `${soVb} văn bản mới, ước tính khoảng ${(soVb * +khung.dataset.dong).toLocaleString("vi-VN")} đ.` : "";
   }
 
   async function gui(url, fd) {

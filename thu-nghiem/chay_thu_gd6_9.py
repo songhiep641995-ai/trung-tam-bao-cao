@@ -216,7 +216,7 @@ class Drive(BaseHTTPRequestHandler):
 may = HTTPServer(("127.0.0.1", 8767), Drive)
 threading.Thread(target=may.serve_forever, daemon=True).start()
 t = bgh.get("/quan-ly-kho").text
-kt('id="nut-drive"' in t and 'id="nut-drive" disabled' not in t, "Quản lý kho có nút Cập nhật từ Drive")
+kt('id="form-hl"' in t and 'id="nut-drive"' not in t, "Quản lý kho mở được, không còn nút Drive (28/12 bỏ nối Drive)")
 bgh.post("/quan-ly-kho/drive")
 for _ in range(30):
     tt = bgh.get("/quan-ly-kho/drive/trang-thai").json()

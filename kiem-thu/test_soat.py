@@ -120,8 +120,10 @@ def test_kiem_loi_ai(kho):
 @tc("BM1")
 def test_quyen_trang_soat(gv, bgh):
     """Giáo viên không vào được trang Soát trước khi nộp; BGH vào được."""
-    assert gv.get("/soat-truoc-khi-nop").status_code == 403 and gv.post("/soat-truoc-khi-nop/moi", data={"ten": "x", "nam_hoc": "2026-2027"}).status_code == 403
+    assert gv.get("/soat-truoc-khi-nop").status_code == 403 and gv.get("/soat-truoc-khi-nop/moi").status_code == 403 and gv.post("/soat-truoc-khi-nop/moi", data={"ten": "x", "nam_hoc": "2026-2027"}).status_code == 403
     r = bgh.get("/soat-truoc-khi-nop")
+    assert r.status_code == 200 and "Soát bộ hồ sơ mới" in r.text
+    r = bgh.get("/soat-truoc-khi-nop/moi")
     assert r.status_code == 200 and "Bắt đầu soát" in r.text
 
 

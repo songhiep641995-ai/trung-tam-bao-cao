@@ -232,12 +232,23 @@ def doc_goc_trai(duong_dan: str, duoi: str) -> tuple[str, bytes]:
 
 # ---------- Sổ tiền AI đọc trang quét (bảng ocr_ai trong kho.db) ----------
 
+_BANG_TIEN = ("CREATE TABLE IF NOT EXISTS ocr_ai (ho_so_id INTEGER, trang INTEGER, mo_hinh TEXT, "
+              "token_vao INTEGER, token_ra INTEGER, usd REAL, luc REAL)")
+
+
+def tong_tien() -> float:
+    """Tổng USD đã trả cho AI đọc trang quét; chưa đọc trang nào thì 0."""
+    from . import csdl
+    with csdl.ket_noi() as c:
+        c.execute(_BANG_TIEN)
+        return c.execute("SELECT COALESCE(SUM(usd),0) FROM ocr_ai").fetchone()[0]
+
+
 def ghi_tien(ho_so_id, so_trang: int, dung: dict) -> None:
     from . import csdl
     try:
         with csdl.ket_noi() as c:
-            c.execute("CREATE TABLE IF NOT EXISTS ocr_ai (ho_so_id INTEGER, trang INTEGER, mo_hinh TEXT, "
-                      "token_vao INTEGER, token_ra INTEGER, usd REAL, luc REAL)")
+            c.execute(_BANG_TIEN)
             c.execute("INSERT INTO ocr_ai VALUES (?,?,?,?,?,?,?)", (ho_so_id, so_trang, dung.get("mo_hinh"),
                       dung.get("token_vao"), dung.get("token_ra"), dung.get("usd"), time.time()))
     except Exception:

@@ -1,32 +1,31 @@
-{% extends "nen.html" %}{% block tieu_de %}Nhật ký{% endblock %}
+{% extends "nen.html" %}{% import "_khung.html" as k %}{% block tieu_de %}Nhật ký{% endblock %}
 {% block noi_dung %}
-<h1>Nhật ký thao tác kho hồ sơ</h1>
-<p class="mo">300 thao tác gần nhất: ai nộp, sửa, tải, ẩn, xóa hồ sơ nào, lúc nào.</p>
-<form method="get" class="hop bo-loc">
-  <label>Thao tác<select name="hanh_dong"><option value="">Tất cả</option>
-    {% for ma, ten in TEN_THAO_TAC.items() %}<option value="{{ ma }}" {% if hanh_dong == ma %}selected{% endif %}>{{ ten }}</option>{% endfor %}
-    <option value="hoi" {% if hanh_dong == 'hoi' %}selected{% endif %}>Câu hỏi kho</option></select></label>
-  <div class="nut"><button class="chinh">Lọc</button></div>
+{% call k.dau_cd(toi, "nhat-ky") %}{% endcall %}
+<form method="get" class="hang" style="margin-bottom:12px">
+  <select name="hanh_dong" aria-label="Loại thao tác" onchange="this.form.submit()"><option value="">Mọi thao tác</option>
+    {% for ma, ten in TEN_THAO_TAC.items() %}<option value="{{ ma }}" {% if hanh_dong == ma %}selected{% endif %}>{{ ten[:1]|upper }}{{ ten[1:] }}</option>{% endfor %}
+    <option value="hoi" {% if hanh_dong == 'hoi' %}selected{% endif %}>Câu hỏi kho</option></select>
+  <noscript><button>Lọc</button></noscript>
+  <small class="mo">300 lần gần nhất</small>
 </form>
 {% if hanh_dong == 'hoi' %}
-{% if not ds_hoi %}<p class="mo">Chưa ai hỏi kho.</p>{% else %}
-<div class="cuon"><table class="bang">
-<tr><th>Lúc</th><th>Ai</th><th>Câu hỏi</th><th>Kết quả</th></tr>
+{% if not ds_hoi %}<div class="hop trong"><b>Chưa ai hỏi kho.</b></div>{% else %}
+<div class="cuon"><table class="bang xep">
+<tr><th>Lúc</th><th>Ai hỏi gì</th><th>Kết quả</th></tr>
 {% for n in ds_hoi %}
-<tr><td>{{ n.luc|gio }}</td><td>{{ n.ten }}</td><td><a href="/ho-so?q={{ n.cau|urlencode }}">{{ n.cau }}</a></td>
-  <td>{{ {'co': 'Có', 'gan_giong': 'Gần giống', 'khong': 'Không có'}[n.ket_luan] }}{% if n.ho_so_dau %} · <a href="/ho-so/{{ n.ho_so_dau }}">#{{ n.ho_so_dau }}</a>{% endif %}
-    <br><small class="mo">{% if n.ai %}AI: {{ {'co': 'Đúng', 'gan_giong': 'Gần giống', 'khong': 'Không có', 'loi': 'Bận'}.get(n.ai, '') }}{% if n.ai_mo_hinh %} ({{ n.ai_mo_hinh }}){% endif %} · {% endif %}{{ n.ms }} ms{% if n.ai_ms %} + {{ '%.1f'|format(n.ai_ms / 1000)|replace('.', ',') }} s{% endif %}</small></td></tr>
+<tr><td class="mo luc">{{ n.luc|gio }}</td><td><b>{{ n.ten }}</b> <a href="/ho-so?q={{ n.cau|urlencode }}">{{ n.cau }}</a></td>
+  <td title="{{ n.ms }} ms{% if n.ai_ms %}, AI {{ '%.1f'|format(n.ai_ms / 1000)|replace('.', ',') }} giây{% endif %}">{{ {'co': 'Có', 'gan_giong': 'Gần giống', 'khong': 'Không có'}[n.ket_luan] }}{% if n.ho_so_dau %}, <a href="/ho-so/{{ n.ho_so_dau }}">hồ sơ {{ n.ho_so_dau }}</a>{% endif %}
+    {% if n.ai %}<span class="dong-nho">AI: {{ {'co': 'Đúng', 'gan_giong': 'Gần giống', 'khong': 'Không có', 'loi': 'Bận'}.get(n.ai, '') }}{% if n.ai_mo_hinh %} ({{ n.ai_mo_hinh }}){% endif %}</span>{% endif %}</td></tr>
 {% endfor %}
 </table></div>
 {% with don_vi="câu hỏi" %}{% include "_thanh_trang.html" %}{% endwith %}
 {% endif %}
-{% elif not ds %}<p class="mo">Chưa có thao tác nào.</p>{% else %}
-<div class="cuon"><table class="bang">
-<tr><th>Lúc</th><th>Ai</th><th>Thao tác</th><th>Hồ sơ</th><th>Chi tiết</th></tr>
+{% elif not ds %}<div class="hop trong"><b>Chưa có thao tác nào.</b></div>{% else %}
+<div class="cuon"><table class="bang xep">
+<tr><th>Lúc</th><th>Ai làm gì</th></tr>
 {% for n in ds %}
-<tr><td>{{ n.luc|gio }}</td><td>{{ n.ten }}</td><td>{{ TEN_THAO_TAC.get(n.hanh_dong, n.hanh_dong) }}</td>
-  <td>{% if n.ho_so_id and n.hanh_dong != 'xoa' %}<a href="/ho-so/{{ n.ho_so_id }}">#{{ n.ho_so_id }}</a>{% elif n.ho_so_id %}#{{ n.ho_so_id }}{% endif %}</td>
-  <td>{{ n.chi_tiet or "" }}</td></tr>
+<tr><td class="mo luc">{{ n.luc|gio }}</td>
+  <td><b>{{ n.ten }}</b> {{ TEN_THAO_TAC.get(n.hanh_dong, n.hanh_dong) }}{% if n.ho_so_id and n.hanh_dong != 'xoa' %} <a href="/ho-so/{{ n.ho_so_id }}">hồ sơ {{ n.ho_so_id }}</a>{% elif n.ho_so_id %} hồ sơ {{ n.ho_so_id }}{% endif %}{% if n.chi_tiet %}<span class="dong-nho">{{ n.chi_tiet }}</span>{% endif %}</td></tr>
 {% endfor %}
 </table></div>
 {% with don_vi="thao tác" %}{% include "_thanh_trang.html" %}{% endwith %}

@@ -1,21 +1,14 @@
-{% extends "nen.html" %}{% block tieu_de %}Tổng quan{% endblock %}
+{% extends "nen.html" %}{% import "_khung.html" as k %}{% block tieu_de %}Trang chính{% endblock %}
+{# BGH, quản trị: hai việc chính + mọi việc đang chờ quyết. #}
+{% macro dong(v) %}<li><div><b>{{ v.ten }}</b><span class="dong-nho">{{ v.phu }}</span></div><a class="nut-vien nut-nho" href="{{ v.link }}">{{ v.nut }}<span class="an-chu"> {{ v.ten }}</span></a></li>{% endmacro %}
 {% block noi_dung %}
-<div class="dau-trang">
-  <div><div class="mo">{{ hom_nay }}</div><h1>Chào {{ toi.ho_ten }}</h1></div>
-  <a class="nut-lien" href="/nop-ho-so">+ Nộp hồ sơ vào Tủ Mây</a>
+<div class="dau-trang"><h1>Chào {{ toi.ho_ten }}</h1></div>
+<div class="lon">
+  <a href="/nop-ho-so">{{ k.bieu_tuong("len") }}<span><b>Nộp hồ sơ</b><small>Đưa văn bản, dữ liệu vào kho</small></span></a>
+  <a class="hai" href="/bao-cao/moi">{{ k.bieu_tuong("bc") }}<span><b>Làm báo cáo</b><small>Thả mẫu vào, AI điền bản nháp</small></span></a>
 </div>
-<div class="o-dem">
-  <a href="/ho-so?tab=toan-kho" class="the"><span>Tổng số hồ sơ</span><b>{{ dem_kho.tong }}</b><span>Toàn trường</span></a>
-  <a href="/ho-so?tab=toan-kho" class="the"><span>Mới 7 ngày qua</span><b class="xanh">{{ dem_kho.moi_tuan }}</b><span>Giáo viên vừa nộp</span></a>
-  <a href="/ho-so?tab=toan-kho&trang_thai=cho_ocr" class="the"><span>Đang chờ xử lý</span><b>{{ dem_kho.dang_cho }}</b><span>Đang nạp hoặc chờ đọc ảnh</span></a>
-  <a href="/ho-so?tab=toan-kho&trang_thai=loi" class="the"><span>Bị lỗi</span><b class="cam">{{ dem_kho.loi }}</b><span>Cần xem lại</span></a>
-</div>
-{% if gan_day %}
-<section class="hop hoat-dong">
-  <h2>Hoạt động gần đây</h2>
-  <ul>{% for n in gan_day %}
-    <li>{{ n.luc|gio }} · {{ n.ten }} · {{ TEN_THAO_TAC.get(n.hanh_dong, n.hanh_dong) }}{% if n.ho_so_id %} · {% if n.hanh_dong != 'xoa' %}<a href="/ho-so/{{ n.ho_so_id }}">#{{ n.ho_so_id }}</a>{% else %}#{{ n.ho_so_id }}{% endif %}{% endif %}{% if n.chi_tiet %} · {{ n.chi_tiet }}{% endif %}</li>
-  {% endfor %}</ul>
-</section>
-{% endif %}
+<h2>{% if viec %}Đang chờ xem ({{ viec|length }}){% else %}Không có việc nào đang chờ{% endif %}</h2>
+{% if viec %}<ul class="viec-cho">{% for v in viec[:6] %}{{ dong(v) }}{% endfor %}</ul>
+{% if viec|length > 6 %}<details class="gon"><summary>Xem thêm {{ viec|length - 6 }} việc</summary><ul class="viec-cho" style="margin-top:8px">{% for v in viec[6:] %}{{ dong(v) }}{% endfor %}</ul></details>{% endif %}{% endif %}
+<p class="dong-tt">Kho có <a href="/ho-so?tab=toan-kho"><b>{{ dem_kho.tong }}</b> hồ sơ</a>, {{ dem_kho.moi_tuan }} hồ sơ mới trong 7 ngày{% if dem_kho.dang_cho %}, {{ dem_kho.dang_cho }} hồ sơ đang nạp hoặc chờ đọc ảnh{% endif %}.</p>
 {% endblock %}

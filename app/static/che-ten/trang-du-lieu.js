@@ -1,4 +1,4 @@
-/* Trang "Dữ liệu trường": nạp 3 bảng Excel (tách cột ngay trên máy này) và xem bảng đã lưu trên máy chủ. */
+/* Thẻ "Học sinh, giáo viên, lớp": nạp 3 bảng Excel (tách cột ngay trên máy này) và xem bảng đã lưu trên máy chủ. */
 (function () {
   "use strict";
   const CT = window.CheTen, BM = CT.BangMa, DL = CT.DuLieuTruong;
@@ -9,7 +9,7 @@
     giao_vien: [["ho_ten", "Họ tên"], ["gioi_tinh", "Giới tính"], ["chuc_vu", "Chức vụ"], ["trinh_do", "Trình độ"], ["mon_day", "Môn dạy"]],
     lop: [["ten_lop", "Lớp"], ["gvcn", "GVCN"], ["ban_tru", "Bán trú"], ["so_buoi", "Số buổi/tuần"], ["diem_truong", "Điểm trường"]],
   };
-  const TEN = { lop: "1.1 Lớp", giao_vien: "1.2 Giáo viên", hoc_sinh: "1.3 Học sinh" };
+  const TEN = { lop: "Lớp", giao_vien: "Giáo viên", hoc_sinh: "Học sinh" };
   // Bảng đang xem nằm trên đường dẫn (#lop, #giao-vien, #hoc-sinh) để nạp xong tải lại vẫn ở đúng bảng. Mặc định: Lớp.
   const tuDuongDan = () => { const b = location.hash.slice(1).replace("-", "_"); return TEN[b] ? b : "lop"; };
   let bang = tuDuongDan(), trang = 1;
@@ -25,7 +25,7 @@
     $("k-da-mo").hidden = !mo;
     const tt = $("tt-khoa");
     tt.className = "tt " + (mo ? "mo-k" : co ? "khoa" : "chua");
-    tt.textContent = mo ? "đang mở" : co ? "🔒 đang khóa" : "chưa có";
+    tt.textContent = mo ? "Đang mở" : co ? "Đang khóa" : "Chưa có";
     if (mo) $("k-tom-tat").textContent = `(${BM.hs.length} em). Cột Họ tên hiện tên thật.`;
   }
   async function lam(fn) {
@@ -34,9 +34,11 @@
   }
 
   async function ve() {
-    document.querySelectorAll("#mn1 a[data-bang]").forEach(a => a.classList.toggle("dang-mo", a.dataset.bang === bang));
-    document.querySelectorAll("#ba-o .dong-bang").forEach(d => d.hidden = d.dataset.bang !== bang);
-    $("duong").textContent = "› " + TEN[bang];
+    document.querySelectorAll("#mn1 a[data-bang]").forEach(a => {
+      a.classList.toggle("dang-mo", a.dataset.bang === bang);
+      if (a.dataset.bang === bang) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+    });
+    document.querySelectorAll("#ba-o .nut-tep, .nap-luc").forEach(d => d.hidden = d.dataset.bang !== bang);
     const r = await fetch(`/du-lieu-truong/bang?bang=${bang}&nam_hoc=${encodeURIComponent(NAM)}&trang_so=${trang}`);
     const j = await r.json();
     const th = $("bang").tHead, tb = $("bang").tBodies[0];
@@ -53,7 +55,7 @@
         } else td.textContent = d[k] || "–";
       });
     }
-    $("dem").textContent = j.tong ? `${j.tong} dòng` : "Chưa nạp bảng này cho năm học " + NAM + ".";
+    $("dem").textContent = j.tong ? `${j.tong} dòng.` : "";
     const so = Math.max(1, Math.ceil((j.tong || 0) / 30)), pt = $("phan-trang");
     pt.textContent = "";
     if (so > 1) for (let i = 1; i <= so; i++) {
@@ -63,19 +65,12 @@
     }
   }
 
-  // Menu ngang. Mục 1: rê chuột hiện 3 bảng, bấm bảng nào thì hiện bảng đó.
+  // Chọn bảng: Lớp, Giáo viên, Học sinh
   document.querySelectorAll("#mn1 a[data-bang]").forEach(a => a.onclick = ev => {
     ev.preventDefault(); bang = a.dataset.bang; trang = 1;
-    history.replaceState(null, "", "#" + bang.replace("_", "-")); a.blur(); moBang(false); ve();
+    history.replaceState(null, "", "#" + bang.replace("_", "-")); ve();
   });
-  $("mn1").querySelector(".mn-nut").onclick = ev => ev.preventDefault();
-  // Mục 2: bấm để mở/đóng khung bảng mã; bấm ra ngoài thì đóng.
-  function moBang(mo) {
-    $("khoa").hidden = !mo; $("mn2").classList.toggle("dang-mo", mo); $("mn1").classList.toggle("dang-mo", !mo);
-    $("mn2-nut").setAttribute("aria-expanded", mo);
-  }
-  $("mn2-nut").onclick = () => moBang($("khoa").hidden);
-  document.addEventListener("click", ev => { if (!$("mn2").contains(ev.target) && !$("khoa").hidden) moBang(false); });
+  if ($("nam")) $("nam").onchange = ev => { location.href = "?nam_hoc=" + encodeURIComponent(ev.target.value) + location.hash; };
   $("f-tao").onsubmit = ev => { ev.preventDefault(); lam(async () => {
     const f = ev.target;
     if (f.mk.value !== f.mk2.value) throw new Error("Hai lần nhập mật khẩu không giống nhau");
@@ -121,6 +116,5 @@
   });
   const daBao = sessionStorage.getItem("dl-bao");
   if (daBao) { sessionStorage.removeItem("dl-bao"); bao(daBao); }
-  $("mn1").classList.add("dang-mo");
   BM.docLai().then(() => { trangThai(); ve(); }, () => { trangThai(); ve(); });
 })();

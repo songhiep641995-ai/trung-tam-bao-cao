@@ -4,20 +4,20 @@ Kho hồ sơ hỏi được bằng lời, dữ liệu trường (học sinh, gi�
 Tên học sinh được che thành mã ngay trong trình duyệt, máy chủ không bao giờ nhận tên thật.
 
 ## Các chức năng
-| Nhóm menu | Trang | Ai dùng |
+| Menu | Trang | Ai dùng |
 |---|---|---|
-| Tổng quan | `/` số hồ sơ, hoạt động gần đây (giáo viên có trang riêng) | mọi người |
-| Hồ sơ | Một trang `/ho-so`: ô tìm (tra cứu kho), nút Nộp hồ sơ, thẻ Của tôi / Hồ sơ chung | mọi người |
-| Hồ sơ | Thẻ Toàn kho `/ho-so?tab=toan-kho` (lọc, ẩn, xóa, Chung/Riêng hàng loạt; nút Drive). Đường cũ `/hoi-kho`, `/nop-ho-so`, `/ho-so-cua-toi`, `/quan-ly-kho` vẫn mở trang này | BGH, quản trị |
-| Dữ liệu | Dữ liệu trường `/du-lieu-truong` (nạp Excel HS/GV/lớp theo năm học + bảng mã HS) | BGH, quản trị |
-| Dữ liệu | Sổ sự kiện `/so-su-kien`: thẻ Kế hoạch & ảnh minh chứng (đọc Tin tức sự kiện của website trường, lưu ảnh vào kho; tự đọc mỗi sáng 6:00, nút Đọc lại ngay) | BGH, quản trị |
-| Dữ liệu | Mẫu báo cáo `/mau-bao-cao` (GĐ13): tải mẫu Word/Excel bất kỳ + văn bản hướng dẫn; chương trình tìm ô cần điền, AI lập công thức từng ô (Dữ liệu trường / Sổ sự kiện / Kho hồ sơ / nhập tay), chương trình chạy thử số, người duyệt và lưu công thức. GĐ14: “Làm báo cáo kỳ này” `/bao-cao-ky/<số>`: chương trình điền số theo công thức, AI viết nhận xét (soát số lạ), bản nháp bấm số xem nguồn/sửa, duyệt và lưu tệp Word/Excel đã điền vào kho | BGH, quản trị |
-| Dữ liệu | Báo cáo tự đánh giá `/tu-danh-gia` (GĐ15): đọc bảng tiêu chí trong thông tư Word (vd TT57), AI tách tiêu chí thành từng ý, chương trình tìm minh chứng trong Dữ liệu trường + Kho hồ sơ, AI viết kèm mã minh chứng, thiếu thì ghi thiếu, hai nguồn lệch số thì báo, từng câu phải chỉ ra được căn cứ trong minh chứng (không có thì bỏ), viết xong AI đọc lại cả báo cáo (chỉ hạ mức hoặc sửa cho sát minh chứng, trả lại được bản trước), hồ sơ mới chỉ đề nghị sửa ý liên quan; xuất Word theo Mẫu số 1 | BGH, quản trị |
-| Dữ liệu | Soát trước khi nộp `/soat-truoc-khi-nop` (GĐ16): chọn văn bản sẽ nộp và thư mục minh chứng (che tên học sinh ngay trên máy trường), chương trình soát chỗ chưa điền, số lệch Dữ liệu trường, ảnh trùng, minh chứng năm cũ, tên học sinh; AI đọc chéo số/ngày lệch, câu rộng hơn minh chứng, tồn tại bỏ sót; thay tệp rồi soát lại; tải danh sách Word. Không kết luận Đạt | BGH, quản trị |
-| Hệ thống | Tài khoản `/tai-khoan`, Cài đặt AI `/cai-dat-ai` | quản trị |
-| Hệ thống | Nhật ký `/nhat-ky` (thao tác, câu hỏi kho) | BGH, quản trị |
-| (mọi trang) | Bé Mây: tìm hồ sơ, lấy số liệu trong hồ sơ, hỏi Dữ liệu trường | mọi người (số liệu: BGH) |
+| Trang chính | `/`: hai nút lớn và danh sách việc đang chờ xem (giáo viên có trang riêng) | mọi người |
+| 1. Kho dữ liệu | Thẻ Hồ sơ, văn bản `/ho-so`: ô tìm, nút Nộp hồ sơ, chọn Của tôi / Hồ sơ chung / Toàn trường; tick hồ sơ thì hiện thanh ẩn, xóa, Chung/Riêng. Đường cũ `/hoi-kho`, `/nop-ho-so`, `/ho-so-cua-toi`, `/quan-ly-kho` vẫn mở trang này. Giáo viên thấy menu tên “Hồ sơ” | mọi người (Toàn trường: BGH, quản trị) |
+| 1. Kho dữ liệu | Thẻ Học sinh, giáo viên, lớp `/du-lieu-truong`: nạp Excel theo năm học, bảng mã tên học sinh | BGH, quản trị |
+| 1. Kho dữ liệu | Thẻ Hoạt động và ảnh `/so-su-kien`: Ảnh theo kế hoạch (tin trên website trường, tự đọc mỗi sáng 6:00) và Con số AI ghi nhớ | BGH, quản trị |
+| 2. Làm báo cáo | Thẻ Báo cáo `/bao-cao`, tạo mới ở `/bao-cao/moi`. Mẫu Word/Excel: AI lập cách lấy số từng ô `/mau-bao-cao/<số>`, chương trình điền số, bản nháp `/bao-cao-ky/<số>` dẫn đi từng chỗ trống, duyệt rồi lưu kho. Thông tư có bảng tiêu chí: báo cáo tự đánh giá `/tu-danh-gia/<số>`, mỗi câu kèm mã minh chứng, thiếu thì ghi thiếu | BGH, quản trị |
+| 2. Làm báo cáo | Thẻ Soát trước khi nộp `/soat-truoc-khi-nop`: tìm chỗ chưa điền, số lệch, ảnh trùng, minh chứng năm cũ, tên học sinh; AI đọc chéo; tải danh sách Word. Không kết luận Đạt | BGH, quản trị |
+| Cài đặt | Tài khoản `/tai-khoan`, Cài đặt AI `/cai-dat-ai` (gồm chi phí AI đã dùng) | quản trị |
+| Cài đặt | Nhật ký `/nhat-ky` (thao tác, câu hỏi kho) | BGH, quản trị |
+| (mọi trang) | Bé Mây: tìm hồ sơ, lấy số liệu trong hồ sơ, hỏi dữ liệu trường | mọi người (số liệu: BGH) |
 | (máy) | `/api/hoi` cho Hermes hỏi kho (khóa `KHO_API_KHOA`) | Hermes |
+
+Quy tắc giao diện: mỗi trang một nút xanh chính ở góc phải trên, việc ít dùng nằm trong “Thêm…”, bộ lọc nằm trong “Lọc”, thanh thao tác hàng loạt chỉ hiện khi đã tick.
 
 ## Cấu trúc
 - `app/main.py` – các trang web; `app/phan_quyen.py` – vai trò nào được làm gì; `app/db.py` – tài khoản, phiên đăng nhập (`web.sqlite3`)
@@ -33,7 +33,7 @@ Tên học sinh được che thành mã ngay trong trình duyệt, máy chủ kh
   `doc_hieu` (AI đọc hiểu con số: chương trình cắt câu có số, AI chỉ gọi tên, số phải có nguyên văn trong câu; chỉ chạy sau khi quản trị xem báo giá và bấm "Bắt đầu đọc")
 - `app/tho_nap.py` – thợ nạp chạy ngầm, lần lượt nạp từng hồ sơ
 - `app/static/che-ten/` – che tên học sinh trong trình duyệt (bảng mã AES-GCM khóa mật khẩu, che Word/Excel/PPT/PDF)
-- `app/static/tro_ly.js` – bong bóng Bé Mây; `app/templates/` – giao diện (menu trái gọn: rê chuột vào nhóm mới hiện mục con)
+- `app/static/tro_ly.js` – bong bóng Bé Mây; `app/templates/` – giao diện (menu trái 4 mục, mục con là thẻ ngang; khung chung ở `_khung.html`)
 - `kiem-thu/` – bộ kiểm thử tự động (GitHub tự chạy mỗi PR); `thu-nghiem/` – kịch bản cũ GĐ1–9 mà bộ kiểm thử gọi lại, AI giả `gemma_gia.py`
 - `ky-nang/` – kỹ năng cho Hermes: `kho-ho-so` (hỏi kho qua `/api/hoi`), `lap-bao-cao-tu-mau` (đọc mẫu, điền, so lệch; dùng lại ở GĐ13–14)
 - `docs/so-loi.md` – sổ lỗi đã sửa (đọc trước khi sửa lỗi hoặc giao tính năng mới)

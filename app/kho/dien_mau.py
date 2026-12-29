@@ -82,13 +82,6 @@ def cac_ky(mau_id: int) -> list[dict]:
         return [dict(r) for r in c.execute("SELECT * FROM bao_cao_ky WHERE mau_id=? ORDER BY tao_luc DESC, id DESC", (mau_id,))]
 
 
-def dem_ky() -> dict:
-    """mau_id → (số lần làm, số đã lưu)."""
-    with csdl.ket_noi() as c:
-        return {r[0]: (r[1], r[2] or 0) for r in c.execute(
-            "SELECT mau_id, COUNT(*), SUM(trang_thai='da_luu') FROM bao_cao_ky GROUP BY mau_id")}
-
-
 def cac_o(bc_id: int) -> list[dict]:
     """Ô của mẫu (trừ chỗ bỏ qua) kèm giá trị của lần làm này."""
     bc = lay(bc_id)

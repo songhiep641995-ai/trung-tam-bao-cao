@@ -188,7 +188,7 @@
   function ve() {
     goc.replaceChildren();
     if (!tt.mo) {
-      const n = tao('button', 'bb-nut'); n.type = 'button'; n.append(tao('span', 'tron', '✦'), TEN);
+      const n = tao('button', 'bb-nut'); n.type = 'button'; n.append(tao('span', 'tron', '✦'), tao('span', 'bb-nut-chu', TEN));
       n.onclick = () => { tt.mo = true; luu(); ve(); o && o.focus(); };
       goc.append(n); return;
     }

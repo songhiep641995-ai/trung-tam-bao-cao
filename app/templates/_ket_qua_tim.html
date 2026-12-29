@@ -10,7 +10,7 @@
     <span>Không có hồ sơ khớp hẳn, dưới đây là các hồ sơ gần giống nhất</span>
   {% else %}
     <span class="nhan loi">Không có trong kho</span>
-    <span>Kho chưa có hồ sơ nào khớp “{{ kq.cau }}”. Thử từ khóa khác, bỏ bớt chữ, hoặc <a href="/nop-ho-so" class="mo-nop">nộp hồ sơ</a>.</span>
+    <span>Kho chưa có hồ sơ nào khớp “{{ kq.cau }}”. Thử từ khóa khác, bỏ bớt chữ, hoặc <a href="/nop-ho-so" data-mo-hop="nop">nộp hồ sơ</a>.</span>
   {% endif %}
   <span class="mo thoi-gian">{% if kq.ms < 10 %}trả lời trong chưa tới 0,01 giây{% else %}trả lời trong {{ '%.2f'|format(kq.ms / 1000)|replace('.', ',') }} giây{% endif %}</span>
 </div>

@@ -1,4 +1,4 @@
-{% extends "nen.html" %}{% block tieu_de %}Xác nhận ghép ảnh{% endblock %}
+{% extends "nen.html" %}{% import "_khung.html" as k %}{% block tieu_de %}Xác nhận ghép ảnh{% endblock %}
 {% macro the_tin(t) %}
 <div class="the-tin">
   <span class="nhan anh-co">📷 {{ t.so_anh }} ảnh</span>
@@ -7,21 +7,20 @@
   <div class="dai-anh-nho">{% for a in t.anh %}<img src="/anh-web/{{ a.id }}?nho=1" alt="Ảnh {{ loop.index }} của tin" loading="lazy">{% endfor %}</div>
 </div>
 {% endmacro %}
-{% macro ten_kh(k) %}{% if k.so_hieu %}<b>{{ k.so_hieu }}</b> {% endif %}{{ k.tieu_de or k.ten_hien_thi }}{% endmacro %}
+{% macro ten_kh(h) %}{% if h.so_hieu %}<b>{{ h.so_hieu }}</b> {% endif %}{{ h.tieu_de or h.ten_hien_thi }}{% endmacro %}
 {% block noi_dung %}
 {% set tong = ds.cho|length + ds.chua_thay|length %}
-<div class="dau-trang"><div><h1>Xác nhận ghép ảnh</h1>
-<p class="mo">AI chưa chắc tin ảnh nào thuộc kế hoạch nào. Thầy cô chọn giúp, AI nhớ cho lần sau.</p></div>
-{% if tong %}<span class="nhan anh-cho">{{ tong }} chờ xác nhận</span>{% endif %}</div>
+{{ k.ve([("/so-su-kien?tab=anh", "Hoạt động và ảnh")]) }}
+<div class="dau-trang"><h1>Chọn kế hoạch cho tin ảnh</h1></div>
+{% if tong %}<p class="dong-tt"><b class="cam">{{ tong }}</b> tin ảnh AI chưa chắc thuộc kế hoạch nào.</p>{% endif %}
 
-{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
-{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+{{ k.bao_loi(bao, loi) }}
 
-<datalist id="ds-ke-hoach">{% for k in ds.ke_hoach %}<option value="#{{ k.id }} {{ k.so_hieu or '' }} {{ (k.tieu_de or k.ten_hien_thi or '')[:90] }}">{% endfor %}</datalist>
+<datalist id="ds-ke-hoach">{% for h in ds.ke_hoach %}<option value="#{{ h.id }} {{ h.so_hieu or '' }} {{ (h.tieu_de or h.ten_hien_thi or '')[:90] }}">{% endfor %}</datalist>
 
 {% if not tong %}
 <div class="hop trong"><b>Không còn tin ảnh nào chờ xác nhận.</b>
-  <p class="mo">Tin ghi đúng số hiệu hoặc khớp chắc từ 90% trở lên đã tự gắn vào kế hoạch. <a href="/so-su-kien?tab=anh">Về Sổ sự kiện</a></p></div>
+  <p class="mo">Tin ghi đúng số hiệu hoặc khớp chắc từ 90% trở lên đã tự gắn vào kế hoạch.</p></div>
 {% endif %}
 
 {% for t in ds.cho[:15] %}
@@ -63,5 +62,4 @@
 </form>
 {% endfor %}
 {% if tong > 15 %}<p class="mo">Còn {{ tong - 15 }} tin ảnh nữa: xác nhận xong các tin trên, trang sẽ hiện tiếp.</p>{% endif %}
-<p class="mo"><small>Ô này ở nhóm Dữ liệu → Sổ sự kiện, chỉ quản trị/BGH thấy. Tin ảnh AI ghép chắc chắn (từ 90% trở lên) tự gắn, không hỏi.</small></p>
 {% endblock %}

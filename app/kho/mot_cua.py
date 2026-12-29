@@ -1,4 +1,4 @@
-"""Trang chung "Báo cáo từ mẫu" (28/12): một cửa cho mọi mẫu báo cáo.
+"""Mục "Làm báo cáo" (28/12): một cửa cho mọi mẫu báo cáo.
 
 Thầy cô thả một tệp vào; chương trình nhìn cấu trúc tệp để chọn cách làm, người dùng không phải biết trước loại mẫu:
   - Word có bảng tiêu chí (Tiêu chí x.y | Mức n | nội dung), vd Thông tư 57: mẫu dài, chia theo từng tiêu chí
@@ -11,6 +11,7 @@ import io
 import json
 import os
 import re
+import time
 
 from . import bao_cao_mau as bcm, csdl, dien_mau, tu_danh_gia as tdg
 
@@ -69,55 +70,65 @@ def _ma_url(s: str) -> str:
 def _doi_gi_mau(m: dict) -> str:
     loai = "Word" if m["duoi"] == ".docx" else "Excel"
     if m["trang_thai"] == "dang_doc":
-        return f"Mẫu {loai} · AI đang đọc"
+        return f"Mẫu {loai}, AI đang đọc"
     if m["trang_thai"] == "loi":
         return f"Mẫu {loai}"
     phan = [f"{m['can_dien'] - m['nhan_xet']} chỗ số liệu"]
     if m["nhan_xet"]:
         phan.append(f"{m['nhan_xet']} đoạn nhận xét")
-    return f"Mẫu {loai} · AI thấy cần " + ", ".join(phan)
+    return f"Mẫu {loai}, AI thấy cần " + ", ".join(phan)
 
 
 def danh_sach() -> list[dict]:
-    """Mỗi dòng: ten, doi_gi, tinh_trang (chữ), mau (xanh/cam/tim/xam/do), phu (dòng nhỏ), nut (chữ), link, luc (để xếp)."""
+    """Mỗi dòng: ten, doi_gi, tinh_trang (chữ), mau (xanh/cam/tim/xam/do), phu (dòng nhỏ), nut (chữ), nut_chinh, link, luc (để xếp)."""
     ra = []
-    dem = dien_mau.dem_ky()
     for m in bcm.danh_sach():
-        lan, luu = dem.get(m["id"], (0, 0))
+        cac = dien_mau.cac_ky(m["id"])
+        nhap = next((b for b in cac if b["trang_thai"] != "da_luu"), None)
+        luu = [b for b in cac if b["trang_thai"] == "da_luu"]
+        link, phu, chinh = f"/mau-bao-cao/{m['id']}", "", True
         if m["trang_thai"] == "dang_doc":
             tt, mau, phu, nut = "AI đang đọc mẫu", "tim", m["buoc"] or "", ""
         elif m["trang_thai"] == "loi":
             tt, mau, phu, nut = "Lỗi khi đọc", "do", (m["loi"] or "")[:90], "Xem"
         elif m["trang_thai"] == "cho_duyet":
-            tt, mau = "Chờ BGH xem cách AI đọc", "cam"
-            phu, nut = (f"{m['can_xem']} chỗ AI chưa chắc" if m["can_xem"] else "bấm duyệt để điền"), "Xem"
+            tt, mau, nut = "Chờ duyệt cách lấy số", "cam", "Xem"
+            phu = f"{m['can_xem']} chỗ AI chưa chắc" if m["can_xem"] else ""
+        elif nhap:
+            link, phu = f"/bao-cao-ky/{nhap['id']}", bcm.ten_ky(dien_mau.ky_cua(nhap, m))
+            kt = dien_mau.kiem_tra(dien_mau.cac_o(nhap["id"]))
+            trong = len(kt["trong"]) + kt["nx"] - kt["nx_co"]
+            if nhap["trang_thai"] == "dang_viet":
+                tt, mau, nut, chinh = "AI đang viết nhận xét", "tim", "Xem", False
+            elif trong:
+                tt, mau, nut = f"Còn {trong} chỗ trống", "cam", "Điền tiếp"
+            else:
+                tt, mau, nut = "Đã điền đủ, chờ lưu", "cam", "Xem"
         elif luu:
-            tt, mau, phu, nut = "✓ Đã lưu vào Tủ Mây", "xanh", f"{luu} báo cáo đã lưu · làm kỳ sau không cần AI đọc lại", "Làm kỳ sau"
-        elif lan:
-            tt, mau, phu, nut = "Bản nháp chờ BGH xem", "tim", f"{lan} lần làm", "Xem"
+            ngay = time.strftime("%d/%m/%Y", time.gmtime((luu[0]["duyet_luc"] or luu[0]["tao_luc"]) + 7 * 3600))   # giờ VN
+            tt, mau, nut, chinh, link = f"Đã lưu {ngay}", "xanh", "Làm kỳ sau", False, link + "#lam"
         else:
-            tt, mau, phu, nut = "Sẵn sàng điền", "xanh", "AI đã đọc xong mẫu", "Điền mẫu"
+            tt, mau, nut, link = "Sẵn sàng điền", "xanh", "Điền mẫu", link + "#lam"
         ra.append({"ten": m["ten"], "doi_gi": _doi_gi_mau(m), "tinh_trang": tt, "mau": mau, "phu": phu, "nut": nut,
-                   "link": f"/mau-bao-cao/{m['id']}" + ("#lam" if m["trang_thai"] == "da_duyet" else ""),
-                   "luc": m["duyet_luc"] or m["tao_luc"] or 0})
+                   "nut_chinh": chinh, "link": link, "luc": m["duyet_luc"] or m["tao_luc"] or 0})
     nhom = {}
     for t in tdg.danh_sach():
         nhom.setdefault(t["van_ban"], []).append(t)
     for vb, cac in nhom.items():
         lam = [l for t in cac for l in t["lam"]]
         xong = sum(1 for t in cac if t["lam"])
-        ban = any(l["trang_thai"] == "ban" for l in lam)
         luu = sum(1 for l in lam if l.get("ho_so_id"))
-        if ban:
+        nut, chinh = "Làm tiếp", True
+        if any(l["trang_thai"] == "ban" for l in lam):
             tt, mau = "AI đang làm", "tim"
         elif not xong:
-            tt, mau = "Chưa làm phần nào", "xam"
+            tt, mau, nut = "Chưa làm phần nào", "xam", "Bắt đầu"
         elif luu == len(cac):
-            tt, mau = "✓ Đã lưu vào Tủ Mây", "xanh"
+            tt, mau, nut, chinh = "Đã lưu cả báo cáo", "xanh", "Xem", False
         else:
-            tt, mau = f"Đang làm {xong}/{len(cac)} phần", "cam"
-        ra.append({"ten": vb, "doi_gi": f"Văn bản dài · AI chia thành {len(cac)} tiêu chí, mỗi tiêu chí mô tả hiện trạng kèm minh chứng",
-                   "tinh_trang": tt, "mau": mau, "phu": (f"{luu} phần đã lưu kho" if luu else ""), "nut": "Mở",
+            tt, mau = f"Đã làm {xong} trong {len(cac)} tiêu chí", "cam"
+        ra.append({"ten": vb, "doi_gi": f"Thông tư, chia thành {len(cac)} tiêu chí", "tinh_trang": tt, "mau": mau,
+                   "phu": f"{luu} tiêu chí đã lưu kho" if luu and luu < len(cac) else "", "nut": nut, "nut_chinh": chinh,
                    "link": f"/bao-cao/thong-tu?vb={_ma_url(vb)}",
                    "luc": max([l.get("tao_luc") or 0 for l in lam] + [t.get("tao_luc") or 0 for t in cac])})
     ra.sort(key=lambda r: -(r["luc"] or 0))

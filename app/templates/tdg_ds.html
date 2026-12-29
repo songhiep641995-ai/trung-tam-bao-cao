@@ -1,31 +1,31 @@
-{% extends "nen.html" %}{% block tieu_de %}{{ vb or "Thông tư chia theo tiêu chí" }}{% endblock %}
+{% extends "nen.html" %}{% import "_khung.html" as k %}{% block tieu_de %}{{ vb or "Thông tư chia theo tiêu chí" }}{% endblock %}
 {% block noi_dung %}
-<p><a href="/bao-cao">← Báo cáo từ mẫu</a></p>
-<div class="dau-trang"><div><h1>{{ vb or "Thông tư chia theo tiêu chí" }}</h1>
-<p class="mo">Văn bản dài (vd Báo cáo tự đánh giá theo Thông tư 57): chương trình đã chia thành {{ ds|length }} tiêu chí. Làm từng phần: AI tách mỗi tiêu chí thành từng ý, tìm minh chứng trong Tủ Mây cho từng ý rồi mới viết. Có bao nhiêu dùng bấy nhiêu; chỗ thiếu hoặc hai nguồn lệch thì để trống “........” và ghi rõ.</p></div></div>
-<div class="buoc-bc"><span class="xong">✓ 1. AI đọc mẫu</span><span class="dang">2. Điền từ dữ liệu đã có</span><span>3. BGH xem, sửa</span><span>4. Lưu vào Tủ Mây</span></div>
-{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+{% set da_lam = ds|selectattr("lam")|list|length %}
+{{ k.ve([("/bao-cao", "Làm báo cáo")]) }}
+<div class="dau-trang"><h1>Báo cáo tự đánh giá{% if vb %}, {{ vb }}{% endif %}</h1></div>
+{{ k.bao_loi(bao, loi) }}
+{% if ds %}<p class="dong-tt">Đã làm <b>{{ da_lam }}</b> trong {{ ds|length }} tiêu chí. Làm từng tiêu chí: AI tìm minh chứng trong kho rồi viết, chỗ thiếu để trống.</p>{% endif %}
 {% macro nap() %}
 <form method="post" action="/tu-danh-gia/thong-tu" enctype="multipart/form-data" class="luoi-form">
   <label>Tên văn bản<input name="van_ban" value="Thông tư 57/2026/TT-BGDĐT" maxlength="120" required></label>
   <label>Tệp Word của thông tư<input type="file" name="tep" accept=".docx"></label>
-  {% if ho_so %}<label>Hoặc chọn từ Hồ sơ<select name="ho_so_id"><option value="0">—</option>{% for h in ho_so %}<option value="{{ h.id }}">{{ (h.ten_hien_thi or h.ten_goc)[:110] }}</option>{% endfor %}</select></label>{% endif %}
-  <div><button class="chinh">Đọc các tiêu chí</button> <span class="mo">Chương trình đọc, 0 đồng.</span></div>
+  {% if ho_so %}<label>Hoặc chọn từ Hồ sơ<select name="ho_so_id"><option value="0">Không chọn</option>{% for h in ho_so %}<option value="{{ h.id }}">{{ (h.ten_hien_thi or h.ten_goc)[:110] }}</option>{% endfor %}</select></label>{% endif %}
+  <div><button class="chinh">Đọc các tiêu chí</button></div>
 </form>{% endmacro %}
 {% if not ds %}
-<div class="hop"><b>Chưa có tiêu chí nào. Đưa thông tư vào trước.</b><p class="mo">Cần tệp Word có bảng tiêu chí (cột Tiêu chí, Mức 1, Mức 2), vd Phụ lục II Thông tư 57/2026. Bản quét PDF không đọc được.</p>{{ nap() }}</div>
+<div class="hop"><b>Chưa có tiêu chí nào. Đưa thông tư vào trước.</b><p class="mo">Cần tệp Word có bảng tiêu chí (cột Tiêu chí, Mức 1, Mức 2).</p>{{ nap() }}</div>
 {% else %}
-{% for vb, cac in ds|groupby("van_ban") %}
-<div class="cuon"><table class="bang"><tr><th>{{ vb }}</th><th style="width:300px">Báo cáo</th><th style="width:140px"></th></tr>
-{% for t in cac|sort(attribute="id") %}
-<tr><td class="ten-tep"><a href="/tu-danh-gia/tieu-chi/{{ t.id }}"><b>{{ t.ma }}. {{ t.ten }}</b></a>
-  <span class="dong-nho">{% if t.trang_thai == "da_duyet" %}{{ t.so_y }} ý, đã duyệt{% elif t.trang_thai == "cho_duyet" %}{{ t.so_y }} ý, chờ duyệt{% elif t.trang_thai == "dang_tach" %}AI đang tách ý{% else %}chưa tách ý{% endif %}</span></td>
-<td>{% for l in t.lam %}<div style="margin-bottom:4px"><a href="/tu-danh-gia/{{ l.id }}">{{ l.nam_hoc }}</a>
-  {% if l.trang_thai == "ban" %}<span class="tt tim">AI đang làm</span>{% else %}{% for m, n in l.dem.items() %}<span class="tt {{ {'co':'xanh','mot_phan':'cam','ke_hoach':'tim','chua':'do'}[m] }}">{{ n }} {{ MUC_DO[m]|lower }}</span> {% endfor %}{% endif %}
-  {% if l.ho_so_id %}<span class="dong-nho">đã lưu kho {{ l.luu_luc|gio }}</span>{% endif %}</div>{% else %}<span class="mo">—</span>{% endfor %}</td>
-<td><a class="{{ 'nut-vien' if t.lam else 'nut-lien' }} nut-nho2" href="{{ '/tu-danh-gia/' ~ t.lam[0].id if t.lam else '/tu-danh-gia/tieu-chi/' ~ t.id }}">{{ "Mở báo cáo" if t.lam else "Làm" }}</a></td></tr>
+{% for ten_vb, cac in ds|groupby("van_ban") %}
+<div class="cuon"><table class="bang xep"><tr><th>{{ "Tiêu chí" if vb else ten_vb }}</th><th>Tình trạng</th><th><span class="an-chu">Thao tác</span></th></tr>
+{% for t in cac|sort(attribute="id") %}{% set l = t.lam[0] if t.lam else None %}
+<tr><td class="ten-tep"><a href="{{ '/tu-danh-gia/' ~ l.id if l else '/tu-danh-gia/tieu-chi/' ~ t.id }}">{{ t.ma }}. {{ t.ten }}</a>
+  {% for x in t.lam[1:] %}<span class="dong-nho"><a href="/tu-danh-gia/{{ x.id }}">Năm học {{ x.nam_hoc }}</a></span>{% endfor %}</td>
+<td>{% if l %}{% if l.trang_thai == "ban" %}<span class="tt tim">AI đang làm</span>{% elif l.ho_so_id %}<span class="tt xanh">Đã lưu vào kho</span>{% elif l.trang_thai == "da_viet" %}<span class="tt cam">{{ "Còn " ~ l.trong ~ " chỗ trống" if l.trong else "Đã viết, chờ lưu" }}</span>{% else %}<span class="tt cam">Đã tìm minh chứng</span>{% endif %}
+  <span class="dong-nho">Năm học {{ l.nam_hoc }}: {{ l.dem.co or 0 }} trong {{ l.dem.values()|sum }} ý đủ minh chứng</span>
+  {% elif t.trang_thai == "dang_tach" %}<span class="tt tim">AI đang tách ý</span>{% elif t.trang_thai == "cho_duyet" %}<span class="tt cam">{{ t.so_y }} ý chờ duyệt</span>{% elif t.trang_thai == "da_duyet" %}<span class="mo">Đã tách {{ t.so_y }} ý</span>{% else %}<span class="mo">Chưa làm</span>{% endif %}</td>
+<td class="phai"><a class="{{ 'nut-lien' if l and not l.ho_so_id else 'nut-vien' }} nut-nho" href="{{ '/tu-danh-gia/' ~ l.id if l else '/tu-danh-gia/tieu-chi/' ~ t.id }}">{{ "Xem" if l and l.ho_so_id else "Làm tiếp" if l or t.so_y else "Bắt đầu" }}</a></td></tr>
 {% endfor %}</table></div>
 {% endfor %}
-{% if not vb %}<details class="hop"><summary>Thêm thông tư khác</summary>{{ nap() }}</details>{% endif %}
+{% if not vb %}<details class="mo-ra" style="margin-top:12px"><summary>Thêm thông tư khác</summary><div>{{ nap() }}</div></details>{% endif %}
 {% endif %}
 {% endblock %}
