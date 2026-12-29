@@ -32,12 +32,12 @@
 {% endif %}
 
 {% if m.trang_thai == "dang_doc" %}
-<div class="hop trong" id="dang-doc"><b>{{ m.buoc or "AI đang đọc mẫu…" }}</b><p class="mo">Mẫu vài trang mất khoảng nửa phút, mẫu lớn vài phút. Trang tự cập nhật.</p></div>
+<div class="hop trong" id="dang-doc"><b>AI đang đọc mẫu</b><p class="buoc-doc">{{ m.buoc or "" }}</p><p class="mo">Mẫu vài trang mất khoảng nửa phút, mẫu lớn vài phút. Trang tự cập nhật.</p></div>
 <script>
 setInterval(async () => {
   try { const r = await (await fetch("/mau-bao-cao/{{ m.id }}/trang-thai")).json();
     if (r.trang_thai !== "dang_doc") location.reload();
-    else if (r.buoc) document.querySelector("#dang-doc b").textContent = r.buoc; } catch (e) {}
+    else if (r.buoc) document.querySelector("#dang-doc .buoc-doc").textContent = r.buoc; } catch (e) {}
 }, 3000);
 </script>
 {% elif m.trang_thai == "loi" %}

@@ -1,6 +1,6 @@
 {% extends "nen.html" %}{% import "_khung.html" as k %}{% block tieu_de %}Hồ sơ, văn bản{% endblock %}
 {# Một trang Hồ sơ: tìm, nộp (hộp thoại), xem hồ sơ của tôi / hồ sơ chung / toàn trường (BGH, quản trị). #}
-{% macro dong_ten(h) %}<a href="/ho-so/{{ h.id }}" title="{{ h.ten_goc }}">{{ h.ten_hien_thi or h.ten_goc }}</a>
+{% macro dong_ten(h) %}<a href="/ho-so/{{ h.id }}" title="{{ h.ten_hien_thi or h.ten_goc }}">{{ h.ten_hien_thi or h.ten_goc }}</a>
   <span class="dong-nho">{{ h.loai|ten_loai if h.loai else 'Chưa rõ loại' }}{% if h.nam_hoc %}, {{ h.nam_hoc }}{% endif %}{% if h.pham_vi == "chung" %}, chung{% endif %}{% if h.ghi_chu %}. {{ h.ghi_chu }}{% endif %}</span>{% endmacro %}
 {% macro tinh_trang(h) %}{% if h.an %}<span class="nhan loi">Đang ẩn</span> {% endif %}{% if h.trang_thai != "xong" %}<span class="nhan tt-{{ h.trang_thai }}">{{ TT_HO_SO[h.trang_thai] }}</span>{% endif %}{% endmacro %}
 {% block noi_dung %}
