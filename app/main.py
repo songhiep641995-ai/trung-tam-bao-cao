@@ -37,7 +37,7 @@ from .kho import hoi as kho_hoi
 from .kho import so_lieu as kho_so_lieu, dong_bo_drive
 from .kho import du_lieu_truong as dlt, hoi_du_lieu, hoi_sql, ai as kho_ai
 from .kho import ocr as kho_ocr, tu_dien_ocr
-from .kho import web_truong, ghep_anh, doc_hieu, bao_cao_mau, dien_mau, mot_cua, tu_danh_gia as tdg, soat
+from .kho import web_truong, ghep_anh, doc_hieu, bao_cao_mau, dien_mau, mot_cua, tu_danh_gia as tdg, soat, viec_cho
 from .kho import lay_chu as kho_lay_chu
 
 THU_MUC = os.path.dirname(__file__)
@@ -187,14 +187,12 @@ def dang_xuat(request: Request):
 
 @app.get("/", response_class=HTMLResponse)
 def tong_quan(request: Request):
-    """Trang chính. BGH, quản trị: các ô đếm, câu Hermes đang hỏi, việc gần đây. Giáo viên: trang chào."""
+    """Trang chính. BGH, quản trị: hai việc chính, việc đang chờ quyết. Giáo viên: nộp, tìm, hồ sơ vừa nộp."""
     toi = yeu_cau(request)
     if not phan_quyen.co_quyen(toi, "quan_ly_kho"):
-        return trang(request, "tong_quan_gv.html")
-    thu = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"]
-    bay_gio = datetime.now(GIO_VN)
-    return trang(request, "tong_quan.html", dem_kho=kho_db.dem_tong_quan(), gan_day=kho_db.nhat_ky_gan_day(3),
-                 hom_nay=f"{thu[bay_gio.weekday()]}, {bay_gio:%d/%m/%Y}")
+        return trang(request, "tong_quan_gv.html", ds=kho_db.cua_nguoi(toi["id"])[:5])
+    return trang(request, "tong_quan.html", dem_kho=kho_db.dem_tong_quan(),
+                 viec=viec_cho.danh_sach(phan_quyen.co_quyen(toi, "quan_ly_tai_khoan")))
 
 
 # ---------- Tài khoản (chỉ quản trị) ----------
@@ -207,10 +205,10 @@ def _kiem_mat_khau(mk: str, mk2: str) -> str | None:
     return None
 
 
-def _trang_tai_khoan(request: Request, loi=None, bao=None, status_code=200):
+def _trang_tai_khoan(request: Request, loi=None, bao=None, status_code=200, dang_them=None):
     ts = request.query_params.get("trang_so", "1")
     t = _cat_trang(list(db.danh_sach_tai_khoan()), int(ts) if ts.isdigit() else 1, TAI_KHOAN_MOT_TRANG)
-    r = trang(request, "tai_khoan.html", ds=t.pop("phan"), loi=loi, bao=bao, goc="?", **t,
+    r = trang(request, "tai_khoan.html", ds=t.pop("phan"), loi=loi, bao=bao, goc="?", dang_them=dang_them, **t,
               cac_to=sorted({t["to_chuyen_mon"] for t in db.danh_sach_tai_khoan() if t["to_chuyen_mon"]}))
     r.status_code = status_code
     return r
@@ -238,9 +236,10 @@ def them_tai_khoan(request: Request, ten: str = Form(...), ho_ten: str = Form(..
     else:
         loi = _kiem_mat_khau(mk, mk2)
     if not loi and not db.tao_tai_khoan(ten, ho_ten, mat_khau.bam(mk), vai_tro, to_chuyen_mon.strip()[:60]):
-        loi = f"Tên đăng nhập \"{ten}\" đã có. Chọn tên khác, hoặc sửa tài khoản đó ở bảng bên dưới."
+        loi = f"Tên đăng nhập \"{ten}\" đã có. Chọn tên khác, hoặc sửa tài khoản đó trong danh sách."
     if loi:
-        return _trang_tai_khoan(request, loi=loi, status_code=400)
+        return _trang_tai_khoan(request, loi=loi, status_code=400,
+                                dang_them={"ten": ten, "ho_ten": ho_ten, "vai_tro": vai_tro, "to_chuyen_mon": to_chuyen_mon})
     return RedirectResponse("/tai-khoan?bao=them", status_code=303)
 
 
@@ -298,6 +297,15 @@ def doi_mat_khau(request: Request, mk_cu: str = Form(...), mk: str = Form(...), 
 
 # ---------- Cài đặt AI (quản trị): chọn não, khóa Claude, giải nghĩa dữ liệu (13/12) ----------
 
+def _chi_phi_ai() -> list[tuple[str, float]]:
+    """Tiền AI đã dùng, gom từ các bảng (29/12: để một chỗ, không rải ở từng trang)."""
+    with kho_db.ket_noi() as c:
+        tong = lambda *bang: sum(c.execute(f"SELECT COALESCE(SUM(usd),0) FROM {b}").fetchone()[0] for b in bang)
+        return [("Đọc con số trong hồ sơ", tong("doc_hieu")), ("Đọc ảnh quét", kho_ocr.tong_tien()),
+                ("Làm báo cáo từ mẫu", tong("mau_bao_cao", "bao_cao_ky")), ("Báo cáo tự đánh giá", tong("tdg_tieu_chi", "tdg_lam")),
+                ("Soát trước khi nộp", tong("soat_bo"))]
+
+
 def _trang_cai_dat_ai(request, bao=None, loi=None, ket_qua=None):
     cd = kho_ai.cai_dat()
     khoa = cd.get("khoa_claude") or os.environ.get("ANTHROPIC_API_KEY") or ""
@@ -305,7 +313,7 @@ def _trang_cai_dat_ai(request, bao=None, loi=None, ket_qua=None):
                  mo_hinh_chon=kho_ai.mo_hinh_claude(), co_khoa=bool(khoa), duoi_khoa=khoa[-4:],
                  ban_do=cd.get("ban_do") or hoi_sql.BAN_DO_MAC_DINH, so_cau=len(hoi_sql.BO_THU),
                  ten_tro_ly=os.environ.get("TEN_TRO_LY", "Bé Mây"), bao=bao, loi=loi, ket_qua=ket_qua,
-                 ocr=kho_ocr.bao_gia_doc_lai(), so_tu_san=len(tu_dien_ocr.TU_MAC_DINH))
+                 ocr=kho_ocr.bao_gia_doc_lai(), chi_phi=_chi_phi_ai(), so_tu_san=len(tu_dien_ocr.TU_MAC_DINH))
 
 
 @app.get("/cai-dat-ai", response_class=HTMLResponse)
@@ -391,14 +399,14 @@ HANH_DONG_HANG_LOAT = {"an": "Ẩn", "hien": "Hiện lại", "chung": "Chuyển 
 TAB_HO_SO = ("cua-toi", "chung", "toan-kho")
 
 
-def trang_ho_so(request: Request, tab: str = "cua-toi", q: str = "", trang_so: int = 1, bao: str = "",
+def trang_ho_so(request: Request, tab: str = "", q: str = "", trang_so: int = 1, bao: str = "",
                 ket_qua=None, mo_nop: bool = False):
     """Vẽ trang Hồ sơ. Các đường cũ (/hoi-kho, /nop-ho-so, /ho-so-cua-toi, /quan-ly-kho) đều vẽ trang này."""
     from urllib.parse import urlencode
     toi = yeu_cau(request, "nop_ho_so")
     ql = phan_quyen.co_quyen(toi, "quan_ly_kho")
-    if tab not in TAB_HO_SO:
-        tab = "cua-toi"
+    if tab not in TAB_HO_SO:          # mặc định: BGH, quản trị xem toàn trường; giáo viên xem hồ sơ của mình
+        tab = "toan-kho" if ql else "cua-toi"
     if tab == "toan-kho" and not ql:
         raise KhongDuQuyen()
     q = q.strip()[:300]
@@ -421,8 +429,8 @@ def trang_ho_so(request: Request, tab: str = "cua-toi", q: str = "", trang_so: i
         loc = {k: request.query_params.get(k, "").strip() for k in LOC}
         ds_tab, tong = kho_db.danh_sach(loc, trang_so)
         them = dict(loc=loc, tong=tong, gtl=kho_db.gia_tri_loc(), so_trang=max(1, -(-tong // kho_db.TRANG_MOT_LAN)),
-                    chuoi_loc=urlencode({k: v for k, v in loc.items() if v}), hanh_dong=HANH_DONG_HANG_LOAT,
-                    drive=dong_bo_drive.TRANG_THAI, drive_da_cai=dong_bo_drive.da_cai())
+                    chuoi_loc=urlencode({k: v for k, v in loc.items() if v}),
+                    so_loc=sum(bool(v) for v in loc.values()))
     dem = kho_db.dem_tong_quan() if ql else {}
     return trang(request, "ho_so_trang.html", tab=tab, q=q, kq=kq, ten_loai=kho_tim.TEN_LOAI, ql=ql, ds_tab=ds_tab,
                  so={"cua_toi": len(cua_toi), "chung": tong_chung_het if co_anh else tong_chung, "toan_kho": dem.get("tong", 0)}, dem=dem,
@@ -432,7 +440,7 @@ def trang_ho_so(request: Request, tab: str = "cua-toi", q: str = "", trang_so: i
 
 
 @app.get("/ho-so", response_class=HTMLResponse)
-def ho_so_trang(request: Request, tab: str = "cua-toi", q: str = "", trang_so: int = 1, bao: str = ""):
+def ho_so_trang(request: Request, tab: str = "", q: str = "", trang_so: int = 1, bao: str = ""):
     return trang_ho_so(request, tab, q, trang_so, bao)
 
 
@@ -477,7 +485,7 @@ async def nop_ho_so(request: Request, tep: list[UploadFile] = File(default=[]), 
         ket_qua.append(_nhan_mot(toi, url, tu_link))
     if not ket_qua:
         ket_qua.append({"ten": "", "loai": "tu_choi", "noi": "Chưa chọn tệp hoặc dán đường link nào."})
-    return trang_ho_so(request, ket_qua=ket_qua)
+    return trang_ho_so(request, "cua-toi", ket_qua=ket_qua)
 
 
 MANH_TOI_DA = 4 * 1024 * 1024   # mỗi mảnh 4 MB: mạng chậm vẫn gửi xong trong 60 giây (giới hạn của cổng Traefik)
@@ -865,7 +873,7 @@ def ho_so_doc_lai(request: Request, ho_so_id: int):
     can_ho_so(toi, ho_so_id)
     doc_hieu.xep_hang(ho_so_id, xoa_cu=True)
     bao = "Đã xếp hồ sơ vào hàng chờ AI đọc lại." + ("" if doc_hieu.dang_bat() else
-                                                    " (AI đọc hiểu đang tạm dừng: quản trị bật ở Sổ sự kiện.)")
+                                                    " (AI đọc hiểu đang tạm dừng: quản trị bật ở mục Con số AI ghi nhớ.)")
     return RedirectResponse(f"/ho-so/{ho_so_id}?bao={quote(bao)}", status_code=303)
 
 
@@ -993,18 +1001,23 @@ def _nam_hoc_chon():
     return cac, hoi_du_lieu.nam_hoc_hien_tai()
 
 
-# ---------- Trang chung "Báo cáo từ mẫu" (28/12): một cửa cho mẫu điền và thông tư theo tiêu chí ----------
+# ---------- Mục "Làm báo cáo" (28/12): một cửa cho mẫu điền và thông tư theo tiêu chí ----------
 
 @app.get("/bao-cao", response_class=HTMLResponse)
 def bao_cao_chung(request: Request, bao: str = "", loi: str = ""):
+    yeu_cau(request, "bao_cao_mau")
+    return trang(request, "bao_cao.html", ds=mot_cua.danh_sach(), bao=bao[:300] or None, loi=loi[:300] or None)
+
+
+@app.get("/bao-cao/moi", response_class=HTMLResponse)
+def bao_cao_moi(request: Request, loi: str = ""):
     yeu_cau(request, "bao_cao_mau")
     cac_nam, hien = _nam_hoc_chon()
     with kho_db.ket_noi() as c:
         ho_so = [dict(r) for r in c.execute("SELECT id, ten_hien_thi, ten_goc, duoi FROM ho_so WHERE trang_thai='xong' AND an=0 "
                                             "ORDER BY nap_luc DESC LIMIT 300")]
-    return trang(request, "bao_cao.html", ds=mot_cua.danh_sach(), cac_nam=cac_nam, nam_hien=hien,
-                 ho_so=ho_so, mau_ho_so=[h for h in ho_so if h["duoi"] in (".docx", ".xlsx")],
-                 co_ai=kho_ai.co_ai(), bao=bao[:300] or None, loi=loi[:300] or None)
+    return trang(request, "bao_cao_moi.html", cac_nam=cac_nam, nam_hien=hien, ho_so=ho_so,
+                 mau_ho_so=[h for h in ho_so if h["duoi"] in (".docx", ".xlsx")], co_ai=kho_ai.co_ai(), loi=loi[:300] or None)
 
 
 @app.post("/bao-cao/nhan")
@@ -1041,27 +1054,23 @@ async def bao_cao_nhan(request: Request, tep: UploadFile | None = File(None), ho
         duong, bao = mot_cua.nhan(ten, ten_tep, du_lieu, toi["ho_ten"], nam_hoc.strip(), ky_tu.strip(), ky_den.strip(),
                                   ten_hd, chu_hd, ghi_chu, co_ai=kho_ai.co_ai())
     except ValueError as e:
-        return _quay_ve("/bao-cao", loi=str(e))
+        return _quay_ve("/bao-cao/moi", loi=str(e))
     kho_db.ghi_thao_tac(toi, "mau_bao_cao", None, f"báo cáo từ mẫu: nhận {ten_tep}"[:200])
     return _quay_ve(duong, bao=bao)
 
 
 @app.get("/mau-bao-cao")
 def mau_bao_cao_ds(request: Request, bao: str = "", loi: str = ""):
-    """Trang cũ: nay gộp vào Báo cáo từ mẫu."""
+    """Trang cũ: nay gộp vào Làm báo cáo."""
     yeu_cau(request, "bao_cao_mau")
     return _quay_ve("/bao-cao", bao=bao, loi=loi)
 
 
-@app.get("/mau-bao-cao/moi", response_class=HTMLResponse)
+@app.get("/mau-bao-cao/moi")
 def mau_bao_cao_moi(request: Request, loi: str = ""):
+    """Trang cũ: nay là Tạo báo cáo mới."""
     yeu_cau(request, "bao_cao_mau")
-    cac_nam, hien = _nam_hoc_chon()
-    with kho_db.ket_noi() as c:
-        ho_so = [dict(r) for r in c.execute("SELECT id, ten_hien_thi, ten_goc FROM ho_so WHERE trang_thai='xong' AND an=0 "
-                                            "ORDER BY nap_luc DESC LIMIT 300")]
-    return trang(request, "mau_bao_cao_moi.html", cac_nam=cac_nam, nam_hien=hien, ho_so=ho_so, loi=loi[:300] or None,
-                 co_ai=kho_ai.co_ai(), nao=kho_ai.mo_ta_nao())
+    return _quay_ve("/bao-cao/moi", loi=loi)
 
 
 @app.post("/mau-bao-cao/moi")
@@ -1070,10 +1079,10 @@ async def mau_bao_cao_tao(request: Request, tep: UploadFile = File(...), huong_d
                           ky_tu: str = Form(""), ky_den: str = Form(""), nop_cho: str = Form(""), han_nop: str = Form("")):
     toi = yeu_cau(request, "bao_cao_mau")
     if not kho_ai.co_ai():
-        return _quay_ve("/mau-bao-cao/moi", loi="Chưa bật AI: quản trị dán khóa ở trang Cài đặt AI.")
+        return _quay_ve("/bao-cao/moi", loi="Chưa bật AI: quản trị dán khóa ở trang Cài đặt AI.")
     du_lieu = await tep.read(TEP_TOI_DA + 1)
     if len(du_lieu) > TEP_TOI_DA:
-        return _quay_ve("/mau-bao-cao/moi", loi="Tệp mẫu quá 20 MB.")
+        return _quay_ve("/bao-cao/moi", loi="Tệp mẫu quá 20 MB.")
     ten_hd, chu_hd = "", ""
     try:
         if huong_dan is not None and huong_dan.filename:
@@ -1101,7 +1110,7 @@ async def mau_bao_cao_tao(request: Request, tep: UploadFile = File(...), huong_d
                                  nam_hoc.strip(), ky_tu.strip(), ky_den.strip(), nop_cho.strip(), han_nop.strip(),
                                  ten_hd, chu_hd)
     except ValueError as e:
-        return _quay_ve("/mau-bao-cao/moi", loi=str(e))
+        return _quay_ve("/bao-cao/moi", loi=str(e))
     kho_db.ghi_thao_tac(toi, "mau_bao_cao", None, f"tải mẫu #{mau_id}: {tep.filename}"[:200])
     bao_cao_mau.bat_dau_doc(mau_id)
     return RedirectResponse(f"/mau-bao-cao/{mau_id}", status_code=303)
@@ -1287,7 +1296,7 @@ def bao_cao_ky_viec(request: Request, bc_id: int, viec: str = Form(...)):
                 yeu_cau(request, "quan_ly_tai_khoan")
             dien_mau.xoa(bc_id)
             kho_db.ghi_thao_tac(toi, "mau_bao_cao", None, f"xóa báo cáo #{bc_id} của mẫu #{m['id']}")
-            return _quay_ve(f"/mau-bao-cao/{m['id']}", bao="Đã xóa bản nháp.")
+            return _quay_ve("/bao-cao", bao="Đã xóa bản nháp.")
         else:
             raise ValueError("Việc không hợp lệ.")
     except ValueError as e:
@@ -1327,6 +1336,9 @@ def tdg_ds(request: Request, bao: str = "", loi: str = "", vb: str = ""):
     ds = tdg.danh_sach()
     if vb:
         ds = [t for t in ds if t["van_ban"] == vb] or ds
+    for t in ds:
+        for l in t["lam"]:
+            l["trong"] = len(tdg.can_dien(tdg.ket_qua(l["id"]))) if l["trang_thai"] == "da_viet" else 0
     return trang(request, "tdg_ds.html", ds=ds, vb=vb, ho_so=ho_so, MUC_DO=tdg.MUC_DO, bao=bao[:300] or None, loi=loi[:300] or None)
 
 
@@ -1550,7 +1562,7 @@ def _trang_chon_tep(request: Request, bo: dict | None, loi: str = "", bao: str =
     with kho_db.ket_noi() as c:
         ho_so = [dict(r) for r in c.execute("SELECT id, ten_hien_thi, ten_goc FROM ho_so WHERE trang_thai='xong' AND an=0 ORDER BY nap_luc DESC LIMIT 300")]
         can_bo = sorted({r[0] for r in c.execute("SELECT DISTINCT ho_ten FROM dl_giao_vien WHERE ho_ten<>''")})
-    return trang(request, "soat_chon.html", bo=bo, tep=soat.cac_tep(bo["id"]) if bo else [], ds=[] if bo else soat.danh_sach(), ho_so=ho_so,
+    return trang(request, "soat_chon.html", bo=bo, tep=soat.cac_tep(bo["id"]) if bo else [], ho_so=ho_so,
                  can_bo=can_bo, cac_nam=cac_nam, nam_hien=hien, co_ai=kho_ai.co_ai(), nao=kho_ai.mo_ta_nao(), dong=soat.DONG_MOT_VAN_BAN,
                  bao=bao[:300] or None, loi=loi[:300] or None)
 
@@ -1558,7 +1570,13 @@ def _trang_chon_tep(request: Request, bo: dict | None, loi: str = "", bao: str =
 @app.get(SOAT, response_class=HTMLResponse)
 def soat_ds(request: Request, bao: str = "", loi: str = ""):
     yeu_cau(request, "bao_cao_mau")
-    return _trang_chon_tep(request, None, loi, bao)
+    return trang(request, "soat_ds.html", ds=soat.danh_sach(), bao=bao[:300] or None, loi=loi[:300] or None)
+
+
+@app.get(SOAT + "/moi", response_class=HTMLResponse)
+def soat_moi_xem(request: Request):
+    yeu_cau(request, "bao_cao_mau")
+    return _trang_chon_tep(request, None)
 
 
 @app.post(SOAT + "/moi")

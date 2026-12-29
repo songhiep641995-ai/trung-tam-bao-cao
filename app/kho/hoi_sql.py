@@ -329,7 +329,7 @@ def tra_loi(cau: str, nam_hoc: str, truoc: str = "", truoc_sql: str = "", dung_a
             cum = j["doc"].get("tim")
             return doc_van_ban(cum if isinstance(cum, list) else [cum or cau], j["doc"].get("can"), j["doc"].get("nam_hoc"))
         if not j.get("sql"):
-            ly_do = _loi_thuong(str(j.get("khong_co") or j.get("ly_do") or ""))[:300] or "Dữ liệu trường và Sổ sự kiện chưa có thông tin này."
+            ly_do = _loi_thuong(str(j.get("khong_co") or j.get("ly_do") or ""))[:300] or "Kho dữ liệu chưa có thông tin này."
             _ghi(cau, truoc, "ve_kho" if j.get("ve_kho") else "khong_co", ly_do, "", tt)
             return {"trang_thai": "ve_kho" if j.get("ve_kho") else "khong_co", "nam_hoc": nam_hoc,
                     "cau_tra_loi": ly_do, "mo_hinh": mo_hinh}
@@ -381,7 +381,7 @@ def tra_loi(cau: str, nam_hoc: str, truoc: str = "", truoc_sql: str = "", dung_a
         nguon += f" năm học {nam_hoc}"
     if dung_so:
         ten = {"ssk_con_so": "con số trong hồ sơ", "ssk_ke_hoach": "kế hoạch và ảnh minh chứng", "ssk_tin": "tin bài website trường"}
-        nguon = "; ".join(x for x in (nguon, "Sổ sự kiện (" + ", ".join(ten[b] for b in dung_so) + ")") if x)
+        nguon = "; ".join(x for x in (nguon, ", ".join(ten[b] for b in dung_so)) if x)
     return {"trang_thai": "xong", "nam_hoc": nam_hoc, "cau_tra_loi": cau_tl, "ghi_chu": ghi_chu, "bang_kq": bang, "nguon_ds": nguon_ds,
             "sql": sql, "nguon": nguon[:1].upper() + nguon[1:] if nguon else f"Dữ liệu trường năm học {nam_hoc}",
             "cach": "da_luu" if luu else "ai", "mo_hinh": mo_hinh, "ms": round((time.perf_counter() - t0) * 1000)}

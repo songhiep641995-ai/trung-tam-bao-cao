@@ -1,195 +1,149 @@
-{% extends "nen.html" %}{% block tieu_de %}Sổ sự kiện{% endblock %}
-{% from "_su_kien.html" import dong %}
+{% extends "nen.html" %}{% import "_khung.html" as k %}{% from "_su_kien.html" import dong %}{% block tieu_de %}{{ "Con số AI ghi nhớ" if tab == "con-so" else "Hoạt động và ảnh" }}{% endblock %}
+{# Thẻ "Hoạt động và ảnh": ảnh theo kế hoạch (tin trên web trường) và con số AI ghi nhớ; tab=tin là danh sách mọi tin đã đọc. #}
+{% macro kieu(tab) %}<nav class="kieu" aria-label="Xem"><a href="/so-su-kien?tab=anh"{% if tab != "con-so" %} class="dang-mo" aria-current="page"{% endif %}>Ảnh theo kế hoạch</a><a href="/so-su-kien?tab=con-so"{% if tab == "con-so" %} class="dang-mo" aria-current="page"{% endif %}>Con số AI ghi nhớ</a></nav>{% endmacro %}
+{% macro usd(so, le=4) %}{{ ("%." ~ le ~ "f")|format(so)|replace(".", ",") }}{% endmacro %}
 {% block noi_dung %}
 {% set ql_ai = co_quyen(toi, "quan_ly_tai_khoan") %}
-<div class="dau-trang"><div><h1>Sổ sự kiện</h1>
-<p class="mo">{% if tab == "con-so" %}Những con số AI đã đọc hiểu và ghi nhớ từ hồ sơ trong kho. Mỗi số giữ nguyên như bản gốc, kèm nguồn.
-{% else %}Những gì AI đã đọc hiểu từ kho và từ website trường. Thẻ này cho biết kế hoạch nào đã có ảnh hoạt động thực tế.{% endif %}</p></div></div>
-
-<nav class="tab-hs" aria-label="Phần của Sổ sự kiện">
-  <a href="/so-su-kien?tab=con-so" {% if tab == "con-so" %}class="mo-tab" aria-current="page"{% endif %}>Con số<small>{{ "{:,}".format(tq_so.su_kien).replace(",", ".") }}</small></a>
-  <a href="/so-su-kien?tab=anh" {% if tab != "con-so" %}class="mo-tab" aria-current="page"{% endif %}>Kế hoạch &amp; ảnh minh chứng{% if tq %}<small>{{ tq.tong }}</small>{% endif %}</a>
-</nav>
-
-{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
-{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
-
 {% if tab == "con-so" %}
-{# ================= Thẻ Con số ================= #}
-<div class="o-dem">
-  <div class="the"><span>Sự kiện đã ghi nhớ</span><b>{{ "{:,}".format(tq_so.su_kien).replace(",", ".") }}</b><span>từ {{ tq_so.ho_so }} hồ sơ</span></div>
-  <div class="the"><span>Hồ sơ chờ đọc</span><b>{{ tq_so.cho }}</b><span>{% if not tq_so.cho %}đã đọc hết{% elif tq_so.bat %}AI đang đọc nền{% else %}chờ quản trị bấm “Bắt đầu đọc”{% endif %}{% if tq_so.loi %} · {{ tq_so.loi }} hồ sơ lỗi{% endif %}</span></div>
-  <div class="the"><span>Cần xem lại</span><b class="{{ 'cam' if tq_so.mau_thuan else '' }}">{{ tq_so.mau_thuan }}</b><span>{% if tq_so.mau_thuan %}{{ tq_so.ho_so_mau_thuan }} hồ sơ ghi số khác nhau{% else %}không có số nào vênh nhau{% endif %}</span></div>
-  <div class="the"><span>Số AI ghi sai đã bỏ</span><b>{{ tq_so.so_bo }}</b><span>không có nguyên văn trong câu gốc</span></div>
-</div>
-
-{# Ba trạng thái AI đọc hiểu: CHƯA ĐỌC → ĐANG ĐỌC → ĐỌC XONG #}
-{% set dang = tq_so.bat and (tq_so.cho or tq_so.dang_doc) %}
-<div class="dai-tien-do tt-doc-{{ 'dang' if dang else ('cho' if tq_so.cho else ('xong' if tq_so.xong else 'trong')) }}">
-  {% if dang %}
-  <span class="nhan-doc dang">ĐANG ĐỌC</span>
-  <span>hồ sơ {{ [tq_so.xong + 1, tq_so.tong]|min }}/{{ tq_so.tong }}{% if tq_so.dang_doc %}: <b>{{ tq_so.dang_doc[:70] }}</b>{% endif %}</span>
-  <span class="thanh"><span style="width:{% if tq_so.tong %}{{ (100 * tq_so.xong / tq_so.tong)|round|int }}{% else %}0{% endif %}%"></span></span>
-  <span class="mo">trang tự cập nhật mỗi 5 giây</span>
-  {% elif tq_so.cho %}
-  <span class="nhan-doc cho">CHƯA ĐỌC</span>
-  <span>{{ tq_so.cho }} hồ sơ đang chờ · ước tính {{ "%.4f"|format(bao_gia.usd)|replace(".", ",") }} – {{ "%.4f"|format(bao_gia.usd_cao)|replace(".", ",") }} USD{% if ql_ai %} · xem báo giá bên dưới rồi bấm “Bắt đầu đọc”{% else %} · chờ quản trị bấm “Bắt đầu đọc”{% endif %}</span>
-  {% elif tq_so.xong %}
-  <span class="nhan-doc xong">ĐỌC XONG</span>
-  <span>{{ tq_so.xong }}/{{ tq_so.tong }} hồ sơ · lúc {{ tq_so.luc_xong|gio }} · ghi nhớ {{ tq_so.su_kien }} con số · đã tiêu {{ "%.4f"|format(tq_so.da_tieu)|replace(".", ",") }} USD</span>
-  <span class="mo">{% if tq_so.bat %}AI vẫn bật: hồ sơ mới nộp sẽ tự đọc{% else %}AI đang tạm dừng{% endif %}</span>
-  {% else %}
-  <span class="nhan-doc trong">CHƯA CÓ HỒ SƠ</span><span class="mo">Nộp hồ sơ ở trang Hồ sơ, rồi quay lại đây xem báo giá.</span>
-  {% endif %}
-  {% if ql_ai and tq_so.bat %}<form method="post" action="/so-su-kien/doc-hieu"><input type="hidden" name="bat" value="0"><button class="nut-vien">Tạm dừng</button></form>{% endif %}
-</div>
-
-{% if bao_gia.ho_so and not tq_so.bat %}
-<div class="hop bao-gia">
-  <b>Báo giá trước khi cho AI đọc {{ bao_gia.ho_so }} hồ sơ chờ</b>
-  <p>Máy đã đếm sẵn (chưa gọi AI): {{ "{:,}".format(bao_gia.so_cau).replace(",", ".") }} câu có con số, khoảng {{ bao_gia.lan_goi }} lần gọi AI,
-    {{ "{:,}".format(bao_gia.token_vao + bao_gia.token_ra).replace(",", ".") }} token.</p>
-  <p>Ước tính: <b>{{ "%.2f"|format(bao_gia.usd)|replace(".", ",") }} – {{ "%.2f"|format(bao_gia.usd_cao)|replace(".", ",") }} USD</b>
-    với {{ bao_gia.nao }}{% if not bao_gia.co_claude %} (bộ não miễn phí: không tốn tiền){% endif %}.
-    {% if bao_gia.da_doc %}Đã đọc {{ bao_gia.da_doc }} hồ sơ, đã tiêu {{ "%.3f"|format(bao_gia.da_tieu)|replace(".", ",") }} USD.{% endif %}</p>
-  {% if ql_ai %}<form method="post" action="/so-su-kien/doc-hieu"><input type="hidden" name="bat" value="1"><button class="chinh">Bắt đầu đọc</button></form>
-  {% else %}<p class="mo"><small>Quản trị (người giữ khóa AI) bấm “Bắt đầu đọc”.</small></p>{% endif %}
-</div>
-{% endif %}
-
-<form method="get" action="/so-su-kien" class="hop bo-loc-sk" id="bo-loc">
-  <input type="hidden" name="tab" value="con-so">
-  {% if ho_so %}<input type="hidden" name="ho_so" value="{{ ho_so }}">{% endif %}
-  <div class="hang-tim"><input name="tim" value="{{ tim }}" aria-label="Tìm sự kiện" placeholder="Tìm: thư viện, sĩ số, lượt mượn…"><button class="chinh">Tìm</button></div>
-  <div class="hang-chon">
+{# ================= Con số AI ghi nhớ ================= #}
+{% set dang = tq_so.bat and (tq_so.cho or tq_so.dang_doc) %}{% set so_loc = [nam_hoc, chu_de, trang_thai]|select|list|length %}
+{% call k.dau_kho(toi, "hoat-dong") %}<details class="m"><summary class="nut-vien">Thêm…</summary><div class="tha-xuong">
+  {% if ql_ai and tq_so.bat %}<form method="post" action="/so-su-kien/doc-hieu"><input type="hidden" name="bat" value="0"><button>Tạm dừng AI đọc</button></form>{% endif %}
+  <small>{% if tq_so.xong %}AI đã đọc {{ tq_so.xong }} hồ sơ{% if tq_so.luc_xong %}, lần cuối {{ tq_so.luc_xong|gio }}{% endif %}. {% if tq_so.bat %}Hồ sơ mới nộp sẽ tự đọc.{% else %}AI đang tạm dừng.{% endif %}{% else %}AI chưa đọc hồ sơ nào.{% endif %}</small>
+  {% if tq_so.so_bo %}<small>Đã bỏ {{ tq_so.so_bo }} số AI ghi không có nguyên văn trong hồ sơ.</small>{% endif %}
+</div></details>{% endcall %}
+{{ k.bao_loi(bao, loi) }}
+<div class="hang hai-dau">{{ kieu(tab) }}
+<form method="get" action="/so-su-kien" class="hang o-tim-gon" id="bo-loc">
+  <input type="hidden" name="tab" value="con-so">{% if ho_so %}<input type="hidden" name="ho_so" value="{{ ho_so }}">{% endif %}
+  <input name="tim" value="{{ tim }}" aria-label="Tìm con số" placeholder="Tìm: thư viện, sĩ số"><button>Tìm</button>
+  <details class="m"><summary class="nut-vien">Lọc{% if so_loc %} <span class="co-loc">{{ so_loc }}</span>{% endif %}</summary><div class="tha-xuong day">
     <select name="nam_hoc" aria-label="Năm học"><option value="">Mọi năm học</option>
       {% for n in cac_nam %}<option value="{{ n }}" {% if n == nam_hoc %}selected{% endif %}>Năm học {{ n }}</option>{% endfor %}</select>
     <select name="chu_de" aria-label="Chủ đề"><option value="">Mọi chủ đề</option>
       {% for c in cac_chu_de %}<option {% if c == chu_de %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
     <select name="trang_thai" aria-label="Trạng thái"><option value="">Mọi trạng thái</option>
-      {% for k, v in [("can_xem", "Cần xem lại"), ("xac_nhan", "Đã xác nhận"), ("van_ban", "AI đọc từ văn bản"), ("o_bang", "Ô bảng Excel")] %}
-      <option value="{{ k }}" {% if k == trang_thai %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
-    {% if tim or nam_hoc or chu_de or trang_thai or ho_so %}<a class="nut-vien" href="/so-su-kien?tab=con-so">Bỏ lọc</a>{% endif %}
-  </div>
-</form>
+      {% for ma, v in [("can_xem", "Cần xem lại"), ("xac_nhan", "Đã xác nhận"), ("van_ban", "AI đọc từ văn bản"), ("o_bang", "Ô bảng Excel")] %}
+      <option value="{{ ma }}" {% if ma == trang_thai %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    <button class="chinh nut-nho">Áp dụng</button></div></details>
+</form></div>
+
+<p class="dong-tt">{% if tq_so.su_kien %}<b>{{ "{:,}".format(tq_so.su_kien).replace(",", ".") }}</b> con số từ {{ tq_so.ho_so }} hồ sơ{% if tq_so.xong and not tq_so.cho and not dang %}, AI đã đọc hết{% endif %}.{% endif %}
+  {% if tq_so.mau_thuan %}<b class="cam"><a href="/so-su-kien?tab=con-so&trang_thai=can_xem">{{ tq_so.mau_thuan }} số cần xem lại</a></b> vì các hồ sơ ghi khác nhau.{% endif %}
+  {% if tq_so.loi %}{{ tq_so.loi }} hồ sơ AI đọc bị lỗi.{% endif %}
+  {% if tim or so_loc or ho_so %}<a href="/so-su-kien?tab=con-so">Bỏ lọc</a>{% endif %}</p>
+
+{% if dang %}
+<div class="dai-tien-do tt-doc-dang"><span class="nhan-doc dang">Đang đọc</span>
+  <span>hồ sơ {{ [tq_so.xong + 1, tq_so.tong]|min }}/{{ tq_so.tong }}{% if tq_so.dang_doc %}: <b>{{ tq_so.dang_doc[:70] }}</b>{% endif %}</span>
+  <span class="thanh"><span style="width:{% if tq_so.tong %}{{ (100 * tq_so.xong / tq_so.tong)|round|int }}{% else %}0{% endif %}%"></span></span>
+  <span class="mo">trang tự cập nhật</span></div>
+{% elif bao_gia.ho_so %}
+<div class="hop bao-gia hang hai-dau"><div><b>{{ bao_gia.ho_so }} hồ sơ AI chưa đọc</b>
+  <span class="dong-nho">Báo giá trước khi cho AI đọc: {{ usd(bao_gia.usd) }} – {{ usd(bao_gia.usd_cao) }} USD với {{ bao_gia.nao }}{% if not bao_gia.co_claude %} (miễn phí){% endif %}.
+  {{ "{:,}".format(bao_gia.so_cau).replace(",", ".") }} câu có con số, khoảng {{ bao_gia.lan_goi }} lần gọi AI.</span></div>
+  {% if ql_ai %}<form method="post" action="/so-su-kien/doc-hieu"><input type="hidden" name="bat" value="1"><button class="chinh">Bắt đầu đọc</button></form>
+  {% else %}<span class="mo">Chờ quản trị bấm “Bắt đầu đọc”.</span>{% endif %}</div>
+{% endif %}
 
 {% if not ds %}
-<div class="hop trong"><b>{% if tq_so.su_kien %}Không có sự kiện nào khớp.{% else %}AI chưa đọc hiểu hồ sơ nào.{% endif %}</b>
-  {% if not tq_so.su_kien %}<p class="mo">{% if not tq_so.tong %}Kho chưa có hồ sơ nào để đọc. Nộp hồ sơ ở trang Hồ sơ, rồi quay lại đây xem báo giá.
-    {% elif tq_so.bat and tq_so.cho %}AI đang đọc, trang tự cập nhật. Hồ sơ mới nộp sẽ được đọc tự động.
-    {% elif tq_so.xong %}AI đã đọc {{ tq_so.xong }} hồ sơ nhưng chưa thấy câu nào có số liệu (số lượng, tỉ lệ, số tiền…).
-    {% else %}Xem báo giá ở trên rồi bấm “Bắt đầu đọc”. Hồ sơ mới nộp sẽ được đọc tự động khi AI đang bật.{% endif %}</p>{% endif %}</div>
+{% if tq_so.su_kien or not bao_gia.ho_so or dang %}<div class="hop trong"><b>{% if tq_so.su_kien %}Không có con số nào khớp.{% elif not tq_so.tong %}Kho chưa có hồ sơ nào để đọc.{% elif dang %}AI đang đọc, trang tự cập nhật.{% else %}AI đã đọc nhưng chưa thấy câu nào có số liệu.{% endif %}</b></div>{% endif %}
 {% else %}
 {% set quay_lai = "/so-su-kien?tab=con-so&tim=" ~ (tim|urlencode) ~ "&nam_hoc=" ~ (nam_hoc|urlencode) ~ "&chu_de=" ~ (chu_de|urlencode) ~ "&trang_thai=" ~ trang_thai ~ ("&ho_so=" ~ ho_so if ho_so else "") ~ "&trang_so=" ~ trang_so %}
-<div class="cuon"><table class="bang bang-sk">
-<tr><th>Sự kiện</th><th>Giá trị</th><th>Nguồn</th><th><span class="an-chu">Thao tác</span></th></tr>
+<div class="cuon"><table class="bang xep bang-sk">
+<tr><th>Con số</th><th>Giá trị</th><th>Nguồn</th><th><span class="an-chu">Thao tác</span></th></tr>
 {% for r in ds %}{{ dong(r, quay_lai, True) }}{% endfor %}
 </table></div>
-{% with don_vi="sự kiện", goc=quay_lai.rsplit("&trang_so=", 1)[0] ~ "&" %}{% include "_thanh_trang.html" %}{% endwith %}
+{% with don_vi="con số", goc=quay_lai.rsplit("&trang_so=", 1)[0] ~ "&" %}{% include "_thanh_trang.html" %}{% endwith %}
 {% endif %}
-<p class="mo"><small>Bé Mây trả lời câu hỏi số liệu từ sổ này. Số “Cần xem lại” chưa dùng cho báo cáo tới khi BGH/quản trị chọn số đúng.</small></p>
 
 {% else %}
-{# ================= Thẻ Kế hoạch & ảnh minh chứng (và danh sách tin) ================= #}
+{# ================= Ảnh theo kế hoạch, và danh sách mọi tin ================= #}
+{% call k.dau_kho(toi, "hoat-dong") %}<details class="m"><summary class="nut-vien">Thêm…</summary><div class="tha-xuong">
+  <form method="post" action="/so-su-kien/doc-lai"><button id="nut-doc" {% if tt.dang_chay %}disabled{% endif %}>Đọc bài mới trên web trường</button></form>
+  <a href="/so-su-kien/muc">Chọn mục cần đọc ({{ tq_anh.muc|length }})</a>
+  <a href="/so-su-kien?tab=tin">Xem mọi tin đã đọc ({{ tq_anh.bai }})</a>
+  {% if ql_ai and tq_anh.anh_cu and not tt.dang_chay %}<form method="post" action="/so-su-kien/xoa-anh-cu" onsubmit="return confirm('Xóa {{ tq_anh.anh_cu }} ảnh cũ trên Tủ Mây? Không lấy lại được từ Tủ Mây. Ảnh gốc vẫn ở website trường.')"><button class="xoa">Xóa {{ tq_anh.anh_cu }} ảnh cũ đã tải về ({{ tq_anh.byte|co }})</button></form>{% endif %}
+  <small>Tự đọc web trường lúc {{ gio_doc }} giờ mỗi sáng{% if tq_anh.lan_cuoi %}, lần cuối {{ tq_anh.lan_cuoi.xong|gio }}{% endif %}. Tủ Mây chỉ giữ link, không tải ảnh về.</small>
+</div></details>{% endcall %}
+{{ k.bao_loi(bao, loi) }}
+{% if tab == "tin" %}{{ k.ve([("/so-su-kien?tab=anh", "Ảnh theo kế hoạch")]) }}{% endif %}
+<div class="hang hai-dau">{% if tab == "tin" %}<h2 style="margin:0">Mọi tin đã đọc trên web trường</h2>{% else %}{{ kieu(tab) }}{% endif %}
+<form method="get" action="/so-su-kien" class="hang o-tim-gon" id="bo-loc"><input type="hidden" name="tab" value="{{ tab }}">
 {% if tab == "anh" %}
-<div class="o-dem">
-  <div class="the"><span>Kế hoạch đã có ảnh</span><b class="luc">{{ tq.co }}</b><span>trên {{ tq.tong }} kế hoạch{% if nam_hoc %} năm {{ nam_hoc }}{% endif %}</span></div>
-  <div class="the"><span>Chưa có ảnh</span><b>{{ tq.chua }}</b><span>chưa thấy tin nào trên web trường</span></div>
-  <a class="the" href="/so-su-kien/xac-nhan"><span>Chờ quản trị xác nhận</span><b class="{{ 'cam' if tq.cho_xac_nhan else '' }}">{{ tq.cho_xac_nhan }}</b><span>AI ghép chưa chắc chắn{% if tq.chua_thay %} · {{ tq.chua_thay }} tin chưa thấy kế hoạch{% endif %}</span></a>
-  <div class="the"><span>Ảnh trên website trường</span><b>{{ "{:,}".format(tq_anh.anh).replace(",", ".") }}</b><span>từ {{ tq_anh.tin_anh }} tin ảnh, Tủ Mây chỉ giữ link</span></div>
-</div>
+  <input name="tim" value="{{ tim }}" aria-label="Tìm kế hoạch" placeholder="Tìm kế hoạch"><button>Tìm</button>
+  <details class="m"><summary class="nut-vien">Lọc{% if nam_hoc or tinh_trang %} <span class="co-loc">{{ (1 if nam_hoc else 0) + (1 if tinh_trang else 0) }}</span>{% endif %}</summary><div class="tha-xuong day">
+    <select name="nam_hoc" aria-label="Năm học"><option value="">Mọi năm học</option>
+      {% for n in cac_nam %}<option value="{{ n }}" {% if n == nam_hoc %}selected{% endif %}>Năm học {{ n }}</option>{% endfor %}</select>
+    <select name="tinh_trang" aria-label="Tình trạng ảnh"><option value="">Mọi tình trạng ảnh</option>
+      {% for ma, v in [("co", "Đã có ảnh"), ("cho", "Chờ chọn tin"), ("chua", "Chưa có ảnh")] %}<option value="{{ ma }}" {% if ma == tinh_trang %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    <button class="chinh nut-nho">Áp dụng</button></div></details>
+{% else %}
+  <input name="tim" value="{{ tim }}" aria-label="Tìm tin" placeholder="Tìm tên tin"><button>Tìm</button>
+  <select name="tat_ca" aria-label="Loại bài"><option value="0">Chỉ tin có ảnh</option><option value="1" {% if tat_ca %}selected{% endif %}>Mọi bài đã đọc</option></select>
 {% endif %}
+</form></div>
 
-<div class="dai-tien-do" id="dai-web">
-  <b>Website trường:</b>
-  <span id="web-chu">{% if tt.dang_chay %}{{ tt.buoc }}{% else %}đã đọc {{ tq_anh.bai }} bài ({{ tq_anh.tin_anh }} tin ảnh, {{ tq_anh.van_ban }} văn bản){% endif %}</span>
-  <span class="thanh"><span id="web-thanh" style="width:{% if tt.dang_chay and tt.tong %}{{ (100 * tt.da_doc / tt.tong)|round|int }}{% elif tq_anh.bai %}100{% else %}0{% endif %}%"></span></span>
-  <span class="mo" id="web-lan">{% if tq_anh.lan_cuoi %}lần cuối {{ tq_anh.lan_cuoi.xong|gio }}{% else %}chưa đọc lần nào{% endif %} · tự đọc lại mỗi sáng {{ gio_doc }}:00</span>
-  <a href="/so-su-kien/muc">Đang đọc {{ tq_anh.muc|length }} mục</a>
-  <form method="post" action="/so-su-kien/doc-lai"><button class="nut-vien" id="nut-doc" {% if tt.dang_chay %}disabled{% endif %}>Đọc bài mới</button></form>
-</div>
-{% if tq_anh.tin_hong or tq_anh.anh_hong %}<p class="loi">{{ tq_anh.tin_hong }} bài và {{ tq_anh.anh_hong }} ảnh không còn mở được trên website trường. <a href="/so-su-kien?tab=tin&hong=1">Xem danh sách</a></p>{% endif %}
+{% if tt.dang_chay %}<div class="dai-tien-do" id="dai-web"><span id="web-chu">{{ tt.buoc }}</span>
+  <span class="thanh"><span id="web-thanh" style="width:{% if tt.tong %}{{ (100 * tt.da_doc / tt.tong)|round|int }}{% else %}0{% endif %}%"></span></span></div>{% endif %}
 {% if not tt.dang_chay and "ảnh cũ" in tt.thong_bao %}<p class="{{ 'loi' if tt.loi else 'tot' }}">{{ tt.thong_bao }}</p>{% endif %}
-{% if ql_ai and tq_anh.anh_cu and not tt.dang_chay %}
-<form method="post" action="/so-su-kien/xoa-anh-cu" class="nut" onsubmit="return confirm('Xóa {{ tq_anh.anh_cu }} ảnh cũ trên Tủ Mây? Không lấy lại được từ Tủ Mây. Ảnh gốc vẫn ở website trường.')">
-  <span class="mo">Tủ Mây còn {{ tq_anh.anh_cu }} ảnh cũ tải về trước đây ({{ tq_anh.byte|co }}).</span> <button class="nut-vien">Xóa ảnh cũ</button></form>{% endif %}
 {% if tt.ket_noi and tt.ket_noi.startswith("LỖI") %}<p class="loi">Máy chủ chưa vào được website trường: {{ tt.ket_noi[5:] }}</p>{% endif %}
-{% if not tt.dang_chay and tq_anh.lan_cuoi and tq_anh.lan_cuoi.so_loi %}<p class="mo"><small>Lượt cuối: {{ tq_anh.lan_cuoi.thong_bao }}</small></p>{% endif %}
 
 {% if tab == "anh" %}
-<form method="get" action="/so-su-kien" class="chip bo-loc-gon" id="bo-loc">
-  <input type="hidden" name="tab" value="anh">
-  <input name="tim" value="{{ tim }}" aria-label="Lọc tên, số hiệu" placeholder="Lọc tên, số hiệu">
-  <select name="nam_hoc" aria-label="Năm học"><option value="">Mọi năm học</option>
-    {% for n in cac_nam %}<option value="{{ n }}" {% if n == nam_hoc %}selected{% endif %}>Năm học {{ n }}</option>{% endfor %}</select>
-  <select name="tinh_trang" aria-label="Tình trạng ảnh"><option value="">Mọi tình trạng ảnh</option>
-    {% for k, v in [("co", "Đã có ảnh"), ("cho", "Chờ xác nhận"), ("chua", "Chưa có ảnh")] %}
-    <option value="{{ k }}" {% if k == tinh_trang %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
-  <button>Lọc</button>
-</form>
-
+<p class="dong-tt">{% if tq.tong %}<b>{{ tq.co }}</b> trong {{ tq.tong }} kế hoạch{% if nam_hoc %} năm học {{ nam_hoc }}{% endif %} đã có ảnh.{% endif %}
+  {% if tq.cho_xac_nhan %}<b class="cam"><a href="/so-su-kien/xac-nhan">{{ tq.cho_xac_nhan }} tin ảnh chờ chọn kế hoạch</a></b>.{% endif %}
+  {% if tq.chua_thay %}<a href="/so-su-kien/xac-nhan">{{ tq.chua_thay }} tin chưa thấy kế hoạch nào khớp</a>.{% endif %}
+  {% if tq_anh.tin_hong or tq_anh.anh_hong %}{{ tq_anh.tin_hong }} bài và {{ tq_anh.anh_hong }} ảnh không còn mở được trên web trường. <a href="/so-su-kien?tab=tin&hong=1">Xem</a>{% endif %}
+  {% if not tt.dang_chay and tq_anh.lan_cuoi and tq_anh.lan_cuoi.so_loi %}Lần đọc cuối có {{ tq_anh.lan_cuoi.so_loi }} lỗi.{% endif %}</p>
 {% if not ds %}
-<div class="hop trong"><b>{% if tq.tong %}Không có kế hoạch nào khớp.{% else %}Chưa có kế hoạch nào trong kho{% if nam_hoc %} năm {{ nam_hoc }}{% endif %}.{% endif %}</b>
-  <p class="mo">Kế hoạch (KH, CTr, PA, ĐA) nộp vào kho sẽ tự được ghép với tin ảnh trên website trường.</p></div>
+<div class="hop trong"><b>{% if tq.tong %}Không có kế hoạch nào khớp.{% else %}Chưa có kế hoạch nào trong kho{% if nam_hoc %} năm học {{ nam_hoc }}{% endif %}.{% endif %}</b>
+  <p class="mo">Kế hoạch nộp vào kho sẽ tự được ghép với tin ảnh trên web trường.</p></div>
 {% else %}
-<div class="cuon"><table class="bang bang-kh">
-<tr><th>Kế hoạch / văn bản</th><th>Ảnh minh chứng</th><th>Tin trên web trường</th></tr>
-{% for k in ds %}
+<div class="cuon"><table class="bang xep bang-kh">
+<tr><th>Kế hoạch</th><th>Ảnh hoạt động</th><th><span class="an-chu">Tin trên web trường</span></th></tr>
+{% for h in ds %}
 <tr>
-  <td class="ten-tep"><a href="/ho-so/{{ k.id }}">{% if k.so_hieu %}<b>{{ k.so_hieu }}</b> {% endif %}{{ k.tieu_de or k.ten_hien_thi }}</a>
-    <span class="dong-nho">{{ k.loai|ten_loai }}{% if k.ngay %} · ký {{ k.ngay|ngay_vn }}{% endif %} · {{ PHAM_VI.get(k.pham_vi, k.pham_vi).split(' (')[0] }}</span></td>
-  <td>{% if k.tinh_trang == "co" %}
-      <span class="nhan anh-co">📷 {{ k.anh|length }} ảnh</span>
-      <div class="dai-anh-nho">{% for a in k.anh[:3] %}<img src="/anh-web/{{ a.id }}?nho=1" alt="Ảnh {{ loop.index }}" loading="lazy">{% endfor %}</div>
-    {% elif k.tinh_trang == "cho" %}<span class="nhan anh-cho">📷 Chờ xác nhận</span><span class="dong-nho">AI thấy {{ k.so_tin_cho }} tin có thể khớp</span>
-    {% else %}<span class="nhan">📷 Chưa có ảnh</span><span class="dong-nho">{{ k.ghi_chu }}</span>{% endif %}</td>
-  <td>{% if k.tinh_trang == "co" %}{% for t in k.tin %}<a href="{{ t.url }}" target="_blank" rel="noopener">Tin {{ t.ngay_dang|ngay_vn }}</a><span class="dong-nho">{{ t.url.split("/")[2] }}</span>{% endfor %}
-    {% elif k.tinh_trang == "cho" %}<a class="nut-lien nut-nho" href="/so-su-kien/xac-nhan">Xem ghép</a>
-    {% else %}<span class="mo">–</span>{% endif %}</td>
+  <td class="ten-tep"><a href="/ho-so/{{ h.id }}">{% if h.so_hieu %}{{ h.so_hieu }} {% endif %}{{ h.tieu_de or h.ten_hien_thi }}</a>
+    {% if h.ngay %}<span class="dong-nho">Ký {{ h.ngay|ngay_vn }}</span>{% endif %}</td>
+  <td>{% if h.tinh_trang == "co" %}<div class="dai-anh-nho">{% for a in h.anh[:3] %}<img src="/anh-web/{{ a.id }}?nho=1" alt="Ảnh {{ loop.index }}" loading="lazy">{% endfor %}</div>
+    {% elif h.tinh_trang == "cho" %}<span class="nhan anh-cho">Chưa chắc tin nào</span>
+    {% else %}<span class="mo" title="{{ h.ghi_chu }}">Chưa có ảnh</span>{% endif %}</td>
+  <td class="phai">{% if h.tinh_trang == "co" %}{{ h.anh|length }} ảnh{% for t in h.tin %}<span class="dong-nho"><a href="{{ t.url }}" target="_blank" rel="noopener">Tin {{ t.ngay_dang|ngay_vn }} ↗</a></span>{% endfor %}
+    {% elif h.tinh_trang == "cho" %}<a class="nut-lien nut-nho" href="/so-su-kien/xac-nhan">Chọn tin</a>{% endif %}</td>
 </tr>
 {% endfor %}
 </table></div>
 {% with don_vi="kế hoạch", goc="/so-su-kien?tab=anh&tim=" ~ (tim|urlencode) ~ "&nam_hoc=" ~ (nam_hoc|urlencode) ~ "&tinh_trang=" ~ tinh_trang ~ "&" %}{% include "_thanh_trang.html" %}{% endwith %}
 {% endif %}
-<p class="mo"><small><a href="/so-su-kien?tab=tin">Xem mọi tin đã đọc từ website trường</a>{% if tq.cho_xac_nhan or tq.chua_thay %} · <a href="/so-su-kien/xac-nhan">Xác nhận ghép ảnh ({{ tq.cho_xac_nhan + tq.chua_thay }})</a>{% endif %}</small></p>
 
 {% else %}
-{# ---- danh sách tin đã đọc ---- #}
-<p><a href="/so-su-kien?tab=anh">‹ Về bảng kế hoạch</a></p>
-<form method="get" action="/so-su-kien" class="chip bo-loc-gon" id="bo-loc">
-  <input type="hidden" name="tab" value="tin">
-  <input name="tim" value="{{ tim }}" aria-label="Lọc theo tên tin" placeholder="Lọc tên tin">
-  <select name="tat_ca" aria-label="Loại bài"><option value="0">Chỉ tin có ảnh</option>
-    <option value="1" {% if tat_ca %}selected{% endif %}>Mọi bài đã đọc</option></select>
-  <button>Lọc</button>
-</form>
+<p class="dong-tt">{{ tq_anh.bai }} bài đã đọc, {{ "{:,}".format(tq_anh.anh).replace(",", ".") }} ảnh trong {{ tq_anh.tin_anh }} tin.{% if hong %} Đang xem các bài có link hỏng. <a href="/so-su-kien?tab=tin">Xem tất cả</a>{% endif %}</p>
 {% if not ds %}
-<div class="hop trong"><b>{% if tq_anh.bai %}Không có tin nào khớp.{% else %}Chưa đọc website trường lần nào.{% endif %}</b>
-  {% if not tq_anh.bai %}<p class="mo">Bấm “Đọc bài mới” để máy chủ đọc các mục đã chọn trên website trường.</p>{% endif %}</div>
+<div class="hop trong"><b>{% if tq_anh.bai %}Không có tin nào khớp.{% else %}Chưa đọc web trường lần nào.{% endif %}</b>
+  {% if not tq_anh.bai %}<p class="mo">Bấm “Thêm…”, rồi “Đọc bài mới trên web trường”.</p>{% endif %}</div>
 {% else %}
-<div class="cuon"><table class="bang bang-tin">
-<tr><th>Tin trên web trường</th><th>Ảnh minh chứng</th></tr>
+<div class="cuon"><table class="bang xep bang-tin">
+<tr><th>Tin trên web trường</th><th>Ảnh hoạt động</th></tr>
 {% for t in ds %}
 <tr>
   <td class="ten-tep"><a href="{{ t.url }}" target="_blank" rel="noopener">{{ t.tieu_de }} <span aria-hidden="true">↗</span></a>
-    <span class="dong-nho">{% if t.ngay_dang %}Đăng {{ t.ngay_dang|ngay_vn }}{% endif %}{% if t.so_video %} · {{ t.so_video }} video{% endif %}{% if t.co_tep %} · kèm tệp{% endif %}</span></td>
+    <span class="dong-nho">{% if t.ngay_dang %}Đăng {{ t.ngay_dang|ngay_vn }}{% endif %}{% if t.so_video %}, {{ t.so_video }} video{% endif %}{% if t.co_tep %}, kèm tệp{% endif %}</span></td>
   <td>{% if t.so_anh %}
-    <span class="nhan anh-co">📷 {{ t.so_anh }} ảnh</span>{% if t.hong %} <span class="nhan anh-cho">Bài không còn mở được</span>{% elif t.anh_hong %} <span class="nhan anh-cho">{{ t.anh_hong }} ảnh hỏng link</span>{% endif %}
     <div class="dai-anh-nho">{% for a in t.anh[:3] %}{% if not a.hong %}<img src="/anh-web/{{ a.id }}?nho=1" alt="Ảnh {{ loop.index }} của tin" loading="lazy">{% endif %}{% endfor %}
-      {% if t.so_anh > 3 %}<span class="them-anh">+{{ t.so_anh - 3 }}</span>{% endif %}</div>
-  {% else %}<span class="nhan">Không có ảnh</span>{% endif %}</td>
+      <span class="mo">{{ t.so_anh }} ảnh</span></div>
+    {% if t.hong %}<span class="nhan anh-cho">Bài không còn mở được</span>{% elif t.anh_hong %}<span class="nhan anh-cho">{{ t.anh_hong }} ảnh hỏng link</span>{% endif %}
+  {% else %}<span class="mo">Không có ảnh</span>{% endif %}</td>
 </tr>
 {% endfor %}
 </table></div>
-{% with don_vi="tin", goc="/so-su-kien?tab=tin&tim=" ~ (tim|urlencode) ~ "&tat_ca=" ~ tat_ca ~ "&" %}{% include "_thanh_trang.html" %}{% endwith %}
+{% with don_vi="tin", goc="/so-su-kien?tab=tin&tim=" ~ (tim|urlencode) ~ "&tat_ca=" ~ tat_ca ~ ("&hong=1" if hong else "") ~ "&" %}{% include "_thanh_trang.html" %}{% endwith %}
 {% endif %}
 {% endif %}
-<p class="mo"><small>Đang đọc {{ tq_anh.muc[:4]|join(", ") }}{% if tq_anh.muc|length > 4 %} và {{ tq_anh.muc|length - 4 }} mục khác{% endif %} của {{ goc_web.split("//")[-1] }}. Tin ghi đúng số hiệu hoặc khớp chắc từ 90% trở lên được gắn tự động; còn lại chờ quản trị xác nhận.</small></p>
 {% endif %}
 {% endblock %}
 {% block cuoi_trang %}
 <script>
-document.querySelectorAll('#bo-loc select').forEach(s => s.addEventListener('change', () => s.form.submit()));
+document.querySelectorAll('#bo-loc > select').forEach(s => s.addEventListener('change', () => s.form.submit()));
 {% if tab == "con-so" and tq_so.bat and (tq_so.cho or tq_so.dang_doc) %}
 // AI đang đọc: tải lại trang mỗi 5 giây tới khi đọc hết (giữ bộ lọc, bỏ lời báo cũ)
 setTimeout(() => location.replace(location.pathname + location.search.replace(/([?&])bao=[^&]*/, '$1')), 5000);
@@ -198,7 +152,7 @@ setTimeout(() => location.replace(location.pathname + location.search.replace(/(
 (function hoi() {
   fetch('/so-su-kien/trang-thai').then(r => r.json()).then(t => {
     if (!t.dang_chay) { location.replace(location.pathname + location.search.replace(/([?&])bao=[^&]*/, '$1')); return; }
-    document.getElementById('web-chu').textContent = t.buoc + (t.anh_moi ? ' · thêm ' + t.anh_moi + ' link ảnh' : '');
+    document.getElementById('web-chu').textContent = t.buoc + (t.anh_moi ? ', thêm ' + t.anh_moi + ' link ảnh' : '');
     if (t.tong) document.getElementById('web-thanh').style.width = Math.round(100 * t.da_doc / t.tong) + '%';
     setTimeout(hoi, 3000);
   }).catch(() => setTimeout(hoi, 6000));

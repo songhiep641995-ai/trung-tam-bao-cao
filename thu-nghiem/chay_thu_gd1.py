@@ -66,7 +66,7 @@ kt("tab=toan-kho" in phien(BGH, "mat-khau-moi-2").get("/").text, "Đăng nhập 
 ds = qt.get("/tai-khoan").text
 import re
 def id_cua(ten):
-    return int(re.search(rf'data-tk="(\d+)"[^>]*>\s*<td><b>{re.escape(ten)}</b>', ds).group(1))
+    return int(re.search(rf'data-tk="(\d+)" data-ten="{re.escape(ten)}"', ds).group(1))
 gv_id = id_cua(GV)
 r = qt.post(f"/tai-khoan/{gv_id}", data={"hanh_dong": "sua", "ho_ten": "Cô Linh Thử", "vai_tro": "bgh", "to_chuyen_mon": "Tổ 3"})
 kt("Đã lưu" in r.text, "Quản trị đổi vai trò giáo viên → BGH")

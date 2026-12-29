@@ -1,52 +1,14 @@
-{% extends "nen.html" %}{% block tieu_de %}Báo cáo từ mẫu{% endblock %}
+{% extends "nen.html" %}{% import "_khung.html" as k %}{% block tieu_de %}Làm báo cáo{% endblock %}
 {% block noi_dung %}
-<div class="dau-trang"><div><h1>Báo cáo từ mẫu</h1>
-<span class="mo">Thả mẫu hoặc thông tư cần báo cáo. AI đọc xem mẫu đòi gì, lấy dữ liệu đã có trong Tủ Mây để điền, chỗ nào thiếu thì để trống và nói rõ. BGH xem và sửa.</span></div></div>
-{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
-{% if not co_ai %}<p class="loi">Chưa bật AI: quản trị dán khóa Claude ở trang <a href="/cai-dat-ai">Cài đặt AI</a>. Thông tư chia theo tiêu chí vẫn đọc được (0 đồng).</p>{% endif %}
-<form method="post" action="/bao-cao/nhan" enctype="multipart/form-data" class="hop mot-cua" id="form-mc">
-  <label class="vung-tha to" id="vung-tha">
-    <b>Thả mẫu hoặc thông tư vào đây</b>
-    <span>hoặc bấm để chọn tệp trên máy</span>
-    <input type="file" name="tep" id="o-tep" accept=".docx,.xlsx,.pdf">
-    <span class="mo" id="ds-chon">Chưa chọn tệp nào</span>
-    <span class="loai-tep"><span>Word</span><span>Excel</span><span>PDF <span class="sap">sẽ thêm</span></span></span>
-  </label>
-  {% if mau_ho_so %}<label class="chon-tu-may">Hoặc chọn văn bản đã có trong Tủ Mây
-    <select name="ho_so_id"><option value="0">— Không chọn —</option>
-      {% for h in mau_ho_so %}<option value="{{ h.id }}">{{ (h.ten_hien_thi or h.ten_goc)[:110] }} ({{ h.duoi[1:] }})</option>{% endfor %}</select></label>{% endif %}
-  <div class="tuy-chon">
-    <label>Báo cáo cho năm học<select name="nam_hoc">{% for n in cac_nam %}<option {% if n == nam_hien %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
-    <label>Kỳ: từ ngày<input type="date" name="ky_tu"></label>
-    <label>đến ngày<input type="date" name="ky_den"></label>
-    <label>Văn bản hướng dẫn kèm (nếu có)<select name="huong_dan_ho_so"><option value="0">— Không có —</option>
-      {% for h in ho_so %}<option value="{{ h.id }}">{{ (h.ten_hien_thi or h.ten_goc)[:90] }}</option>{% endfor %}</select></label>
-    <label class="rong-2">Ghi chú cho AI (nếu cần)<input name="ghi_chu" maxlength="500" placeholder="vd “chỉ báo cáo khối 4, 5”"></label>
-  </div>
-  <details class="mo" style="margin-top:8px"><summary>Tên báo cáo (không bắt buộc)</summary>
-    <input name="ten" maxlength="200" placeholder="Để trống: lấy tên tệp, hoặc số thông tư đọc trong tệp"></details>
-  <div class="nut"><button class="chinh">Đưa cho AI đọc</button>
-    <span class="mo">Để trống ngày: cả năm học. Thông tư có bảng tiêu chí: tự chia phần, 0 đồng. Mẫu điền: khoảng 0,01 USD.</span></div>
-</form>
-
-<h2>Báo cáo của trường</h2>
-{% if not ds %}<div class="hop rong-het">Chưa có mẫu nào. Thả mẫu đầu tiên ở trên.</div>
+{% call k.dau_bc("bao-cao") %}<a class="nut-lien" href="/bao-cao/moi">+ Tạo báo cáo mới</a>{% endcall %}
+{{ k.bao_loi(bao, loi) }}
+{% if not ds %}<div class="hop trong"><b>Chưa có báo cáo nào.</b><p class="mo">Bấm “Tạo báo cáo mới”, thả mẫu hoặc thông tư vào. AI lấy dữ liệu trong kho để điền bản nháp.</p></div>
 {% else %}
-<div class="cuon"><table class="bang"><tr><th>Mẫu / thông tư</th><th style="width:260px">Tình trạng</th><th style="width:130px"></th></tr>
+<div class="cuon"><table class="bang xep"><tr><th>Báo cáo</th><th>Tình trạng</th><th><span class="an-chu">Thao tác</span></th></tr>
 {% for r in ds %}
-<tr><td class="ten-tep"><a href="{{ r.link }}"><b>{{ r.ten }}</b></a><span class="dong-nho">{{ r.doi_gi }}</span></td>
+<tr><td class="ten-tep"><a href="{{ r.link }}">{{ r.ten }}</a><span class="dong-nho">{{ r.doi_gi }}</span></td>
 <td><span class="tt {{ r.mau }}">{{ r.tinh_trang }}</span>{% if r.phu %}<span class="dong-nho">{{ r.phu }}</span>{% endif %}</td>
-<td>{% if r.nut %}<a class="{{ 'nut-lien' if r.nut in ('Điền mẫu', 'Mở', 'Xem') else 'nut-vien' }} nut-nho2" href="{{ r.link }}">{{ r.nut }}</a>{% else %}<span class="mo">—</span>{% endif %}</td></tr>
+<td class="phai">{% if r.nut %}<a class="{{ 'nut-lien' if r.nut_chinh else 'nut-vien' }} nut-nho" href="{{ r.link }}">{{ r.nut }}</a>{% endif %}</td></tr>
 {% endfor %}</table></div>
 {% endif %}
-<script>
-(function () {
-  const vung = document.getElementById("vung-tha"), o = document.getElementById("o-tep"), ds = document.getElementById("ds-chon");
-  const hien = () => { ds.textContent = o.files.length ? o.files[0].name : "Chưa chọn tệp nào"; };
-  o.addEventListener("change", hien);
-  ["dragenter", "dragover"].forEach(e => vung.addEventListener(e, ev => { ev.preventDefault(); vung.classList.add("dang-tha"); }));
-  ["dragleave", "drop"].forEach(e => vung.addEventListener(e, ev => { ev.preventDefault(); vung.classList.remove("dang-tha"); }));
-  vung.addEventListener("drop", ev => { if (ev.dataTransfer.files.length) { o.files = ev.dataTransfer.files; hien(); } });
-})();
-</script>
 {% endblock %}

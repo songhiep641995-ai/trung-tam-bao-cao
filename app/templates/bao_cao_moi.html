@@ -1,0 +1,50 @@
+{% extends "nen.html" %}{% import "_khung.html" as k %}{% block tieu_de %}Tạo báo cáo mới{% endblock %}
+{% block noi_dung %}
+{{ k.ve([("/bao-cao", "Làm báo cáo")]) }}
+<div class="dau-trang"><h1>Tạo báo cáo mới</h1></div>
+{{ k.bao_loi(None, loi) }}
+{% if not co_ai %}<p class="loi">Chưa bật AI: quản trị dán khóa Claude ở <a href="/cai-dat-ai">Cài đặt AI</a>. Thông tư chia theo tiêu chí vẫn đọc được.</p>{% endif %}
+<form method="post" action="/bao-cao/nhan" enctype="multipart/form-data" class="hop form-hep">
+  <label class="vung-tha to" id="vung-tha">
+    <b>Thả mẫu hoặc thông tư vào đây</b>
+    <span class="nhu-lien">Chọn tệp trên máy</span>
+    <input type="file" name="tep" id="o-tep" accept=".docx,.xlsx,.pdf">
+    <span class="mo" id="ds-chon">Word, Excel</span>
+  </label>
+  {% if mau_ho_so %}<label>Hoặc chọn văn bản đã có trong kho
+    <select name="ho_so_id"><option value="0">Không chọn</option>
+      {% for h in mau_ho_so %}<option value="{{ h.id }}">{{ (h.ten_hien_thi or h.ten_goc)[:110] }} ({{ h.duoi[1:] }})</option>{% endfor %}</select></label>{% endif %}
+  <div class="doi-o">
+    <label>Năm học<select name="nam_hoc" id="o-nam">{% for n in cac_nam %}<option {% if n == nam_hien %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+    <label>Kỳ báo cáo<select id="o-ky"><option value="">Cả năm học</option><option value="1">Học kỳ I</option><option value="2">Học kỳ II</option><option value="chon">Tự chọn ngày</option></select></label>
+    <label class="o-ngay" hidden>Từ ngày<input type="date" name="ky_tu"></label>
+    <label class="o-ngay" hidden>Đến ngày<input type="date" name="ky_den"></label>
+  </div>
+  <details class="gon"><summary>Thêm văn bản hướng dẫn, ghi chú cho AI, tên báo cáo</summary>
+    <label>Văn bản hướng dẫn<select name="huong_dan_ho_so"><option value="0">Không có</option>
+      {% for h in ho_so %}<option value="{{ h.id }}">{{ (h.ten_hien_thi or h.ten_goc)[:90] }}</option>{% endfor %}</select></label>
+    <label>Ghi chú cho AI<input name="ghi_chu" maxlength="500" placeholder="Ví dụ: chỉ báo cáo khối 4, 5"></label>
+    <label>Tên báo cáo<input name="ten" maxlength="200" placeholder="Để trống thì lấy tên tệp"></label></details>
+  <div class="hang hai-dau" style="margin-top:18px"><small class="mo">Mẫu vài trang hết khoảng 0,01 USD. Thông tư chia theo tiêu chí: 0 đồng.</small><button class="chinh">Bắt đầu</button></div>
+</form>
+<script>
+(function () {
+  const $ = i => document.getElementById(i), vung = $("vung-tha"), o = $("o-tep");
+  const hien = () => { $("ds-chon").textContent = o.files.length ? "Đã chọn: " + o.files[0].name : "Word, Excel"; };
+  o.addEventListener("change", hien);
+  ["dragenter", "dragover"].forEach(e => vung.addEventListener(e, ev => { ev.preventDefault(); vung.classList.add("dang-tha"); }));
+  ["dragleave", "drop"].forEach(e => vung.addEventListener(e, ev => { ev.preventDefault(); vung.classList.remove("dang-tha"); }));
+  vung.addEventListener("drop", ev => { if (ev.dataTransfer.files.length) { o.files = ev.dataTransfer.files; hien(); } });
+  // Chọn học kỳ: điền sẵn ngày thường dùng, sửa được
+  const tu = document.querySelector("[name=ky_tu]"), den = document.querySelector("[name=ky_den]");
+  const ky = () => {
+    const k = $("o-ky").value, [a, b] = ($("o-nam").value || "").split("-");
+    document.querySelectorAll(".o-ngay").forEach(x => x.hidden = !k);
+    if (k === "1") { tu.value = a + "-09-05"; den.value = b + "-01-15"; }
+    else if (k === "2") { tu.value = b + "-01-16"; den.value = b + "-05-31"; }
+    else if (!k) tu.value = den.value = "";
+  };
+  $("o-ky").addEventListener("change", ky); $("o-nam").addEventListener("change", ky); ky();
+})();
+</script>
+{% endblock %}

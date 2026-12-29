@@ -58,7 +58,7 @@ time.sleep(4)
 
 r = a.get("/quan-ly-kho"); kt(r.status_code == 403, "Giáo viên bị chặn ở Quản lý kho")
 kt(a.get("/nhat-ky").status_code == 403, "Giáo viên bị chặn ở Nhật ký")
-r = bgh.get("/"); kt("tab=toan-kho" in r.text and "Tổng số hồ sơ" in r.text, "BGH thấy menu Quản lý kho và ô đếm kho trên Tổng quan")
+r = bgh.get("/"); kt("tab=toan-kho" in r.text and "Kho có" in r.text, "BGH thấy menu Quản lý kho và ô đếm kho trên Tổng quan")
 
 r = bgh.get("/quan-ly-kho", params={"tim": f"thu {DUOI}"})
 kt(r.status_code == 200 and r.text.count(f"thử {DUOI}") >= 3, "BGH thấy cả hồ sơ RIÊNG của mọi giáo viên")

@@ -1,0 +1,12 @@
+{% extends "nen.html" %}{% import "_khung.html" as k %}{% block tieu_de %}Soát trước khi nộp{% endblock %}
+{% block noi_dung %}
+{% call k.dau_bc("soat") %}<a class="nut-lien" href="/soat-truoc-khi-nop/moi">+ Soát bộ hồ sơ mới</a>{% endcall %}
+{{ k.bao_loi(bao, loi) }}
+{% if not ds %}<div class="hop trong"><b>Chưa soát bộ hồ sơ nào.</b><p class="mo">Đưa bộ hồ sơ sắp nộp vào, web đọc chéo các tệp và chỉ ra chỗ cần sửa.</p></div>
+{% else %}
+<div class="cuon"><table class="bang xep"><tr><th>Bộ hồ sơ</th><th>Còn lại</th><th><span class="an-chu">Thao tác</span></th></tr>
+{% for b in ds %}<tr><td class="ten-tep"><a href="/soat-truoc-khi-nop/{{ b.id }}">{{ b.ten }}</a><span class="dong-nho">Năm học {{ b.nam_hoc }}{% if b.soat_luc %}, soát {{ b.soat_luc|gio }}{% endif %}</span></td>
+<td>{% if b.trang_thai == "ban" %}<span class="tt tim">Đang soát</span>{% elif not b.lan %}<span class="tt xam">Chưa soát</span>{% else %}{% if b.dem.sua %}<span class="tt do">{{ b.dem.sua }} phải sửa</span> {% endif %}{% if b.dem.xem %}<span class="tt cam">{{ b.dem.xem }} nên xem</span> {% endif %}{% if b.dem.goi_y %}<span class="tt xam">{{ b.dem.goi_y }} gợi ý</span>{% endif %}{% if not b.dem %}<span class="tt xanh">Không còn chỗ nào</span>{% endif %}{% endif %}</td>
+<td class="phai"><a class="nut-vien nut-nho" href="/soat-truoc-khi-nop/{{ b.id }}">{{ "Xem" if b.lan else "Làm tiếp" }}</a></td></tr>{% endfor %}</table></div>
+{% endif %}
+{% endblock %}

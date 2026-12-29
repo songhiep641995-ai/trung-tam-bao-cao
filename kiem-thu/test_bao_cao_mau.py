@@ -141,7 +141,7 @@ def test_trang_web_mau_bao_cao(web, qt, gv, kho):
     """Giáo viên không vào được; quản trị tải mẫu, AI giả (Gemma giả) lập công thức, trang hiện đủ ô."""
     assert gv.get("/mau-bao-cao").status_code == 403
     r = qt.get("/mau-bao-cao")                                        # trang cũ chuyển sang trang chung
-    assert r.status_code == 200 and str(r.url).endswith("/bao-cao") and "Thả mẫu hoặc thông tư" in r.text
+    assert r.status_code == 200 and str(r.url).endswith("/bao-cao") and "Tạo báo cáo mới" in r.text
     with open(kho / "mau" / "mau-so-ket.docx", "rb") as f:
         r = qt.post("/bao-cao/nhan", data={"ten": "Sơ kết thử", "nam_hoc": "2026-2027", "ghi_chu": "chỉ khối 4, 5"},
                     files={"tep": ("mau-so-ket.docx", f, "application/octet-stream")})
@@ -170,9 +170,9 @@ def test_mot_cua_tu_nhan_ra_loai_mau(web, qt, kho):
     d.save(b)
     r = qt.post("/bao-cao/nhan", data={"nam_hoc": "2026-2027"}, files={"tep": ("tt.docx", b.getvalue(), "application/octet-stream")})
     assert r.status_code == 200 and "/bao-cao/thong-tu?vb=" in str(r.url)
-    assert "Thông tư 57/2026/TT-BGDĐT" in r.text and "Giáo viên" in r.text and "Báo cáo từ mẫu" in r.text
+    assert "Thông tư 57/2026/TT-BGDĐT" in r.text and "Giáo viên" in r.text and "Báo cáo tự đánh giá" in r.text
     r = qt.post("/bao-cao/nhan", data={}, files={"tep": ("mau.pdf", b"%PDF-1.4", "application/pdf")})
-    assert "/bao-cao?loi=" in str(r.url) and "sẽ thêm" in r.text
+    assert "/bao-cao/moi?loi=" in str(r.url) and "sẽ thêm" in r.text
     r = qt.post("/bao-cao/nhan", data={})
     assert "Thả hoặc chọn một tệp mẫu" in r.text
     r = qt.get("/bao-cao")

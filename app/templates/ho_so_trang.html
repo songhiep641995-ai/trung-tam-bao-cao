@@ -1,77 +1,27 @@
-{% extends "nen.html" %}{% block tieu_de %}Tủ hồ sơ trên mây{% endblock %}
-{# Một trang Hồ sơ: tra cứu kho, nộp hồ sơ, hồ sơ của tôi, hồ sơ chung, toàn kho (BGH/quản trị). #}
-{% macro dong_ten(h) %}<a href="/ho-so/{{ h.id }}" title="{{ h.ten_hien_thi or h.ten_goc }}">{{ h.ten_goc }}</a>{% if h.an %} <span class="nhan loi">Ẩn</span>{% endif %}
-  <span class="dong-nho">{% if h.nam_hoc %}{{ h.nam_hoc }} · {% endif %}{{ h.loai|ten_loai if h.loai else 'Chưa rõ loại' }} · {{ "Chung" if h.pham_vi == "chung" else "Riêng" }} · {{ h.co_byte|co }}{% if h.ghi_chu %} · {{ h.ghi_chu }}{% endif %}</span>{% endmacro %}
+{% extends "nen.html" %}{% import "_khung.html" as k %}{% block tieu_de %}Hồ sơ, văn bản{% endblock %}
+{# Một trang Hồ sơ: tìm, nộp (hộp thoại), xem hồ sơ của tôi / hồ sơ chung / toàn trường (BGH, quản trị). #}
+{% macro dong_ten(h) %}<a href="/ho-so/{{ h.id }}" title="{{ h.ten_hien_thi or h.ten_goc }}">{{ h.ten_hien_thi or h.ten_goc }}</a>
+  <span class="dong-nho">{{ h.loai|ten_loai if h.loai else 'Chưa rõ loại' }}{% if h.nam_hoc %}, {{ h.nam_hoc }}{% endif %}{% if h.pham_vi == "chung" %}, chung{% endif %}{% if h.ghi_chu %}. {{ h.ghi_chu }}{% endif %}</span>{% endmacro %}
+{% macro tinh_trang(h) %}{% if h.an %}<span class="nhan loi">Đang ẩn</span> {% endif %}{% if h.trang_thai != "xong" %}<span class="nhan tt-{{ h.trang_thai }}">{{ TT_HO_SO[h.trang_thai] }}</span>{% endif %}{% endmacro %}
 {% block noi_dung %}
-<div class="dau-trang">
-  <div><h1>Tủ hồ sơ trên mây</h1><span class="mo">Tìm, nộp và quản lý hồ sơ trên cùng một trang{% if not ql %}. Bạn thấy hồ sơ của mình và hồ sơ Chung.{% endif %}</span></div>
-  <a class="nut-lien mo-nop" href="/nop-ho-so">+ Nộp hồ sơ vào Tủ Mây</a>
-</div>
+{% call k.dau_kho(toi, "ho-so") %}<a class="nut-lien" href="/nop-ho-so" data-mo-hop="nop">+ Nộp hồ sơ</a>{% endcall %}
+{{ k.bao_loi(bao, None) }}
 
-<form method="get" action="/ho-so" class="hop o-tim" role="search">
-  <input type="hidden" name="tab" value="{{ tab }}">
-  <label for="q" class="an-chu">Tìm hồ sơ</label>
-  <input id="q" name="q" value="{{ q }}" autocomplete="off"
-    placeholder="Tìm hồ sơ: gõ tên, số hiệu (460/KH) hoặc vài chữ trong hồ sơ, không dấu cũng được">
-  <button class="chinh">Tìm</button>
-  {% if q %}<a class="nut-vien" href="/ho-so?tab={{ tab }}">Xóa</a>{% endif %}
-</form>
-
-{% if kq %}<div class="hop ket-qua-tim">{% include "_ket_qua_tim.html" %}</div>{% endif %}
-
-<details id="nop" class="hop hop-nop" {% if mo_nop %}open{% endif %}>
-  <summary>Nộp hồ sơ</summary>
-  <p class="mo">Kho nhận {{ nhan }}, tối đa 50 MB mỗi tệp. Kho tự đọc số hiệu, năm học, tiêu đề và đặt tên tệp kiểu
-  <b>460-KH-ĐĐ Ke-hoach-…</b>. Tệp đã có trong kho (dù tên khác) không lưu lần hai.</p>
-  {% if ket_qua %}
-  <div class="ket-qua-nop-hop">
-    <b>Kết quả lần nộp này</b>
-    <ul class="ket-qua-nop">
-    {% for k in ket_qua %}
-      <li class="{{ k.loai }}"><span class="nhan {{ 'da_duyet' if k.loai == 'moi' else ('cho_duyet' if k.loai == 'trung' else 'loi') }}">{{ {'moi': 'Đã nhận', 'trung': 'Trùng', 'tu_choi': 'Không nhận'}[k.loai] }}</span>
-        <b>{{ k.ten }}</b>: {{ k.noi }}{% if k.id %} · <a href="/ho-so/{{ k.id }}">xem</a>{% endif %}</li>
-    {% endfor %}
-    </ul>
-  </div>
-  {% endif %}
-  <div id="bang-ma-tt" class="bao-vang" hidden></div>
-  <form method="post" action="/nop-ho-so" enctype="multipart/form-data" id="form-nop">
-    <label class="vung-tha" id="vung-tha">
-      <span><b>Kéo thả tệp vào đây</b> hoặc bấm để chọn (chọn được nhiều tệp)</span>
-      <input type="file" multiple id="o-tep"
-        accept=".docx,.xlsx,.pptx,.pdf,.doc,.xls,.ppt,.jpg,.jpeg,.png,.tif,.tiff,.txt,.md,.csv,.html,.htm">
-      <span class="mo" id="ds-chon">Chưa chọn tệp nào</span>
-    </label>
-    <div id="kiem-tra" hidden>
-      <b>Kiểm tra trước khi gửi</b> <span class="mo" id="kt-mo"></span>
-      <table class="bang kiem-tra" style="margin-top:10px"><thead><tr><th>Tệp</th><th>Đã che</th><th>Cần xem</th></tr></thead><tbody></tbody></table>
-    </div>
-    <label>Hoặc dán đường link (mỗi dòng một link, tối đa 20)
-      <textarea name="link" rows="2" placeholder="https://..."></textarea></label>
-    <div class="hang-nop">
-      <label class="dong"><input type="radio" name="pham_vi" value="rieng" checked> Riêng: chỉ tôi và Ban giám hiệu</label>
-      <label class="dong"><input type="radio" name="pham_vi" value="chung"> Chung: mọi giáo viên</label>
-      <button class="chinh" id="nut-nop">Nộp hồ sơ</button>
-    </div>
+<div class="hang o-tim-gon">
+  <form method="get" action="/ho-so" class="hang gian" role="search" id="f-tim">
+    <input class="gian" id="q" name="q" value="{{ q }}" autocomplete="off" aria-label="Tìm hồ sơ" placeholder="Tìm theo tên, số hiệu hoặc chữ trong hồ sơ">
+    <button>Tìm</button>
+    <select name="tab" aria-label="Hồ sơ của ai">
+      {% if ql %}<option value="toan-kho" {% if tab == 'toan-kho' %}selected{% endif %}>Toàn trường</option>{% endif %}
+      <option value="cua-toi" {% if tab == 'cua-toi' %}selected{% endif %}>Của tôi</option>
+      <option value="chung" {% if tab == 'chung' %}selected{% endif %}>Hồ sơ chung</option>
+    </select>
   </form>
-  <noscript><p class="loi">Trình duyệt đang tắt JavaScript: không che được tên học sinh, đừng nộp tệp có tên HS.</p></noscript>
-</details>
-
-{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
-
-<nav class="tab-hs" aria-label="Nhóm hồ sơ">
-  <a href="/ho-so?tab=cua-toi" class="{{ 'mo-tab' if tab == 'cua-toi' }}" {% if tab == 'cua-toi' %}aria-current="page"{% endif %}>Của tôi<small>{{ so.cua_toi }}</small></a>
-  <a href="/ho-so?tab=chung" class="{{ 'mo-tab' if tab == 'chung' }}" {% if tab == 'chung' %}aria-current="page"{% endif %}>Hồ sơ chung<small>{{ so.chung }}</small></a>
-  {% if ql %}<a href="/ho-so?tab=toan-kho" class="{{ 'mo-tab' if tab == 'toan-kho' }}" {% if tab == 'toan-kho' %}aria-current="page"{% endif %}>Toàn kho<small>{{ so.toan_kho }}</small></a>{% endif %}
-</nav>
-
-{% if tab == 'toan-kho' %}
-<p class="mo">{{ dem.moi_tuan }} mới trong 7 ngày · {{ dem.an }} đang ẩn{% if dem.loi %} · <a href="/ho-so?tab=toan-kho&trang_thai=loi">{{ dem.loi }} bị lỗi</a>{% endif %}
-{% if drive.thong_bao %} · <span id="drive-tt">Drive: {{ drive.thong_bao }}{% if drive.loi %} ({{ drive.loi[:3]|join("; ") }}){% endif %}</span>{% endif %}</p>
-<div class="chip">
-  <form method="get" action="/ho-so" class="chip bo-loc-gon" id="bo-loc">
+  {% if tab == 'toan-kho' %}
+  <details class="m"><summary class="nut-vien">Lọc{% if so_loc %} <span class="co-loc">{{ so_loc }}</span>{% endif %}</summary>
+  <form method="get" action="/ho-so" class="tha-xuong day" id="bo-loc">
     <input type="hidden" name="tab" value="toan-kho">
-    <input name="tim" value="{{ loc.tim }}" aria-label="Lọc theo tên hoặc số hiệu" placeholder="Lọc tên, số hiệu">
+    <input name="tim" value="{{ loc.tim }}" aria-label="Lọc theo tên hoặc số hiệu" placeholder="Tên hoặc số hiệu">
     <select name="nam_hoc" aria-label="Năm học"><option value="">Mọi năm học</option>
       {% for t in gtl.nam_hoc %}<option {% if loc.nam_hoc == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
       <option value="__trong__" {% if loc.nam_hoc == '__trong__' %}selected{% endif %}>(chưa rõ năm học)</option></select>
@@ -79,102 +29,128 @@
       {% for t in gtl.loai %}<option value="{{ t }}" {% if loc.loai == t %}selected{% endif %}>{{ t|ten_loai }}</option>{% endfor %}</select>
     <select name="nguoi_nop" aria-label="Người nộp"><option value="">Mọi người nộp</option>
       {% for n in gtl.nguoi %}<option value="{{ n[0] }}" {% if loc.nguoi_nop == n[0]|string %}selected{% endif %}>{{ n[1] }}</option>{% endfor %}</select>
-    <select name="trang_thai" aria-label="Trạng thái"><option value="">Mọi trạng thái</option>
-      {% for ma, ten in TT_HO_SO.items() %}<option value="{{ ma }}" {% if loc.trang_thai == ma %}selected{% endif %}>{{ ten }}</option>{% endfor %}</select>
-    <select name="pham_vi" aria-label="Ai xem"><option value="">Chung và Riêng</option>
-      {% for ma, ten in PHAM_VI.items() %}<option value="{{ ma }}" {% if loc.pham_vi == ma %}selected{% endif %}>{{ ten }}</option>{% endfor %}</select>
-    <select name="an" aria-label="Ẩn / hiện"><option value="">Cả ẩn và hiện</option>
-      <option value="0" {% if loc.an == '0' %}selected{% endif %}>Đang hiện</option><option value="1" {% if loc.an == '1' %}selected{% endif %}>Đang ẩn</option></select>
     {% if loc.to or gtl.to %}<select name="to" aria-label="Tổ"><option value="">Mọi tổ</option>
       {% for t in gtl.to %}<option {% if loc.to == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>{% endif %}
-    <button>Lọc</button>
-    {% if chuoi_loc %}<a class="nut-vien" href="/ho-so?tab=toan-kho">Bỏ lọc</a>{% endif %}
-  </form>
-  <form method="post" action="/quan-ly-kho/drive">
-    <button id="nut-drive" {% if not drive_da_cai or drive.dang_chay %}disabled{% endif %}
-      title="{% if not drive_da_cai %}Chưa cài Drive trên máy chủ{% else %}Lấy tệp mới từ thư mục Drive{% endif %}">⟳ Cập nhật từ Drive</button></form>
+    <select name="trang_thai" aria-label="Trạng thái"><option value="">Mọi trạng thái</option>
+      {% for ma, ten in TT_HO_SO.items() %}<option value="{{ ma }}" {% if loc.trang_thai == ma %}selected{% endif %}>{{ ten }}</option>{% endfor %}</select>
+    <select name="pham_vi" aria-label="Ai được xem"><option value="">Chung và riêng</option>
+      {% for ma, ten in PHAM_VI.items() %}<option value="{{ ma }}" {% if loc.pham_vi == ma %}selected{% endif %}>{{ ten }}</option>{% endfor %}</select>
+    <select name="an" aria-label="Ẩn hoặc hiện"><option value="">Cả ẩn và hiện</option>
+      <option value="0" {% if loc.an == '0' %}selected{% endif %}>Đang hiện</option><option value="1" {% if loc.an == '1' %}selected{% endif %}>Đang ẩn</option></select>
+    <button class="chinh nut-nho">Áp dụng</button>
+  </form></details>
+  {% elif tab == 'chung' %}
+  <details class="m"><summary class="nut-vien">Lọc{% if co_anh %} <span class="co-loc">1</span>{% endif %}</summary>
+  <form method="get" action="/ho-so" class="tha-xuong day"><input type="hidden" name="tab" value="chung">
+    <label class="dong"><input type="checkbox" name="co_anh" value="1" {% if co_anh %}checked{% endif %}> Chỉ hồ sơ có ảnh hoạt động</label>
+    <button class="chinh nut-nho">Áp dụng</button></form></details>
+  {% endif %}
 </div>
-<script>document.querySelectorAll('#bo-loc select').forEach(s => s.addEventListener('change', () => s.form.submit()));</script>
 
+{% if kq %}
+<div class="hop ket-qua-tim" style="margin-top:12px">{% include "_ket_qua_tim.html" %}</div>
+<p><a href="/ho-so?tab={{ tab }}">← Bỏ tìm, xem danh sách</a></p>
+{% elif tab == 'toan-kho' %}
+<p class="dong-tt">{{ tong }} hồ sơ{% if chuoi_loc %} khớp bộ lọc. <a href="/ho-so?tab=toan-kho">Bỏ lọc</a>{% else %}{% if dem.loi %} · <a href="/ho-so?tab=toan-kho&trang_thai=loi">{{ dem.loi }} bị lỗi</a>{% endif %}{% if dem.an %} · <a href="/ho-so?tab=toan-kho&an=1">{{ dem.an }} đang ẩn</a>{% endif %}{% endif %}</p>
 <form method="post" action="/quan-ly-kho/hang-loat" id="form-hl">
-<input type="hidden" name="quay_lai" value="/ho-so?tab=toan-kho{% if chuoi_loc %}&{{ chuoi_loc }}{% endif %}">
-<div class="thanh-chon" id="thanh-chon">
-  <b id="so-chon">{{ tong }} hồ sơ khớp · chưa chọn hồ sơ nào</b>
-  <span style="flex:1"></span>
-  <select name="hanh_dong" aria-label="Thao tác với hồ sơ đã chọn">
-    {% for ma, ten in hanh_dong.items() %}<option value="{{ ma }}">{{ ten }}</option>{% endfor %}</select>
-  <label class="dong"><input type="checkbox" name="xac_nhan" value="co"> Xác nhận nếu xóa</label>
-  <button>Áp dụng</button>
+<input type="hidden" name="quay_lai" value="/ho-so?tab=toan-kho{% if chuoi_loc %}&{{ chuoi_loc }}{% endif %}"><input type="hidden" name="xac_nhan" value="">
+<div class="thanh-chon" id="thanh-chon" hidden>
+  <b style="flex:1" id="so-chon" role="status"></b>
+  <button type="button" id="chon-het">Chọn cả trang</button>
+  <button name="hanh_dong" value="chung">Cho mọi người xem</button><button name="hanh_dong" value="rieng">Chuyển sang riêng</button>
+  <button name="hanh_dong" value="an">Ẩn</button><button name="hanh_dong" value="hien">Hiện lại</button>
+  <button name="hanh_dong" value="xoa" class="xoa">Xóa</button>
 </div>
-{% if not ds_tab %}<p class="mo">Không có hồ sơ nào khớp bộ lọc.</p>{% else %}
-<div class="cuon"><table class="bang">
-<tr><th><input type="checkbox" id="chon-het" aria-label="Chọn tất cả"></th><th>Tệp</th><th>Người nộp</th><th>Trạng thái</th></tr>
+{% if not ds_tab %}<div class="hop trong"><b>{% if chuoi_loc %}Không có hồ sơ nào khớp bộ lọc.{% else %}Kho chưa có hồ sơ nào.{% endif %}</b></div>{% else %}
+<div class="cuon"><table class="bang xep">
 {% for h in ds_tab %}
-<tr class="{% if h.an %}da-khoa{% endif %}">
-  <td><input type="checkbox" name="ids" value="{{ h.id }}" class="chon" aria-label="Chọn hồ sơ {{ h.id }}"></td>
-  <td class="ten-tep">{{ dong_ten(h) }}</td>
-  <td>{{ h.ten_nguoi_nop }}{% if h.to_chuyen_mon %}<span class="dong-nho">{{ h.to_chuyen_mon }}</span>{% endif %}</td>
-  <td><span class="nhan tt-{{ h.trang_thai }}">{{ TT_HO_SO[h.trang_thai] }}</span></td>
-</tr>
+<tr><td class="o-chon"><input type="checkbox" name="ids" value="{{ h.id }}" class="chon" aria-label="Chọn {{ h.ten_hien_thi or h.ten_goc }}"></td>
+  <td class="ten-tep">{{ dong_ten(h) }}</td><td>{{ tinh_trang(h) }}</td>
+  <td class="mo" style="width:170px">{{ h.ten_nguoi_nop }}</td></tr>
 {% endfor %}
 </table></div>
 {% endif %}
 </form>
 <script>
 {
-  const hop = [...document.querySelectorAll('.chon')], dem = document.getElementById('so-chon'), het = document.getElementById('chon-het');
-  const cap = () => { const n = hop.filter(x => x.checked).length; dem.textContent = n ? 'Đã chọn ' + n + ' hồ sơ' : '{{ tong }} hồ sơ khớp · chưa chọn hồ sơ nào'; };
-  hop.forEach(x => x.addEventListener('change', cap));
-  if (het) het.addEventListener('change', () => { hop.forEach(x => x.checked = het.checked); cap(); });
+  const hop = [...document.querySelectorAll('.chon')], thanh = document.getElementById('thanh-chon'), het = document.getElementById('chon-het');
+  const f = document.getElementById('form-hl'), so = () => hop.filter(x => x.checked).length;
+  const cap = () => { thanh.hidden = !so(); document.getElementById('so-chon').textContent = 'Đã chọn ' + so() + ' hồ sơ'; };
+  hop.forEach(x => x.addEventListener('change', cap)); cap();
+  het.addEventListener('click', () => { const bat = so() < hop.length; hop.forEach(x => x.checked = bat); cap(); });
+  f.addEventListener('submit', ev => {
+    if (!ev.submitter || ev.submitter.value !== 'xoa') return;
+    if (confirm('Xóa ' + so() + ' hồ sơ khỏi kho?')) f.xac_nhan.value = 'co'; else ev.preventDefault();
+  });
 }
 </script>
-
-{% else %}
-{% macro loc_anh() %}<form method="get" action="/ho-so" class="chip"><input type="hidden" name="tab" value="chung">
-  <label class="dong" style="margin:0"><input type="checkbox" name="co_anh" value="1" {% if co_anh %}checked{% endif %} onchange="this.form.submit()"> Chỉ hồ sơ có ảnh minh chứng</label>
-  <noscript><button>Lọc</button></noscript></form>{% endmacro %}
-{% if tab == 'chung' and co_anh and not ds_tab %}{{ loc_anh() }}{% endif %}
-{% if not ds_tab %}
-<div class="hop trong">
-  {% if tab == 'cua-toi' %}<b>Chưa nộp hồ sơ nào.</b>
-  <p class="mo">Bấm “+ Nộp hồ sơ vào Tủ Mây” để lưu tài liệu đầu tiên vào kho.</p>
-  {% elif co_anh %}<b>Chưa có hồ sơ Chung nào có ảnh minh chứng.</b>
-  <p class="mo"><a href="/ho-so?tab=chung">Xem mọi hồ sơ chung</a></p>
-  {% else %}<b>Chưa có hồ sơ Chung nào.</b>{% endif %}
+{% elif not ds_tab %}
+<div class="hop trong" style="margin-top:12px">
+  {% if tab == 'cua-toi' %}<b>Chưa nộp hồ sơ nào.</b><p class="mo">Bấm “+ Nộp hồ sơ” để đưa tài liệu đầu tiên vào kho.</p>
+  {% elif co_anh %}<b>Chưa có hồ sơ chung nào có ảnh hoạt động.</b><p class="mo"><a href="/ho-so?tab=chung">Xem mọi hồ sơ chung</a></p>
+  {% else %}<b>Chưa có hồ sơ chung nào.</b>{% endif %}
 </div>
 {% else %}
-{% if tab == 'cua-toi' and dang_cho %}<p class="mo">Có hồ sơ đang nạp, danh sách tự cập nhật mỗi 5 giây.</p>{% endif %}
-{% if tab == 'chung' %}{{ loc_anh() }}{% endif %}
-<div class="cuon"><table class="bang">
+<p class="dong-tt">{% if tab == 'cua-toi' %}{{ so.cua_toi }} hồ sơ{% if dang_cho %}, đang nạp, danh sách tự cập nhật{% endif %}{% else %}{{ tong }} hồ sơ{% if co_anh %} có ảnh · <a href="/ho-so?tab=chung">Bỏ lọc</a>{% endif %}{% endif %}</p>
+<div class="cuon"><table class="bang xep">
 {% if tab == 'chung' %}
-<tr><th>Tệp</th><th>Ảnh</th><th>Người nộp</th></tr>
+<tr><th>Hồ sơ</th><th>Ảnh</th><th>Người nộp</th></tr>
 {% for h in ds_tab %}
 <tr><td class="ten-tep">{{ dong_ten(h) }}</td>
-  <td>{% if so_anh.get(h.id) %}<a class="nhan anh-co" href="/ho-so/{{ h.id }}" title="Ảnh minh chứng từ website trường">📷 {{ so_anh[h.id] }}</a>{% else %}<span class="mo">–</span>{% endif %}</td>
-  <td>{{ h.ten_nguoi_nop }}</td></tr>
+  <td>{% if so_anh.get(h.id) %}<a class="nhan anh-co" href="/ho-so/{{ h.id }}" title="Ảnh hoạt động từ website trường">📷 {{ so_anh[h.id] }}</a>{% endif %}</td>
+  <td class="mo">{{ h.ten_nguoi_nop }}</td></tr>
 {% endfor %}
 {% else %}
-<tr><th>Tệp</th><th>Nộp lúc</th><th>Trạng thái</th></tr>
 {% for h in ds_tab %}
-<tr><td class="ten-tep">{{ dong_ten(h) }}</td>
-  <td>{{ h.nap_luc|gio }}</td>
-  <td><span class="nhan tt-{{ h.trang_thai }}">{{ TT_HO_SO[h.trang_thai] }}</span></td></tr>
+<tr><td class="ten-tep">{{ dong_ten(h) }}</td><td>{{ tinh_trang(h) }}</td><td class="mo phai" style="width:120px">{{ (h.nap_luc|gio)[6:] }}</td></tr>
 {% endfor %}
 {% endif %}
 </table></div>
 {% endif %}
-{% endif %}
-{% if so_trang is defined and so_trang > 1 %}
+{% if not kq and so_trang is defined and so_trang > 1 %}
 {% with mot_trang=mot_trang, don_vi="hồ sơ", goc="/ho-so?tab=" ~ tab ~ "&" ~ (chuoi_loc ~ "&" if chuoi_loc else "") %}{% include "_thanh_trang.html" %}{% endwith %}
 {% endif %}
 
+<dialog id="nop" aria-labelledby="nop-ten" {% if mo_nop %}open{% endif %}>
+  <div class="dau-trang"><h2 id="nop-ten">Nộp hồ sơ</h2><button type="button" class="nut-nho" data-dong-hop>Đóng</button></div>
+  {% if ket_qua %}
+  <div class="ket-qua-nop-hop">
+    <b>Kết quả lần nộp này</b>
+    <ul class="ket-qua-nop">
+    {% for x in ket_qua %}
+      <li class="{{ x.loai }}"><span class="nhan {{ 'da_duyet' if x.loai == 'moi' else ('cho_duyet' if x.loai == 'trung' else 'loi') }}">{{ {'moi': 'Đã nhận', 'trung': 'Trùng', 'tu_choi': 'Không nhận'}[x.loai] }}</span>
+        <b>{{ x.ten }}</b>: {{ x.noi }}{% if x.id %} · <a href="/ho-so/{{ x.id }}">xem</a>{% endif %}</li>
+    {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  <form method="post" action="/nop-ho-so" enctype="multipart/form-data" id="form-nop">
+    <label class="vung-tha" id="vung-tha">
+      <span><b>Kéo tệp vào đây</b> hoặc bấm để chọn</span>
+      <input type="file" multiple id="o-tep"
+        accept=".docx,.xlsx,.pptx,.pdf,.doc,.xls,.ppt,.jpg,.jpeg,.png,.tif,.tiff,.txt,.md,.csv,.html,.htm">
+      <span class="mo" id="ds-chon">Chưa chọn tệp nào</span>
+      <small class="mo">{{ nhan[:1]|upper }}{{ nhan[1:] }}. Mỗi tệp tối đa 50 MB.</small>
+    </label>
+    <div id="bang-ma-tt" class="bao-vang" hidden></div>
+    <div id="kiem-tra" hidden>
+      <b>Kiểm tra trước khi gửi</b> <span class="mo" id="kt-mo"></span>
+      <div class="cuon"><table class="bang kiem-tra" style="margin:10px 0"><thead><tr><th>Tệp</th><th>Đã che</th><th>Cần xem</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <label class="dong"><input type="radio" name="pham_vi" value="rieng" checked> Riêng: chỉ tôi và Ban giám hiệu xem</label>
+    <label class="dong"><input type="radio" name="pham_vi" value="chung"> Chung: mọi giáo viên xem</label>
+    <details class="gon"><summary>Nộp bằng đường link</summary>
+      <textarea name="link" rows="2" aria-label="Đường link" placeholder="Mỗi dòng một link, tối đa 20"></textarea></details>
+    <div class="hang hai-dau" style="margin-top:14px"><small class="mo" style="flex:1 1 220px">Tên học sinh được che ngay trên máy này trước khi gửi.</small><button class="chinh" id="nut-nop">Nộp hồ sơ</button></div>
+  </form>
+  <noscript><p class="loi">Trình duyệt đang tắt JavaScript: không che được tên học sinh, đừng nộp tệp có tên HS.</p></noscript>
+</dialog>
+
 <script>
 {
-  const nop = document.getElementById('nop');
-  document.querySelectorAll('a.mo-nop').forEach(a => a.addEventListener('click', ev => {
-    ev.preventDefault(); nop.open = true; nop.scrollIntoView({behavior: 'smooth', block: 'start'});
-  }));
-  {% if dang_cho and tab == 'cua-toi' %}
+  const nop = document.getElementById('nop'), tim = document.getElementById('f-tim');
+  tim.tab.addEventListener('change', () => { if (!tim.q.value.trim()) tim.q.disabled = true; tim.submit(); });
+  {% if dang_cho and not kq and tab == 'cua-toi' %}
   const lai = () => (nop.open || document.getElementById('o-tep').files.length) ? setTimeout(lai, 5000) : location.replace('/ho-so?tab=cua-toi');
   setTimeout(lai, 5000);
   {% endif %}
@@ -185,7 +161,7 @@
 <script src="/static/che-ten/bang-ma.js?v=3"></script>
 <script src="/static/che-ten/thu-vien/jszip.min.js"></script>
 <script src="/static/che-ten/che-tep.js?v=2"></script>
-<script src="/static/che-ten/nop-ho-so.js?v=3"></script>
+<script src="/static/che-ten/nop-ho-so.js?v=4"></script>
 {% endblock %}
 {% block cuoi_trang %}
 {% if kq %}<script src="/static/hoi_kho.js?v=6"></script>{% endif %}

@@ -26,7 +26,7 @@
     } else {
       tt.className = "bao-vang";
       tt.innerHTML = "<b>Máy này chưa có bảng mã học sinh.</b> Tệp có tên học sinh hãy gửi cô Linh nộp" +
-        (document.querySelector('a[href="/du-lieu-truong"]') ? ', hoặc mở bảng mã ở trang <a href="/du-lieu-truong">Dữ liệu trường</a>.' : ".");
+        (document.querySelector('a[href="/du-lieu-truong"]') ? ', hoặc mở bảng mã ở thẻ <a href="/du-lieu-truong">Học sinh, giáo viên, lớp</a>.' : ".");
     }
     tt.hidden = false;
   }

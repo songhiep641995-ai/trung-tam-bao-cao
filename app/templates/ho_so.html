@@ -1,113 +1,102 @@
-{% extends "nen.html" %}{% from "_su_kien.html" import dong %}{% block tieu_de %}{{ h.ten_hien_thi or h.ten_goc }}{% endblock %}
+{% extends "nen.html" %}{% import "_khung.html" as k %}{% from "_su_kien.html" import dong %}{% block tieu_de %}{{ h.ten_hien_thi or h.ten_goc }}{% endblock %}
 {% block noi_dung %}
+{% set ql = co_quyen(toi, "quan_ly_kho") %}{% set dh = doc_hieu if doc_hieu and h.trang_thai == "xong" else None %}
 {% if h.trang_thai in ("cho_nap", "dang_nap") %}<meta http-equiv="refresh" content="3">{% endif %}
-{% if co_quyen(toi, "quan_ly_kho") %}<p><a href="/ho-so?tab=toan-kho">← Toàn kho</a></p>
-{% else %}<p><a href="/ho-so">← Hồ sơ</a></p>{% endif %}
-<h1>{{ h.ten_hien_thi or h.ten_goc }}</h1>
-<p><span class="nhan tt-{{ h.trang_thai }}">{{ TT_HO_SO[h.trang_thai] }}</span>
-  {% if h.an %}<span class="nhan loi">Đang ẩn</span>{% endif %}
-</p>
-{% if doc_hieu and h.trang_thai == "xong" %}{% set dh = doc_hieu %}
-{# Ba trạng thái AI đọc hiểu hồ sơ này: CHƯA ĐỌC → ĐANG ĐỌC → ĐỌC XONG #}
-<div class="trang-thai-doc {{ dh.trang_thai }}">
-  <b>AI đọc hiểu:</b>
-  {% if dh.trang_thai == "dang" %}<span class="nhan-doc dang">ĐANG ĐỌC</span><span>AI đang đọc hồ sơ này · trang tự cập nhật</span>
-  {% elif dh.trang_thai == "xong" %}<span class="nhan-doc xong">ĐỌC XONG</span>
-    <span>lúc {{ dh.luc|gio }} · đọc {{ dh.so_cau or 0 }} câu có chữ số, ghi nhớ <b>{{ dh.so_su_kien or 0 }} con số</b>{% if dh.so_bo %}, bỏ {{ dh.so_bo }} số không có nguyên văn{% endif %} · {{ "%.4f"|format(dh.usd or 0)|replace(".", ",") }} USD</span>
-  {% elif dh.trang_thai == "loi" %}<span class="nhan-doc loi">LỖI</span><span>{{ dh.loi }}</span>
-  {% else %}<span class="nhan-doc cho">CHƯA ĐỌC</span>
-    <span>{% if dh.bat %}đang xếp hàng, thứ {{ dh.thu_tu or 1 }} · trang tự cập nhật{% else %}chờ quản trị bấm “Bắt đầu đọc” ở Sổ sự kiện{% endif %}
-    {% if dh.uoc %} · {{ dh.uoc.so_cau }} câu có số, ước tính {{ "%.4f"|format(dh.uoc.usd)|replace(".", ",") }} – {{ "%.4f"|format(dh.uoc.usd_cao)|replace(".", ",") }} USD{% endif %}</span>
-  {% endif %}
-</div>
-{% if dh.trang_thai == "dang" or (dh.trang_thai == "cho" and dh.bat) %}<meta http-equiv="refresh" content="5">{% endif %}
-{% endif %}
-{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}
-{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
-{% if h.loi %}<p class="loi">{{ h.loi }}</p>{% endif %}
-{% if h.ghi_chu %}<p class="bao-hoi" style="display:block">{{ h.ghi_chu }}</p>{% endif %}
-<div class="nut" style="align-items:center">
+{% if dh and (dh.trang_thai == "dang" or (dh.trang_thai == "cho" and dh.bat)) %}<meta http-equiv="refresh" content="5">{% endif %}
+{{ k.ve([("/ho-so", "Hồ sơ, văn bản" if ql else "Hồ sơ")]) }}
+<div class="dau-trang"><h1 style="flex:1 1 320px">{{ h.ten_hien_thi or h.ten_goc }}</h1><div class="hang">
   <a class="nut-lien" href="/ho-so/{{ h.id }}/tai">Tải bản gốc</a>
-  {% if co_quyen(toi, "quan_ly_kho") %}
-  {% if h.trang_thai == "xong" %}<form method="post" action="/ho-so/{{ h.id }}/doc-lai"><button class="nut-vien">Cho AI đọc lại</button></form>{% endif %}
-  <form method="post" action="/quan-ly-kho/hang-loat">
-    <input type="hidden" name="ids" value="{{ h.id }}"><input type="hidden" name="quay_lai" value="/ho-so/{{ h.id }}">
-    <input type="hidden" name="hanh_dong" value="{{ 'hien' if h.an else 'an' }}">
-    <button>{{ "Hiện lại" if h.an else "Ẩn hồ sơ" }}</button></form>
-  <form method="post" action="/quan-ly-kho/hang-loat" class="dong-form">
-    <input type="hidden" name="ids" value="{{ h.id }}"><input type="hidden" name="quay_lai" value="/ho-so/{{ h.id }}">
-    <input type="hidden" name="hanh_dong" value="xoa">
-    <label class="dong" style="margin:0"><input type="checkbox" name="xac_nhan" value="co" required> Chắc chắn xóa</label>
-    <button class="phu">Xóa khỏi kho</button></form>
-  {% endif %}
-</div>
-{% if request.query_params.get("bao") %}<p class="tot">{{ request.query_params.get("bao") }}</p>{% endif %}
+  {% if ql %}<details class="m"><summary class="nut-vien">Thêm…</summary><div class="tha-xuong">
+    {% if h.trang_thai == "xong" %}<form method="post" action="/ho-so/{{ h.id }}/doc-lai"><button>Cho AI đọc lại</button></form>{% endif %}
+    <form method="post" action="/quan-ly-kho/hang-loat">
+      <input type="hidden" name="ids" value="{{ h.id }}"><input type="hidden" name="quay_lai" value="/ho-so/{{ h.id }}">
+      <button name="hanh_dong" value="{{ 'hien' if h.an else 'an' }}">{{ "Hiện lại" if h.an else "Ẩn hồ sơ" }}</button></form>
+    <form method="post" action="/quan-ly-kho/hang-loat" onsubmit="return confirm('Xóa hồ sơ này khỏi kho?')">
+      <input type="hidden" name="ids" value="{{ h.id }}"><input type="hidden" name="quay_lai" value="/ho-so/{{ h.id }}"><input type="hidden" name="xac_nhan" value="co">
+      <button name="hanh_dong" value="xoa" class="xoa">Xóa khỏi kho</button></form>
+  </div></details>{% endif %}
+</div></div>
+{% if h.an or h.trang_thai != "xong" %}<p>{% if h.trang_thai != "xong" %}<span class="nhan tt-{{ h.trang_thai }}">{{ TT_HO_SO[h.trang_thai] }}</span>{% endif %}
+  {% if h.an %}<span class="nhan loi">Đang ẩn</span>{% endif %}</p>{% endif %}
+{% set loi_sua = sua and loi and loi.startswith(("Cần ghi", "Số hiệu", "Năm học")) %}{# lỗi của hộp Sửa: hiện trong hộp #}
+{{ k.bao_loi(bao or request.query_params.get("bao"), None if loi_sua else loi) }}
+{% if h.loi %}<p class="loi">{{ h.loi }}</p>{% endif %}
+{% if h.ghi_chu %}<p class="bao-hoi" style="display:block;margin-top:0">{{ h.ghi_chu }}</p>{% endif %}
 
-<div class="hai-cot">
-<table class="bang thong-tin">
-<tr><th>Số hiệu</th><td>{{ h.so_hieu or "(không có)" }}</td></tr>
-<tr><th>Loại văn bản</th><td>{{ h.loai or "" }}</td></tr>
-<tr><th>Ngày văn bản</th><td>{{ h.ngay|ngay_vn }}</td></tr>
-<tr><th>Năm học</th><td>{{ h.nam_hoc or "" }}</td></tr>
-<tr><th>Tên lưu trong kho</th><td><code>{{ h.ten_luu or "" }}{{ h.duoi if h.ten_luu else "" }}</code></td></tr>
-<tr><th>Tệp gốc lúc nộp</th><td>{{ h.ten_goc }} · {{ h.co_byte|co }}</td></tr>
-<tr><th>Người nộp</th><td>{{ h.ten_nguoi_nop }}{% if h.to_chuyen_mon %} · {{ h.to_chuyen_mon }}{% endif %} · {{ h.nap_luc|gio }}</td></tr>
-{% if h.link %}<tr><th>Nguồn</th><td><a href="{{ h.link }}" rel="noopener noreferrer" target="_blank">{{ h.link }}</a></td></tr>{% endif %}
-{% if tin_anh %}<tr><th>Ảnh minh chứng</th><td>{{ tin_anh|sum(attribute="anh", start=[])|length }} ảnh trên website trường</td></tr>{% endif %}
-<tr><th>Ai được xem</th><td>{{ PHAM_VI[h.pham_vi] }}</td></tr>
-<tr><th>Nội dung đã đọc</th><td>{{ h.so_ky_tu or 0 }} ký tự, {{ h.so_doan or 0 }} đoạn{% if h.so_trang %}, {{ h.so_trang }} trang{% endif %}{% if so_o %}, {{ so_o }} ô số liệu{% endif %}</td></tr>
-</table>
-
-{% if sua %}
-<form method="post" action="/ho-so/{{ h.id }}/sua" class="hop" style="margin-top:0">
-  <b>Kho đọc sai? Sửa ở đây</b>
-  <label>Số hiệu<input name="so_hieu" value="{{ h.so_hieu or '' }}" maxlength="45" placeholder="vd: 460/KH-ĐĐ (để trống nếu không có)"></label>
-  <label>Tiêu đề<input name="tieu_de" value="{{ h.tieu_de or '' }}" required maxlength="250"></label>
-  <label>Năm học<input name="nam_hoc" value="{{ h.nam_hoc or '' }}" maxlength="9" placeholder="vd: 2025-2026"></label>
-  <fieldset class="pham-vi"><legend>Ai được xem hồ sơ này</legend>
-  {% for ma, ten in PHAM_VI.items() %}<label class="dong"><input type="radio" name="pham_vi" value="{{ ma }}" {% if h.pham_vi == ma %}checked{% endif %}> {{ ten }}</label>{% endfor %}
-  </fieldset>
-  <button class="chinh">Lưu và đặt lại tên</button>
-</form>
+<div class="doi"><div>
+{% if h.mo_dau %}<div class="hop"><b>Nội dung</b><div class="mo-dau-gon">{{ h.mo_dau }}</div></div>{% endif %}
+{% if vai_o %}
+<details class="mo-ra" {% if not h.mo_dau %}open{% endif %}><summary>Vài ô số liệu, giữ đúng giá trị gốc</summary><div>
+<div class="cuon"><table class="bang"><tr><th>Trang tính</th><th>Ô</th><th>Hàng</th><th>Cột</th><th>Giá trị</th></tr>
+{% for o in vai_o %}<tr><td>{{ o.trang_tinh }}</td><td>{{ o.cot }}{{ o.hang }}</td><td>{{ o.tieu_de_hang }}</td><td>{{ o.tieu_de_cot }}</td><td><b>{{ o.gia_tri }}</b></td></tr>{% endfor %}
+</table></div></div></details>
 {% endif %}
-</div>
 
 {% for t in tin_anh %}
 <section class="hop hop-anh-mc">
-  <div class="dau-hop"><div><b>Ảnh minh chứng từ website trường</b>
-    <span class="dong-nho"><a href="{{ t.url }}" target="_blank" rel="noopener">{{ t.tieu_de }}</a>{% if t.ngay_dang %} · đăng {{ t.ngay_dang|ngay_vn }}{% endif %}</span></div>
-    <div class="nut">{% if t.anh %}<a class="nut-lien" href="/ho-so/{{ h.id }}/anh/{{ t.tin_id }}.zip">Tải {{ t.anh|length }} ảnh (.zip)</a>{% endif %}
-      <a class="nut-vien" href="{{ t.url }}" target="_blank" rel="noopener">Mở bài trên web trường ↗</a></div></div>
-  <div class="dai-anh-nho dai-anh-lon">{% for a in t.anh[:5] %}<a href="/anh-web/{{ a.id }}" target="_blank"><img src="/anh-web/{{ a.id }}?nho=1" alt="Ảnh {{ loop.index }}" loading="lazy"></a>{% endfor %}
-    {% if t.anh|length > 5 %}<details class="them-anh-mo"><summary class="them-anh">+{{ t.anh|length - 5 }}</summary>
-      <div class="dai-anh-nho dai-anh-lon">{% for a in t.anh[5:] %}<a href="/anh-web/{{ a.id }}" target="_blank"><img src="/anh-web/{{ a.id }}?nho=1" alt="Ảnh {{ loop.index + 5 }}" loading="lazy"></a>{% endfor %}</div></details>{% endif %}</div>
-  {% if co_quyen(toi, "quan_ly_kho") %}
+  <div class="dau-hop"><div><b>Ảnh hoạt động ({{ t.anh|length }})</b>
+    <span class="dong-nho"><a href="{{ t.url }}" target="_blank" rel="noopener">{{ t.tieu_de }} ↗</a>{% if t.ngay_dang %}, đăng {{ t.ngay_dang|ngay_vn }}{% endif %}</span></div>
+    {% if t.anh %}<a class="nut-vien nut-nho" href="/ho-so/{{ h.id }}/anh/{{ t.tin_id }}.zip">Tải tất cả</a>{% endif %}</div>
+  <div class="dai-anh-nho dai-anh-lon">{% for a in t.anh[:4] %}<a href="/anh-web/{{ a.id }}" target="_blank"><img src="/anh-web/{{ a.id }}?nho=1" alt="Ảnh {{ loop.index }}" loading="lazy"></a>{% endfor %}
+    {% if t.anh|length > 4 %}<details class="them-anh-mo"><summary class="them-anh">+{{ t.anh|length - 4 }}</summary>
+      <div class="dai-anh-nho dai-anh-lon">{% for a in t.anh[4:] %}<a href="/anh-web/{{ a.id }}" target="_blank"><img src="/anh-web/{{ a.id }}?nho=1" alt="Ảnh {{ loop.index + 4 }}" loading="lazy"></a>{% endfor %}</div></details>{% endif %}</div>
+  {% if ql %}
   <div class="ly-do-ghep"><span>{% if t.trang_thai == "xac_nhan" %}Đã xác nhận ({{ t.nguoi }}){% if t.ly_do and t.ly_do != "người chọn" %}: {{ t.ly_do }}{% endif %}.
-    {% else %}Vì sao AI ghép tin này với kế hoạch: {{ t.ly_do }}.{% endif %}</span>
+    {% else %}Vì sao AI ghép tin này: {{ t.ly_do }}.{% endif %}</span>
     <div class="nut">{% if t.trang_thai != "xac_nhan" %}<form method="post" action="/so-su-kien/ghep"><input type="hidden" name="tin_id" value="{{ t.tin_id }}"><input type="hidden" name="quay_lai" value="/ho-so/{{ h.id }}"><button class="nut-vien nut-nho" name="chon" value="dung">Đúng</button></form>{% endif %}
       <form method="post" action="/so-su-kien/ghep"><input type="hidden" name="tin_id" value="{{ t.tin_id }}"><input type="hidden" name="quay_lai" value="/ho-so/{{ h.id }}"><button class="nut-vien nut-nho" name="chon" value="go">Gỡ ghép</button></form></div></div>
   {% endif %}
 </section>
 {% endfor %}
 
-{% if su_kien %}
-<h2>AI ghi nhớ gì từ hồ sơ này</h2>
-<div class="cuon"><table class="bang bang-sk">
-{% for r in su_kien[:4] %}{{ dong(r, "/ho-so/" ~ h.id, co_quyen(toi, "quan_ly_kho"), False) }}{% endfor %}
-</table></div>
-{% if su_kien|length > 4 %}<p class="mo">+{{ su_kien|length - 4 }} sự kiện khác · {% if co_quyen(toi, "quan_ly_kho") %}<a href="/so-su-kien?tab=con-so&ho_so={{ h.id }}">Xem tất cả trong Sổ sự kiện</a>{% endif %}</p>{% endif %}
+{% if dh or su_kien %}
+{# AI đọc hiểu hồ sơ này: CHƯA ĐỌC → ĐANG ĐỌC → ĐỌC XONG #}
+<details class="mo-ra" {% if dh and dh.trang_thai in ("dang", "loi") %}open{% endif %}><summary><span>Con số AI ghi nhớ{% if su_kien %} ({{ su_kien|length }}){% endif %}
+  {% if dh and dh.trang_thai != "xong" %}<span class="nhan-doc {{ dh.trang_thai }}">{{ {"dang": "Đang đọc", "loi": "Lỗi"}.get(dh.trang_thai, "Chưa đọc") }}</span>{% endif %}</span></summary><div>
+  {% if dh %}<p class="dong-tt" style="margin-top:0">
+  {% if dh.trang_thai == "dang" %}AI đang đọc hồ sơ này, trang tự cập nhật.
+  {% elif dh.trang_thai == "xong" %}Đọc xong lúc {{ dh.luc|gio }}, ghi nhớ <b>{{ dh.so_su_kien or 0 }} con số</b>{% if dh.so_bo %}, bỏ {{ dh.so_bo }} số không có nguyên văn{% endif %}.
+  {% elif dh.trang_thai == "loi" %}{{ dh.loi }}
+  {% elif dh.bat %}Đang xếp hàng, thứ {{ dh.thu_tu or 1 }}. Trang tự cập nhật.
+  {% else %}Chờ quản trị bấm “Bắt đầu đọc” ở mục <a href="/so-su-kien?tab=con-so">Con số AI ghi nhớ</a>.{% if dh.uoc %} Ước tính {{ "%.4f"|format(dh.uoc.usd)|replace(".", ",") }} – {{ "%.4f"|format(dh.uoc.usd_cao)|replace(".", ",") }} USD.{% endif %}{% endif %}</p>{% endif %}
+  {% if su_kien %}<div class="cuon"><table class="bang xep bang-sk">{% for r in su_kien[:20] %}{{ dong(r, "/ho-so/" ~ h.id, ql, False) }}{% endfor %}</table></div>
+  {% if su_kien|length > 20 %}<p class="mo">Còn {{ su_kien|length - 20 }} con số khác{% if ql %} · <a href="/so-su-kien?tab=con-so&ho_so={{ h.id }}">Xem tất cả</a>{% endif %}</p>{% endif %}{% endif %}
+</div></details>
 {% endif %}
+<details class="mo-ra"><summary>Lịch sử hồ sơ</summary><div>
+<ul class="nhat-ky" style="margin:0">{% for n in nhat_ky %}<li><b>{{ n.luc|gio }}</b> · {{ n.ten }}: {{ {'nop':'nộp','sua':'sửa','tai':'tải về','nap_loi':'lỗi khi nạp'}.get(n.hanh_dong, TEN_THAO_TAC.get(n.hanh_dong, n.hanh_dong)) }} {{ n.chi_tiet or '' }}</li>{% endfor %}</ul></div></details>
+</div>
 
-{% if h.mo_dau %}
-<h2>Đoạn mở đầu kho đọc được</h2>
-<pre class="mo-dau">{{ h.mo_dau }}</pre>
+<div class="hop dinh" id="thong-tin">
+  <div class="hang hai-dau" style="margin-bottom:12px"><b>Thông tin</b>{% if sua %}<button type="button" class="nut-nho" data-mo-hop="sua">Sửa</button>{% endif %}</div>
+  <dl>
+    <dt>Số hiệu</dt><dd>{{ h.so_hieu or "(không có)" }}</dd>
+    <dt>Loại</dt><dd>{{ h.loai|ten_loai if h.loai else "Chưa rõ" }}</dd>
+    {% if h.ngay %}<dt>Ngày ký</dt><dd>{{ h.ngay|ngay_vn }}</dd>{% endif %}
+    <dt>Năm học</dt><dd>{{ h.nam_hoc or "Chưa rõ" }}</dd>
+    <dt>Người nộp</dt><dd>{{ h.ten_nguoi_nop }}{% if h.to_chuyen_mon %}, {{ h.to_chuyen_mon }}{% endif %}<span class="dong-nho">{{ h.nap_luc|gio }}</span></dd>
+    <dt>Ai được xem</dt><dd>{{ PHAM_VI[h.pham_vi] }}</dd>
+    {% if h.link %}<dt>Nguồn</dt><dd><a href="{{ h.link }}" rel="noopener noreferrer" target="_blank">{{ h.link }}</a></dd>{% endif %}
+  </dl>
+  <details class="gon" style="margin-bottom:0"><summary>Tên tệp và nội dung đã đọc</summary><dl>
+    <dt>Tên lưu</dt><dd>{{ h.ten_luu or "" }}{{ h.duoi if h.ten_luu else "" }}</dd>
+    <dt>Tệp gốc</dt><dd>{{ h.ten_goc }}, {{ h.co_byte|co }}</dd>
+    <dt>Đã đọc</dt><dd>{{ h.so_ky_tu or 0 }} ký tự, {{ h.so_doan or 0 }} đoạn{% if h.so_trang %}, {{ h.so_trang }} trang{% endif %}{% if so_o %}, {{ so_o }} ô số liệu{% endif %}</dd></dl></details>
+</div></div>
+
+{% if sua %}
+<dialog id="sua" aria-labelledby="sua-ten" {% if loi_sua %}open{% endif %}>
+  <div class="dau-trang"><h2 id="sua-ten">Sửa thông tin hồ sơ</h2><button type="button" class="nut-nho" data-dong-hop>Đóng</button></div>
+  {% if loi_sua %}<p class="loi">{{ loi }}</p>{% endif %}
+  <form method="post" action="/ho-so/{{ h.id }}/sua">
+    <label>Số hiệu<input name="so_hieu" value="{{ h.so_hieu or '' }}" maxlength="45" placeholder="vd: 460/KH-ĐĐ (để trống nếu không có)"></label>
+    <label>Tiêu đề<input name="tieu_de" value="{{ h.tieu_de or '' }}" required maxlength="250"></label>
+    <label>Năm học<input name="nam_hoc" value="{{ h.nam_hoc or '' }}" maxlength="9" placeholder="vd: 2025-2026"></label>
+    <fieldset class="pham-vi"><legend>Ai được xem</legend>
+    {% for ma, ten in PHAM_VI.items() %}<label class="dong"><input type="radio" name="pham_vi" value="{{ ma }}" {% if h.pham_vi == ma %}checked{% endif %}> {{ ten }}</label>{% endfor %}
+    </fieldset>
+    <button class="chinh">Lưu và đặt lại tên</button>
+  </form>
+</dialog>
 {% endif %}
-{% if vai_o %}
-<h2>Vài ô số liệu (giữ đúng giá trị gốc)</h2>
-<div class="cuon"><table class="bang"><tr><th>Trang tính</th><th>Ô</th><th>Hàng</th><th>Cột</th><th>Giá trị</th></tr>
-{% for o in vai_o %}<tr><td>{{ o.trang_tinh }}</td><td>{{ o.cot }}{{ o.hang }}</td><td>{{ o.tieu_de_hang }}</td><td>{{ o.tieu_de_cot }}</td><td><b>{{ o.gia_tri }}</b></td></tr>{% endfor %}
-</table></div>
-{% endif %}
-<h2>Nhật ký</h2>
-<ul class="nhat-ky">{% for n in nhat_ky %}<li><b>{{ n.luc|gio }}</b> · {{ n.ten }}: {{ {'nop':'nộp','sua':'sửa','tai':'tải về','nap_loi':'lỗi khi nạp'}.get(n.hanh_dong, n.hanh_dong) }} {{ n.chi_tiet or '' }}</li>{% endfor %}</ul>
 {% endblock %}

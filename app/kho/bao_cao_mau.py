@@ -37,7 +37,7 @@ O_TOI_DA = 600              # ô tối đa một mẫu (TT57 ~200)
 O_MOT_LAN = 45              # ô gửi AI mỗi lần gọi
 HD_TOI_DA = 12000           # ký tự văn bản hướng dẫn lưu lại
 HD_GUI_AI = 6000            # ký tự hướng dẫn gửi AI mỗi lần gọi
-NGUON = {"du_lieu": "Dữ liệu trường", "su_kien": "Sổ sự kiện", "chi_so": "Sổ sự kiện", "kho": "Kho hồ sơ",
+NGUON = {"du_lieu": "Dữ liệu trường", "su_kien": "Con số AI ghi nhớ", "chi_so": "Con số AI ghi nhớ", "kho": "Kho hồ sơ",
          "co_dinh": "Chữ cố định", "tay": "Nhập tay", "nhan_xet": "AI viết nhận xét", "bo_qua": "Bỏ qua"}
 CHI_SO = {
     "so_ke_hoach": "Số kế hoạch (KH, CTr, PA, ĐA) có ngày ký trong kỳ",
@@ -438,11 +438,11 @@ def lay_su_kien(cach: dict, m: dict) -> tuple[str, str]:
         ds = c.execute("SELECT s.gia_tri, s.gia_tri_sua, s.trang_thai, h.ten_hien_thi FROM su_kien s JOIN ho_so h ON h.id=s.ho_so_id "
                        "WHERE s.khoa=? AND s.trang_thai != 'bo'", (khoa,)).fetchall()
     if not ds:
-        raise LoiThu("Sổ sự kiện chưa có con số này cho năm học của kỳ")
+        raise LoiThu("Con số AI ghi nhớ chưa có số này cho năm học của kỳ")
     xn = [r for r in ds if r["trang_thai"] == "xac_nhan"]
     gt = {(r["gia_tri_sua"] or r["gia_tri"]) for r in (xn or ds)}
     if len(gt) > 1:
-        raise LoiThu("hai hồ sơ ghi hai số khác nhau (" + "; ".join(sorted(gt)) + "): xác nhận ở Sổ sự kiện")
+        raise LoiThu("hai hồ sơ ghi hai số khác nhau (" + "; ".join(sorted(gt)) + "): xác nhận ở Hoạt động và ảnh, thẻ Con số AI ghi nhớ")
     return gt.pop(), f"từ {ds[0]['ten_hien_thi'] or 'hồ sơ'}"
 
 

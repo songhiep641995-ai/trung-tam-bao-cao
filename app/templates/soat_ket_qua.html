@@ -1,27 +1,22 @@
-{% extends "nen.html" %}{% import "_tdg_dau.html" as d %}{% block tieu_de %}Soát {{ bo.ten }}{% endblock %}
+{% extends "nen.html" %}{% import "_tdg_dau.html" as d %}{% import "_khung.html" as k %}{% block tieu_de %}Soát {{ bo.ten }}{% endblock %}
 {% block noi_dung %}
 {% set ban = bo.trang_thai == "ban" %}{% set goc = "/soat-truoc-khi-nop/" ~ bo.id %}
-<p><a href="/soat-truoc-khi-nop">← Soát trước khi nộp</a></p>
-<div class="dau-trang"><div><h1>Hồ sơ {{ bo.ten }}</h1>
-<p class="mo">{% if bo.lan > 1 %}Soát lần {{ bo.lan }}, {{ bo.soat_luc|gio }}. {% elif not bo.lan %}Soát lần đầu. {% endif %}{% if bo.lan %}Web tìm thấy {{ dem.tong }} chỗ cần xem trong {% endif %}{{ so_nop }} văn bản{% if so_mc %} và {{ so_mc }} tệp minh chứng{% endif %}.</p></div></div>
-{% if bao %}<p class="tot">{{ bao }}</p>{% endif %}{% if loi %}<p class="loi">{{ loi }}</p>{% endif %}
+{{ k.ve([("/soat-truoc-khi-nop", "Soát trước khi nộp")]) }}
+<div class="dau-trang"><h1 style="flex:1 1 320px">Hồ sơ {{ bo.ten }}</h1><div class="hang">
+  {% if bo.lan and dem.sua + dem.xem + dem.goi_y %}<a class="nut-vien" href="{{ goc }}/danh-sach.docx">Tải danh sách (Word)</a>{% endif %}
+  {% if not ban %}<a class="nut-lien" href="{{ goc }}/tep-ho-so">Thay tệp, soát lại</a>{% endif %}</div></div>
+{{ k.bao_loi(bao, loi) }}
 {% if ban %}{{ d.dang_lam(goc ~ "/trang-thai", bo.buoc) }}{% elif bo.loi %}<p class="loi">{{ bo.loi }}</p>{% endif %}
 {% if bo.lan %}
 {% set con = dem.sua + dem.xem + dem.goi_y %}
-<div class="tdg-dem">{% if dem.da_sua %}<span class="tt xanh">{{ dem.da_sua }} đã sửa</span>{% endif %}{% if dem.bo_qua %}<span class="tt xam">{{ dem.bo_qua }} bỏ qua</span>{% endif %}
-  <span class="tt do">{{ dem.sua }} phải sửa</span><span class="tt cam">{{ dem.xem }} nên xem</span><span class="tt xam">{{ dem.goi_y }} gợi ý</span>
-  {% if dem.da_sua or dem.bo_qua %}<div class="tdg-thanh"><i class="co" style="width:{{ 100 * (dem.da_sua + dem.bo_qua) / dem.tong }}%"></i><i class="chua" style="width:{{ 100 * dem.sua / dem.tong }}%"></i></div>{% else %}<span style="flex:1"></span>{% endif %}
-  {% if con %}<a class="nut-nho2 vien" href="{{ goc }}/danh-sach.docx">Tải danh sách (Word)</a>{% endif %}</div>
-{% if bo.lan and not dem.sua and not ban and not bo.loi %}<p class="tot">{{ "Không còn chỗ nào web cho là phải sửa." if con else "Web không thấy chỗ nào cần xem." }} Thầy cô vẫn nên đọc lại một lượt trước khi ký.</p>{% endif %}
-{% if ds %}<div class="cuon"><table class="bang bang-y"><tr><th>Chỗ cần xem</th><th style="width:200px">Nằm ở</th><th style="width:125px"></th></tr>
-{% for m, ten in MUC.items() %}{% set cac = ds|selectattr("muc", "equalto", m)|list %}{% if cac %}
-<tr class="nhom-muc"><td colspan="3"><span class="tt {{ {'sua':'do','xem':'cam','goi_y':'xam'}[m] }}">{{ dem[m] }}</span> {{ ten }}</td></tr>
-{% for x in cac %}{% set xong = x.trang_thai in ("da_sua", "bo_qua") %}<tr class="{{ 'soat-xong' if xong }}"><td><a href="{{ goc }}/cho/{{ x.id }}"><b>{{ x.ten }}</b></a><span class="dong-nho">{{ x.chi_tiet }}</span></td>
-<td style="font-size:14px">{{ x.o_dau[:3]|join(", ") }}{% if x.o_dau|length > 3 %}…{% endif %}<div style="margin-top:4px"><span class="nhan-soat {{ 'ai' if x.nguon == 'ai' else 'may' }}">{{ "AI đọc" if x.nguon == "ai" else "Chương trình" }}</span></div></td>
-<td>{% if x.trang_thai == "da_sua" %}<span class="tt xanh">✓ Đã sửa</span>{% elif x.trang_thai == "bo_qua" %}<span class="tt xam">Bỏ qua</span>{% elif x.trang_thai == "ghi" %}<a class="nut-nho2 vien" href="{{ goc }}/cho/{{ x.id }}">Xem</a><span class="dong-nho">đã ghi để sửa</span>{% else %}<a class="nut-nho2 vien" href="{{ goc }}/cho/{{ x.id }}">Xem</a>{% endif %}</td></tr>{% endfor %}{% endif %}{% endfor %}</table></div>{% endif %}
+<p class="dong-tt">{% if dem.sua %}<b class="cam">{{ dem.sua }}</b> chỗ phải sửa, {% endif %}{{ dem.xem }} nên xem, {{ dem.goi_y }} gợi ý{% if dem.da_sua %}, {{ dem.da_sua }} đã sửa{% endif %}{% if dem.bo_qua %}, {{ dem.bo_qua }} bỏ qua{% endif %}. Soát {{ bo.soat_luc|gio }}, {{ so_nop }} văn bản{% if so_mc %} và {{ so_mc }} tệp minh chứng{% endif %}.</p>
+{% if not dem.sua and not ban and not bo.loi %}<p class="tot">{{ "Không còn chỗ nào web cho là phải sửa." if con else "Web không thấy chỗ nào cần xem." }} Thầy cô vẫn nên đọc lại một lượt trước khi ký.</p>{% endif %}
+{% if ds %}<div class="cuon"><table class="bang xep"><tr><th style="width:120px">Mức</th><th>Chỗ cần xem</th><th><span class="an-chu">Thao tác</span></th></tr>
+{% for m in MUC %}{% for x in ds|selectattr("muc", "equalto", m) %}{% set xong = x.trang_thai in ("da_sua", "bo_qua") %}
+<tr class="{{ 'soat-xong' if xong }}"><td><span class="tt {{ {'sua':'do','xem':'cam','goi_y':'xam'}[m] }}">{{ {'sua':'Phải sửa','xem':'Nên xem','goi_y':'Gợi ý'}[m] }}</span></td>
+<td class="ten-tep"><a href="{{ goc }}/cho/{{ x.id }}">{{ x.ten }}</a><span class="dong-nho">{{ x.o_dau[:3]|join(", ") }}{% if x.o_dau|length > 3 %}…{% endif %}</span></td>
+<td class="phai">{% if x.trang_thai == "da_sua" %}<span class="tt xanh">Đã sửa</span>{% elif x.trang_thai == "bo_qua" %}<span class="tt xam">Bỏ qua</span>{% else %}{% if x.trang_thai == "ghi" %}<span class="tt tim">Đã ghi</span> {% endif %}<a class="nut-vien nut-nho" href="{{ goc }}/cho/{{ x.id }}">Xem</a>{% endif %}</td></tr>{% endfor %}{% endfor %}</table></div>{% endif %}
 {% if bo.ghi_chu %}<p class="dong-nho cam">{{ bo.ghi_chu }}</p>{% endif %}
-<p class="mo">Web chỉ chỉ ra chỗ cần xem và có thể sót, không kết luận Đạt hay Không đạt.</p>
+<p class="dong-tt">Web có thể sót, không kết luận Đạt hay Không đạt.</p>
 {% endif %}
-{% if not ban %}<div class="nut cuoi-ct"><a class="nut-lien" href="{{ goc }}/tep-ho-so">Thay tệp và soát lại</a></div>{% endif %}
-{% if bo.lan_goi %}<p class="mo"><small>AI: {{ bo.lan_goi }} lần gọi · {{ "%.4f"|format(bo.usd or 0)|replace(".", ",") }} USD{% if bo.mo_hinh %} · {{ bo.mo_hinh }}{% endif %}</small></p>{% endif %}
 {% endblock %}
